@@ -1136,6 +1136,10 @@ IR_TYPE_ID_CACHE: Dict[str, Optional[str]] = {}
 IR_TYPE_NAMES_SEEN: Dict[str, List[str]] = {}
 
 
+# base_url -> why the task-type list could not be read, shown to the user
+IR_TYPE_ERRORS: Dict[str, str] = {}
+
+
 def discover_ir_type_id(base_url: str, token: str) -> Optional[str]:
     """Look up the Intelligent Reset task-type id on an instance that has no hard-coded id.
 
@@ -1146,21 +1150,78 @@ def discover_ir_type_id(base_url: str, token: str) -> Optional[str]:
     headers = {"Authorization": f"Token {token}", "Accept": "application/json"}
     found: Optional[str] = None
     names: List[str] = []
-    # The task-creation path uses both endpoints; read the second only if the first cannot be read.
-    for type_url in (f"{base_url}/api/v1/tasks/types/?limit=50", f"{base_url}/api/v1/task-types/?limit=50"):
+    problems: List[str] = []
+    # The task-creation path uses both endpoints; the second is read when the first gives no usable list.
+    for label, type_url in (
+        ("tasks/types", f"{base_url}/api/v1/tasks/types/?limit=50"),
+        ("task-types", f"{base_url}/api/v1/task-types/?limit=50"),
+    ):
         try:
             request = urllib.request.Request(type_url, headers=headers)
             with urllib.request.urlopen(request, context=ssl_ctx, timeout=8) as response:
                 payload = json.loads(response.read().decode("utf-8"))
-        except Exception:
+        except urllib.error.HTTPError as http_error:
+            problems.append(f"{label} HTTP {http_error.code}")
+            continue
+        except Exception as read_error:
+            problems.append(f"{label} {type(read_error).__name__}")
             continue
         names = task_type_names(payload)
-        found = pick_intelligent_reset_type_id(payload)
-        break
+        if names:
+            found = pick_intelligent_reset_type_id(payload)
+            break
+        rows = payload.get("results") if isinstance(payload, dict) else payload
+        first = rows[0] if isinstance(rows, list) and rows and isinstance(rows[0], dict) else {}
+        problems.append(
+            f"{label} returned no named types" + (f" (fields: {', '.join(sorted(first))})" if first else "")
+        )
     if not names:
+        IR_TYPE_ERRORS[base_url] = "; ".join(problems)
         return None
+    IR_TYPE_ERRORS.pop(base_url, None)
     IR_TYPE_NAMES_SEEN[base_url] = names
     IR_TYPE_ID_CACHE[base_url] = found
+    return found
+
+
+def discover_ir_type_id_from_tasks(
+    base_url: str, token: str, instance: str, range_info: Dict[str, str]
+) -> Optional[str]:
+    """Learn the Intelligent Reset type from the instance's own tasks.
+
+    Used when the task-type list cannot be read: one small page of tasks in the date range is
+    read with no type filter, and the type is picked from the types those tasks carry.
+    """
+    headers = {"Authorization": f"Token {token}", "Accept": "application/json"}
+    query = urllib.parse.urlencode({
+        "limit": 50,
+        "ordering": "-id",
+        "task_date_after": range_info["from"],
+        "task_date_before": range_info["to"],
+    })
+    try:
+        request = urllib.request.Request(f"{base_url}/api/v1/tasks/?{query}", headers=headers)
+        with urllib.request.urlopen(request, context=ssl_ctx, timeout=10) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as http_error:
+        IR_TYPE_ERRORS[base_url] = "; ".join(filter(None, [IR_TYPE_ERRORS.get(base_url), f"tasks list HTTP {http_error.code}"]))
+        return None
+    except Exception as read_error:
+        IR_TYPE_ERRORS[base_url] = "; ".join(filter(None, [IR_TYPE_ERRORS.get(base_url), f"tasks list {type(read_error).__name__}"]))
+        return None
+    types: Dict[str, str] = {}
+    for entry in normalize_instance_tasks(payload, instance):
+        type_id, type_name = entry.get("task_type_id"), entry.get("task_type")
+        if type_id not in (None, "") and type_name:
+            types[str(type_id)] = str(type_name)
+    if not types:
+        IR_TYPE_ERRORS[base_url] = "; ".join(filter(None, [IR_TYPE_ERRORS.get(base_url), "no tasks with a named type in this date range"]))
+        return None
+    found = pick_intelligent_reset_type_id([{"id": type_id, "name": name} for type_id, name in types.items()])
+    IR_TYPE_NAMES_SEEN.setdefault(base_url, sorted(set(types.values())))
+    if found:
+        IR_TYPE_ID_CACHE[base_url] = found
+        IR_TYPE_ERRORS.pop(base_url, None)
     return found
 
 
@@ -3095,11 +3156,15 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
         if not effective_type:
             effective_type = discover_ir_type_id(base_url, token)
         if not effective_type:
+            # The type list may be unreadable or unnamed; the instance's own tasks still carry their type.
+            effective_type = discover_ir_type_id_from_tasks(base_url, token, instance, range_info)
+        if not effective_type:
             seen = IR_TYPE_NAMES_SEEN.get(base_url) or []
-            detail = (
-                f" Task types on {instance}: {', '.join(seen[:15])}."
-                if seen else " The task-type list could not be read from this instance."
-            )
+            why = IR_TYPE_ERRORS.get(base_url)
+            if seen:
+                detail = f" Task types on {instance}: {', '.join(seen[:15])}."
+            else:
+                detail = " The task-type list could not be read from this instance" + (f" ({why})." if why else ".")
             return [], (
                 f"{instance} has no known Intelligent Reset task type, so recent tasks cannot be listed.{detail}"
             ), host_note

@@ -1409,42 +1409,57 @@
         <p>This task has no ${escapeHtml(label.toLowerCase())} scan to compare.</p>
       </article>`;
     }
-    const noAction = Number(stage.ok_wrong_position_no_action || 0);
-    const withAction = Number(stage.ok_wrong_position_with_action || 0);
-    const sameSlotAction = Number(stage.ok_wrong_position_same_slot_action || 0);
-    const otherSlotAction = Number(stage.ok_wrong_position_other_slot_action || 0);
     const okWrong = Number(stage.ok_wrong_position || 0);
+    const withAction = Number(stage.scan_ok_with_action || 0);
     const same = Number(stage.same_position || 0);
-    const summary = okWrong === 0
-      ? `No product is marked OK in the wrong slot. ${same} match the planogram slot.`
-      : `${okWrong} ${okWrong === 1 ? 'product is' : 'products are'} marked OK but ${okWrong === 1 ? 'is' : 'are'} not the planogram product for that slot. A marked-OK product should have no action, and ${withAction} of them ${withAction === 1 ? 'has' : 'have'} one (${otherSlotAction} move to another slot, ${sameSlotAction} same slot). ${noAction} ${noAction === 1 ? 'has' : 'have'} no action. ${same} match the planogram slot.`;
-    // Prefer the full list; older responses only carry the no-action rows.
+    // Marked OK means the action to perform is OK. A green product with a move (or any other
+    // action) is not marked OK, so it is counted on its own line instead.
+    const okPart = okWrong === 0
+      ? 'No product is marked OK in the wrong slot.'
+      : `${okWrong} ${okWrong === 1 ? 'product is' : 'products are'} marked OK (action to perform is OK) but ${okWrong === 1 ? 'is' : 'are'} not the planogram product for that slot.`;
+    const actionPart = withAction
+      ? ` ${withAction} more ${withAction === 1 ? 'is' : 'are'} green in the scan but ${withAction === 1 ? 'has' : 'have'} a move or another action to perform, so ${withAction === 1 ? 'it is' : 'they are'} not marked OK.`
+      : '';
+    const summary = `${okPart}${actionPart} ${same} match the planogram slot.`;
+    // Older responses only carry the no-action rows, which are the same list.
     const items = stage.ok_wrong_position_items || stage.ok_wrong_position_no_action_items || [];
-    const actionCell = (item) => {
-      if (!item.has_action) return 'None';
-      if (item.same_slot_action) return 'Same slot';
-      return item.action_to ? `Moves to ${escapeHtml(item.action_to)}` : 'Action (destination not reported)';
-    };
-    const rows = items.map((item) => {
-      const expected = item.expected_product
-        ? `${escapeHtml(item.expected_product)} <small>${escapeHtml(item.expected_upc)}</small>`
-        : 'No planogram product in this slot';
-      return `<tr>
+    const expectedCell = (item) => (item.expected_product
+      ? `${escapeHtml(item.expected_product)} <small>${escapeHtml(item.expected_upc)}</small>`
+      : 'No planogram product in this slot');
+    const rows = items.map((item) => `<tr>
         <td>${escapeHtml(item.section)}</td>
         <td>${escapeHtml(item.slot)}</td>
         <td>${escapeHtml(item.product || '—')} <small>${escapeHtml(item.upc)}</small></td>
-        <td>${expected}</td>
-        <td>${actionCell(item)}</td>
+        <td>${expectedCell(item)}</td>
         <td>${escapeHtml(item.belongs_at || '—')}</td>
-      </tr>`;
-    }).join('');
+      </tr>`).join('');
     const list = items.length
       ? `<details class="ir-placement-details">
           <summary>Show the ${items.length} marked-OK product${items.length === 1 ? '' : 's'} in the wrong slot</summary>
           <div class="ir-placement-table-wrap">
             <table class="ir-placement-table">
-              <thead><tr><th>Section</th><th>Found in slot</th><th>Product marked OK</th><th>Planogram expects here</th><th>Action on this product</th><th>Product belongs at</th></tr></thead>
+              <thead><tr><th>Section</th><th>Found in slot</th><th>Product marked OK</th><th>Planogram expects here</th><th>Product belongs at</th></tr></thead>
               <tbody>${rows}</tbody>
+            </table>
+          </div>
+        </details>`
+      : '';
+    const actionItems = stage.scan_ok_with_action_items || [];
+    const actionRows = actionItems.map((item) => `<tr>
+        <td>${escapeHtml(item.section)}</td>
+        <td>${escapeHtml(item.slot)}</td>
+        <td>${escapeHtml(item.product || '—')} <small>${escapeHtml(item.upc)}</small></td>
+        <td>${escapeHtml(item.action || 'Action to perform')}</td>
+        <td>${escapeHtml(item.action_to || '—')}</td>
+        <td>${expectedCell(item)}</td>
+      </tr>`).join('');
+    const actionList = actionItems.length
+      ? `<details class="ir-placement-details">
+          <summary>Show the ${actionItems.length} green product${actionItems.length === 1 ? '' : 's'} with an action to perform</summary>
+          <div class="ir-placement-table-wrap">
+            <table class="ir-placement-table">
+              <thead><tr><th>Section</th><th>Found in slot</th><th>Product (green in scan)</th><th>Action to perform</th><th>Moves to slot</th><th>Planogram expects here</th></tr></thead>
+              <tbody>${actionRows}</tbody>
             </table>
           </div>
         </details>`
@@ -1453,6 +1468,7 @@
       <header><h4>${escapeHtml(label)}</h4><strong>${okWrong}</strong></header>
       <p>${summary}</p>
       ${list}
+      ${actionList}
     </article>`;
   }
 
@@ -1476,7 +1492,7 @@
       return;
     }
     const stages = report.by_stage || {};
-    setText('ir-placement-sub', 'Pre-photo and post-photo are counted separately. The number is products marked OK in a different slot than the planogram, with no generated action.');
+    setText('ir-placement-sub', 'Pre-photo and post-photo are counted separately. The number is products marked OK (the action to perform is OK) that are not the planogram product for their slot. A product with a move or any other action is not marked OK.');
     stagesEl.innerHTML = ['pre_photo', 'post_photo'].map((key) => placementStageCard(key, stages[key])).join('');
   }
 

@@ -1,4 +1,4 @@
-"""Products marked OK in a different slot: split by whether their action stays in the same slot."""
+"""Marked OK means the action to perform is OK, and the product sits in its planogram slot."""
 
 import sys
 import unittest
@@ -19,99 +19,93 @@ SLOTS = {
 }
 
 
-def _item(upc, pos):
-    return {"upc": upc, "label": upc, "pos": pos, "type": "ok", "action_type": None}
+def _item(upc, pos, action_type="ACTION_CORRECT", kind="ok"):
+    return {"upc": upc, "label": upc, "pos": pos, "type": kind, "action_type": action_type}
 
 
-def _action(upc, frm, to):
-    return {"upc": upc, "action": "ACTION_MOVE", "reason": "Add Item", "from": frm, "to": to, "state": "STATE_ACCEPTED"}
+def _action(upc, frm, to, name="ACTION_MOVE"):
+    return {"upc": upc, "action": name, "reason": "Fixed Item", "from": frm, "to": to, "state": "STATE_ACCEPTED"}
 
 
-class ActionSplitTests(unittest.TestCase):
-    def setUp(self):
-        self.scan = {
-            "id": 1,
-            "section": "1",
-            "stage": "pre_photo",
-            "items": [
-                _item("B", "8:1"),  # B belongs at 8:2; action starts and ends at 8:1 (same slot)
-                _item("C", "8:3"),  # C belongs at 8:4; action moves it to 8:5 (another slot)
-                _item("D", "8:5"),  # D belongs at 8:6; no action at all
+def _scan(items, actions=None, stage="pre_photo", scan_id=1):
+    return {"id": scan_id, "section": "1", "stage": stage, "items": items, "actions": actions or []}
+
+
+class MarkedOkRuleTests(unittest.TestCase):
+    def test_only_an_ok_action_counts_as_marked_ok(self):
+        scan = _scan(
+            [
+                _item("B", "8:1"),  # OK action, planogram expects A here: marked OK in the wrong slot
+                _item("C", "8:3", "ACTION_MOVE"),  # green, but the action to perform is a move
+                _item("D", "8:5", None),  # no action recorded at all: still OK
             ],
-            "actions": [
-                _action("B", "8:1", "8:1"),
-                _action("C", "8:3", "8:5"),
-            ],
-        }
-
-    def test_counts_same_slot_and_other_slot_actions_separately(self):
-        report = compare_realogram_positions([self.scan], SLOTS)
-
-        self.assertEqual(report["ok_wrong_position"], 3)
-        self.assertEqual(report["ok_wrong_position_no_action"], 1)
-        self.assertEqual(report["ok_wrong_position_with_action"], 2)
-        self.assertEqual(report["ok_wrong_position_same_slot_action"], 1)
-        self.assertEqual(report["ok_wrong_position_other_slot_action"], 1)
-
-    def test_a_product_with_no_report_action_is_not_a_same_slot_action(self):
-        scan = dict(self.scan, actions=[])
+            [_action("C", "8:3", "8:5")],
+        )
         report = compare_realogram_positions([scan], SLOTS)
 
-        self.assertEqual(report["ok_wrong_position_same_slot_action"], 0)
-        self.assertEqual(report["ok_wrong_position_other_slot_action"], 0)
+        self.assertEqual(report["ok_wrong_position"], 2)
+        self.assertEqual({row["upc"] for row in report["ok_wrong_position_items"]}, {"B", "D"})
+        self.assertEqual(report["scan_ok_with_action"], 1)
+        moved = report["scan_ok_with_action_items"][0]
+        self.assertEqual((moved["upc"], moved["slot"], moved["action"], moved["action_to"]), ("C", "8:3", "ACTION_MOVE", "8:5"))
 
-    def test_an_action_without_a_destination_counts_as_another_slot(self):
-        scan = dict(self.scan, actions=[_action("B", "8:1", "")])
+    def test_any_other_action_type_means_not_marked_ok(self):
+        for action_type in ("ACTION_ADD", "ACTION_REMOVE", "ACTION_IDENTIFY", "ACTION_MOVE"):
+            with self.subTest(action_type=action_type):
+                report = compare_realogram_positions([_scan([_item("B", "8:1", action_type)])], SLOTS)
+
+                self.assertEqual(report["ok_wrong_position"], 0)
+                self.assertEqual(report["scan_ok_with_action"], 1)
+
+    def test_a_report_action_from_the_slot_means_not_marked_ok(self):
+        scan = _scan([_item("B", "8:1")], [_action("B", "8:1", "8:2")])
         report = compare_realogram_positions([scan], SLOTS)
 
-        self.assertEqual(report["ok_wrong_position_same_slot_action"], 0)
-        self.assertEqual(report["ok_wrong_position_other_slot_action"], 1)
+        self.assertEqual(report["ok_wrong_position"], 0)
+        self.assertEqual(report["scan_ok_with_action_items"][0]["action_to"], "8:2")
 
-
-class SlotRuleTests(unittest.TestCase):
-    """A product is in place when the UPC found at its slot is the planogram UPC for that slot."""
-
-    def _scan(self, items, actions=None):
-        return {"id": 1, "section": "1", "stage": "pre_photo", "items": items, "actions": actions or []}
-
-    def test_a_green_product_in_its_planogram_slot_is_not_counted(self):
-        report = compare_realogram_positions([self._scan([_item("A", "8:1")])], SLOTS)
+    def test_a_product_in_its_planogram_slot_is_never_listed(self):
+        report = compare_realogram_positions([_scan([_item("A", "8:1", "ACTION_MOVE")])], SLOTS)
 
         self.assertEqual(report["same_position"], 1)
         self.assertEqual(report["ok_wrong_position"], 0)
+        self.assertEqual(report["scan_ok_with_action"], 0)
 
-    def test_a_green_product_not_on_the_planogram_at_all_is_still_shown(self):
-        report = compare_realogram_positions([self._scan([_item("Z", "8:1")])], SLOTS)
+    def test_a_marked_ok_product_not_on_the_planogram_is_listed(self):
+        report = compare_realogram_positions([_scan([_item("Z", "8:1")])], SLOTS)
 
         self.assertEqual(report["ok_wrong_position"], 1)
         self.assertEqual(report["not_on_planogram"], 0)
         self.assertEqual(report["ok_wrong_position_items"][0]["expected_upc"], "A")
-        self.assertEqual(report["ok_wrong_position_items"][0]["has_action"], False)
 
-    def test_a_non_green_mismatch_is_not_a_marked_ok_product(self):
-        hole = dict(_item("B", "8:1"), type="hole")
-        report = compare_realogram_positions([self._scan([hole])], SLOTS)
+    def test_a_product_that_is_not_green_is_not_marked_ok(self):
+        hole = _item("B", "8:1", "ACTION_REMOVE", kind="invader")
+        report = compare_realogram_positions([_scan([hole])], SLOTS)
 
         self.assertEqual(report["ok_wrong_position"], 0)
+        self.assertEqual(report["scan_ok_with_action"], 0)
         self.assertEqual(report["different_position"], 1)
 
-    def test_a_green_product_with_an_action_lists_where_the_action_sends_it(self):
-        report = compare_realogram_positions(
-            [self._scan([_item("C", "8:3")], [_action("C", "8:3", "8:5")])], SLOTS
-        )
-        row = report["ok_wrong_position_items"][0]
+    def test_pre_photo_and_post_photo_are_counted_separately_with_the_same_rule(self):
+        pre = _scan([_item("B", "8:1"), _item("C", "8:3", "ACTION_MOVE")], stage="pre_photo", scan_id=1)
+        post = _scan([_item("D", "8:5"), _item("B", "8:1", "ACTION_MOVE")], stage="post_photo", scan_id=2)
+        report = compare_realogram_positions([pre, post], SLOTS)
 
-        self.assertTrue(row["has_action"])
-        self.assertFalse(row["same_slot_action"])
-        self.assertEqual(row["action_to"], "8:5")
+        by_stage = report["by_stage"]
+        self.assertEqual(by_stage["pre_photo"]["ok_wrong_position"], 1)
+        self.assertEqual(by_stage["pre_photo"]["scan_ok_with_action"], 1)
+        self.assertEqual(by_stage["post_photo"]["ok_wrong_position"], 1)
+        self.assertEqual(by_stage["post_photo"]["ok_wrong_position_items"][0]["upc"], "D")
+        self.assertEqual(by_stage["post_photo"]["scan_ok_with_action"], 1)
 
 
-class ActionSplitUiContractTests(unittest.TestCase):
-    def test_the_placement_card_reads_the_split(self):
+class MarkedOkUiContractTests(unittest.TestCase):
+    def test_the_placement_card_reads_both_lists(self):
         ir_flow = (Path(__file__).resolve().parents[2] / "assets" / "js" / "ir-flow.js").read_text(encoding="utf-8")
 
-        self.assertIn("ok_wrong_position_same_slot_action", ir_flow)
-        self.assertIn("ok_wrong_position_other_slot_action", ir_flow)
+        self.assertIn("ok_wrong_position_items", ir_flow)
+        self.assertIn("scan_ok_with_action_items", ir_flow)
+        self.assertNotIn("ok_wrong_position_same_slot_action", ir_flow)
 
 
 if __name__ == "__main__":
