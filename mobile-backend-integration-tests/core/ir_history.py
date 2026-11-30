@@ -230,6 +230,19 @@ def pick_intelligent_reset_type_id(payload: Any) -> Optional[str]:
     return partial[0] if len(partial) == 1 else None
 
 
+def task_type_names(payload: Any) -> List[str]:
+    """Names of the task types in a retailer task-type list, in the order given."""
+    rows = payload.get("results") if isinstance(payload, dict) else payload
+    if not isinstance(rows, list):
+        return []
+    names = []
+    for row in rows:
+        name = str(row.get("name") or "").strip() if isinstance(row, dict) else ""
+        if name:
+            names.append(name)
+    return names
+
+
 def signed_in_backend(requested_url: str, tokens: Dict[str, str]) -> Tuple[str, Optional[str]]:
     """Use the requested host when it has a token, otherwise the one signed-in alias.
 

@@ -77,6 +77,7 @@ from core.ir_history import (
     intelligent_reset_type_id,
     load_history,
     pick_intelligent_reset_type_id,
+    task_type_names,
     normalize_instance_tasks,
     signed_in_backend,
     task_status_parts,
@@ -1131,20 +1132,34 @@ TASK_SCAN_CACHE: Dict[Tuple[str, int], Dict[str, Any]] = {}
 IR_TYPE_ID_CACHE: Dict[str, Optional[str]] = {}
 
 
+# base_url -> task-type names the instance returned, shown to the user when no Intelligent Reset type matches
+IR_TYPE_NAMES_SEEN: Dict[str, List[str]] = {}
+
+
 def discover_ir_type_id(base_url: str, token: str) -> Optional[str]:
-    """Look up the Intelligent Reset task-type id on an instance that has no hard-coded id."""
+    """Look up the Intelligent Reset task-type id on an instance that has no hard-coded id.
+
+    A failed or empty read is not cached, so a later attempt can still succeed.
+    """
     if base_url in IR_TYPE_ID_CACHE:
         return IR_TYPE_ID_CACHE[base_url]
     headers = {"Authorization": f"Token {token}", "Accept": "application/json"}
     found: Optional[str] = None
-    try:
-        request = urllib.request.Request(f"{base_url}/api/v1/tasks/types/?limit=50", headers=headers)
-        with urllib.request.urlopen(request, context=ssl_ctx, timeout=8) as response:
-            payload = json.loads(response.read().decode("utf-8"))
+    names: List[str] = []
+    # The task-creation path uses both endpoints; read the second only if the first cannot be read.
+    for type_url in (f"{base_url}/api/v1/tasks/types/?limit=50", f"{base_url}/api/v1/task-types/?limit=50"):
+        try:
+            request = urllib.request.Request(type_url, headers=headers)
+            with urllib.request.urlopen(request, context=ssl_ctx, timeout=8) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+        except Exception:
+            continue
+        names = task_type_names(payload)
         found = pick_intelligent_reset_type_id(payload)
-    except Exception:
-        # Do not cache a failed lookup: the user may sign in or the host may recover.
+        break
+    if not names:
         return None
+    IR_TYPE_NAMES_SEEN[base_url] = names
     IR_TYPE_ID_CACHE[base_url] = found
     return found
 
@@ -3080,9 +3095,13 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
         if not effective_type:
             effective_type = discover_ir_type_id(base_url, token)
         if not effective_type:
+            seen = IR_TYPE_NAMES_SEEN.get(base_url) or []
+            detail = (
+                f" Task types on {instance}: {', '.join(seen[:15])}."
+                if seen else " The task-type list could not be read from this instance."
+            )
             return [], (
-                f"{instance} has no known Intelligent Reset task type, so recent tasks cannot be listed. "
-                "Check that the Intelligent Reset task type exists on this instance."
+                f"{instance} has no known Intelligent Reset task type, so recent tasks cannot be listed.{detail}"
             ), host_note
 
         cache_key = (instance, range_info["from"], range_info["to"], effective_type, base_url)

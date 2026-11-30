@@ -15,6 +15,7 @@ from core.ir_history import (
     load_history,
     pick_intelligent_reset_type_id,
     signed_in_backend,
+    task_type_names,
     merge_entries,
     normalize_instance_tasks,
     normalize_status,
@@ -762,6 +763,24 @@ class RecentRangeAndInstanceUiTests(unittest.TestCase):
         self.assertIn("range=custom&from=", ir_flow)
         self.assertIn("onRangeChange,", ir_flow)
         self.assertIn("onRangeDatesChange,", ir_flow)
+
+    def test_an_inverted_custom_range_is_blocked_with_a_message(self):
+        ir_flow = (self.root / "assets" / "js" / "ir-flow.js").read_text(encoding="utf-8")
+
+        self.assertIn("recentRange.from > recentRange.to", ir_flow)
+        self.assertIn("The From date is after the To date", ir_flow)
+        self.assertIn("fromInput.max = recentRange.to", ir_flow)
+        self.assertIn("toInput.min = recentRange.from", ir_flow)
+
+
+class TaskTypeNamesTests(unittest.TestCase):
+    def test_lists_names_in_order_and_skips_blank_rows(self):
+        payload = {"results": [{"id": 1, "name": "Audit"}, {"id": 2, "name": " "}, {"id": 3, "name": "Intelligent Reset"}, "bad"]}
+        self.assertEqual(task_type_names(payload), ["Audit", "Intelligent Reset"])
+
+    def test_non_list_payload_gives_no_names(self):
+        self.assertEqual(task_type_names({"detail": "nope"}), [])
+        self.assertEqual(task_type_names("nope"), [])
 
 
 class HistoryUiContractTests(unittest.TestCase):
