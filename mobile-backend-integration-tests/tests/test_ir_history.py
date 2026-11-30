@@ -13,6 +13,7 @@ from core.ir_history import (
     filter_entries,
     intelligent_reset_type_id,
     load_history,
+    pick_intelligent_reset_type_id,
     signed_in_backend,
     merge_entries,
     normalize_instance_tasks,
@@ -702,6 +703,65 @@ class InstanceLookupTests(unittest.TestCase):
             },
         )
         self.assertEqual((host, token), ("https://albt.rebotics.net", "prod"))
+
+
+class PickIntelligentResetTypeTests(unittest.TestCase):
+    def test_exact_name_wins(self):
+        payload = {"results": [
+            {"id": 7, "name": "Intelligent Reset Legacy"},
+            {"id": 12, "name": "Intelligent Reset"},
+        ]}
+        self.assertEqual(pick_intelligent_reset_type_id(payload), "12")
+
+    def test_single_partial_match_is_used(self):
+        payload = [{"id": 9, "name": "Intelligent Reset (Pilot)"}, {"id": 3, "name": "Audit"}]
+        self.assertEqual(pick_intelligent_reset_type_id(payload), "9")
+
+    def test_ambiguous_partial_matches_are_not_guessed(self):
+        payload = {"results": [
+            {"id": 1, "name": "Intelligent Reset A"},
+            {"id": 2, "name": "Intelligent Reset B"},
+        ]}
+        self.assertIsNone(pick_intelligent_reset_type_id(payload))
+
+    def test_no_match_or_bad_payload_returns_none(self):
+        self.assertIsNone(pick_intelligent_reset_type_id({"results": [{"id": 4, "name": "Audit"}]}))
+        self.assertIsNone(pick_intelligent_reset_type_id({"results": []}))
+        self.assertIsNone(pick_intelligent_reset_type_id("not json"))
+        self.assertIsNone(pick_intelligent_reset_type_id({"results": [{"name": "Intelligent Reset"}]}))
+
+
+class RecentRangeAndInstanceUiTests(unittest.TestCase):
+    root = Path(__file__).resolve().parents[2]
+
+    def test_ir_tab_has_a_date_range_picker(self):
+        index_html = (self.root / "index.html").read_text(encoding="utf-8")
+
+        self.assertIn('id="ir-range-picker"', index_html)
+        self.assertIn('value="7d"', index_html)
+        self.assertIn('value="30d"', index_html)
+        self.assertIn('value="custom"', index_html)
+        self.assertIn('id="ir-range-from"', index_html)
+        self.assertIn('id="ir-range-to"', index_html)
+
+    def test_new_instances_are_offered_in_every_ir_instance_list(self):
+        index_html = (self.root / "index.html").read_text(encoding="utf-8")
+        new_slugs = ["albt", "stgalbt", "qktp", "qktpdev", "epsilon", "prgm", "prge"]
+        for slug in new_slugs:
+            self.assertIn(f'value="{slug}"', index_html, slug)
+        picker_start = index_html.index('id="ir-instance-picker"')
+        picker = index_html[picker_start:index_html.index("</select>", picker_start)]
+        for slug in new_slugs:
+            self.assertIn(f'value="{slug}"', picker, f"picker missing {slug}")
+
+    def test_task_list_request_uses_the_selected_range(self):
+        ir_flow = (self.root / "assets" / "js" / "ir-flow.js").read_text(encoding="utf-8")
+
+        self.assertNotIn("&range=7d&status=", ir_flow)
+        self.assertIn("&${rangeQuery}&status=", ir_flow)
+        self.assertIn("range=custom&from=", ir_flow)
+        self.assertIn("onRangeChange,", ir_flow)
+        self.assertIn("onRangeDatesChange,", ir_flow)
 
 
 class HistoryUiContractTests(unittest.TestCase):

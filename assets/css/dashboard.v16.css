@@ -7832,7 +7832,7 @@ code {
 
 .ir-task-browser {
   display: grid;
-  grid-template-columns: minmax(250px, .9fr) minmax(200px, .7fr) minmax(320px, 1.6fr) auto;
+  grid-template-columns: minmax(220px, .8fr) minmax(180px, .7fr) minmax(180px, .7fr) minmax(280px, 1.5fr) auto;
   gap: 14px;
   align-items: start;
   margin-top: 20px;
@@ -7859,6 +7859,31 @@ code {
   color: var(--text);
   font-size: 11px;
   font-weight: 800;
+}
+
+.ir-range-custom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.ir-range-custom[hidden] {
+  display: none;
+}
+
+.ir-range-custom .ir-flow-input {
+  flex: 1 1 120px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 6px 8px;
+  font-size: 12px;
+}
+
+.ir-range-to-label {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
 }
 
 .ir-control-center {
