@@ -227,7 +227,7 @@ class ScanIssueInvestigatorTests(unittest.TestCase):
                     {"upc": "BBB", "label": "LEMON", "pos": "7:1", "type": "ok", "action_type": "ACTION_CORRECT"},
                     # same product facing seen twice in the same slot counts once
                     {"upc": "BBB", "label": "LEMON", "pos": "7:1", "type": "ok", "action_type": "ACTION_CORRECT"},
-                    # ok, wrong slot, and the scan asked to move it: not the defect
+                    # green, wrong slot, but the action to perform is a move: not marked OK
                     {"upc": "CCC", "label": "BALSAMIC", "pos": "7:4", "type": "ok", "action_type": "ACTION_MOVE"},
                     # ok and in its own slot
                     {"upc": "DDD", "label": "RANCH", "pos": "7:4", "type": "ok", "action_type": "ACTION_CORRECT"},
@@ -240,9 +240,11 @@ class ScanIssueInvestigatorTests(unittest.TestCase):
             }],
             slots,
         )
-        self.assertEqual(report["ok_wrong_position"], 2)
+        self.assertEqual(report["ok_wrong_position"], 1)
         self.assertEqual(report["ok_wrong_position_no_action"], 1)
-        self.assertEqual(report["ok_wrong_position_with_action"], 1)
+        self.assertEqual(report["scan_ok_with_action"], 1)
+        self.assertEqual(report["scan_ok_with_action_items"][0]["upc"], "CCC")
+        self.assertEqual(report["scan_ok_with_action_items"][0]["action_to"], "7:3")
         missed = report["ok_wrong_position_no_action_items"]
         self.assertEqual(len(missed), 1)
         self.assertEqual(missed[0]["slot"], "7:1")
@@ -266,9 +268,11 @@ class ScanIssueInvestigatorTests(unittest.TestCase):
             }],
             slots,
         )
-        self.assertEqual(report["ok_wrong_position"], 2)
+        self.assertEqual(report["ok_wrong_position"], 1)
         self.assertEqual(report["ok_wrong_position_no_action"], 1)
         self.assertEqual(report["ok_wrong_position_no_action_items"][0]["slot"], "1:2")
+        # The other facing has a report action, so it is not marked OK.
+        self.assertEqual(report["scan_ok_with_action"], 1)
 
 
 class _Reply:

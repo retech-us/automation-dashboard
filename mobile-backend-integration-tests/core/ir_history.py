@@ -209,6 +209,11 @@ def intelligent_reset_type_id(instance: Optional[str]) -> Optional[str]:
     return INTELLIGENT_RESET_TYPE_IDS.get(slug)
 
 
+def _type_label(row: Dict[str, Any]) -> str:
+    """A task type's display name; some instances call the field title or label."""
+    return str(row.get("name") or row.get("title") or row.get("label") or "").strip()
+
+
 def pick_intelligent_reset_type_id(payload: Any) -> Optional[str]:
     """Pick the Intelligent Reset task-type id from a retailer task-type list.
 
@@ -219,7 +224,7 @@ def pick_intelligent_reset_type_id(payload: Any) -> Optional[str]:
     if not isinstance(rows, list):
         return None
     named = [
-        (str(row.get("name") or "").strip().casefold(), row.get("id"))
+        (_type_label(row).casefold(), row.get("id"))
         for row in rows
         if isinstance(row, dict) and row.get("id") is not None
     ]
@@ -237,7 +242,7 @@ def task_type_names(payload: Any) -> List[str]:
         return []
     names = []
     for row in rows:
-        name = str(row.get("name") or "").strip() if isinstance(row, dict) else ""
+        name = _type_label(row) if isinstance(row, dict) else ""
         if name:
             names.append(name)
     return names

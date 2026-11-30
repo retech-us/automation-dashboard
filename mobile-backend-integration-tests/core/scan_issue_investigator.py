@@ -19,7 +19,9 @@ from urllib.parse import parse_qs, urlparse
 
 SlotKey = Tuple[str, str]
 
-GENERATED_ACTION_TYPES = ("ACTION_MOVE", "ACTION_REMOVE", "ACTION_ADD")
+# A product is "marked OK" only when its action to perform is OK. Any other action (move, add,
+# remove, identify, ...) means the product still has something to do, so it is not marked OK.
+OK_ACTION_TYPES = (None, "", "ACTION_CORRECT")
 
 
 def parse_scan_url(value: str) -> Dict[str, str]:
@@ -81,15 +83,18 @@ def compare_realogram_positions(scans: List[Dict[str, Any]], slots: Dict[SlotKey
     for scan in scans:
         section = str(scan.get("section") or "")
         stage = str(scan.get("stage") or "scan")
-        bucket = by_stage.setdefault(stage, {"same": {}, "different": {}, "absent": {}, "ok_wrong": {}})
-        # A product has an action when the scan lists a report action that starts at
-        # its slot for the same UPC, or the product itself is tagged with an action.
-        # Where each report action sends a UPC from its current slot, keyed by (upc, from).
-        targets: Dict[Tuple[str, str], set] = defaultdict(set)
+        bucket = by_stage.setdefault(
+            stage, {"same": {}, "different": {}, "absent": {}, "ok_wrong": {}, "green_action": {}}
+        )
+        # A product has an action to perform when the scan lists a report action that starts at
+        # its slot for the same UPC, or the product itself is tagged with a non-OK action.
+        # Report actions by (upc, from slot): what each one does and where it sends the product.
+        acted: Dict[Tuple[str, str], List[Dict[str, str]]] = defaultdict(list)
         for action in scan.get("actions") or []:
             if action.get("upc") and action.get("from"):
-                targets[(str(action["upc"]), str(action["from"]))].add(str(action.get("to") or ""))
-        acted_slots = set(targets)
+                acted[(str(action["upc"]), str(action["from"]))].append(
+                    {"action": str(action.get("action") or ""), "to": str(action.get("to") or "")}
+                )
         for item in scan.get("items") or []:
             upc = str(item.get("upc") or "")
             slot = str(item.get("pos") or "")
@@ -106,48 +111,58 @@ def compare_realogram_positions(scans: List[Dict[str, Any]], slots: Dict[SlotKey
             }
             # The planogram UPC for this exact slot decides whether the product is in place.
             expected = slots.get((section, slot)) or {}
+            report_actions = acted.get((upc, slot), [])
+            action_type = item.get("action_type")
+            has_action = bool(report_actions) or action_type not in OK_ACTION_TYPES
+            # Marked OK means the action to perform is OK. A green product whose action is a move
+            # (or anything else) is not marked OK, whatever colour the scan drew it.
+            marked_ok = item.get("type") == "ok" and not has_action
             if expected.get("upc") == upc:
                 bucket["same"][key] = record
-            elif item.get("type") == "ok":
-                # Marked OK (green) but not the UPC the planogram expects at this slot. A green product
-                # should carry no action, so any action found here is reported as well.
-                destinations = targets.get((upc, slot), set())
-                has_action = (upc, slot) in acted_slots or item.get("action_type") in GENERATED_ACTION_TYPES
+            elif marked_ok:
                 bucket["ok_wrong"][key] = {
                     **record,
                     "scan_id": scan.get("id"),
                     "expected_upc": expected.get("upc") or "",
                     "expected_product": expected.get("name") or "",
-                    "has_action": has_action,
-                    # Same-slot action: every report action for this product starts and ends at its own slot.
-                    "same_slot_action": bool(destinations) and destinations <= {slot},
-                    "action_to": ", ".join(sorted(d for d in destinations if d)),
                 }
-            elif home:
-                bucket["different"][key] = record
             else:
-                bucket["absent"][key] = record
+                if item.get("type") == "ok":
+                    # Green in the scan, but the action to perform is not OK: report it separately.
+                    names = sorted({row["action"] for row in report_actions if row["action"]})
+                    bucket["green_action"][key] = {
+                        **record,
+                        "scan_id": scan.get("id"),
+                        "expected_upc": expected.get("upc") or "",
+                        "expected_product": expected.get("name") or "",
+                        "action": ", ".join(names) or str(action_type or ""),
+                        "action_to": ", ".join(sorted({row["to"] for row in report_actions if row["to"]})),
+                    }
+                if home:
+                    bucket["different"][key] = record
+                else:
+                    bucket["absent"][key] = record
 
     stages = {}
     for stage, bucket in by_stage.items():
-        ok_wrong = list(bucket["ok_wrong"].values())
-        no_action = [row for row in ok_wrong if not row["has_action"]]
-        with_action = [row for row in ok_wrong if row["has_action"]]
-        same_slot = [row for row in with_action if row["same_slot_action"]]
+        by_slot = lambda row: (row["section"], row["slot"])  # noqa: E731
+        ok_wrong = sorted(bucket["ok_wrong"].values(), key=by_slot)
+        green_action = sorted(bucket["green_action"].values(), key=by_slot)
         stages[stage] = {
             "same_position": len(bucket["same"]),
             # Every product not in its planogram slot: marked OK ones plus other UPCs found in the wrong place.
             "different_position": len(bucket["different"]) + len(ok_wrong),
             "not_on_planogram": len(bucket["absent"]),
             "detected_products": len(bucket["same"]) + len(bucket["different"]) + len(bucket["absent"]) + len(ok_wrong),
+            # Marked OK (action to perform is OK) yet not the planogram product for that slot.
             "ok_wrong_position": len(ok_wrong),
-            "ok_wrong_position_no_action": len(no_action),
-            "ok_wrong_position_with_action": len(ok_wrong) - len(no_action),
-            "ok_wrong_position_same_slot_action": len(same_slot),
-            "ok_wrong_position_other_slot_action": len(with_action) - len(same_slot),
-            "ok_wrong_position_no_action_items": no_action[:200],
-            # Every marked-OK product not in its planogram slot, with whether it carries an action.
-            "ok_wrong_position_items": sorted(ok_wrong, key=lambda row: (row["section"], row["slot"]))[:300],
+            "ok_wrong_position_items": ok_wrong[:300],
+            # Older names for the same list; a marked-OK product never carries an action.
+            "ok_wrong_position_no_action": len(ok_wrong),
+            "ok_wrong_position_no_action_items": ok_wrong[:200],
+            # Green in the scan, wrong slot, but the action to perform is a move or another action.
+            "scan_ok_with_action": len(green_action),
+            "scan_ok_with_action_items": green_action[:300],
             "examples": (list(bucket["different"].values()) + ok_wrong)[:20],
         }
     chosen = "pre_photo" if "pre_photo" in stages else next(iter(stages), "")
@@ -161,11 +176,10 @@ def compare_realogram_positions(scans: List[Dict[str, Any]], slots: Dict[SlotKey
         "not_on_planogram": selected.get("not_on_planogram", 0),
         "ok_wrong_position": selected.get("ok_wrong_position", 0),
         "ok_wrong_position_no_action": selected.get("ok_wrong_position_no_action", 0),
-        "ok_wrong_position_with_action": selected.get("ok_wrong_position_with_action", 0),
-        "ok_wrong_position_same_slot_action": selected.get("ok_wrong_position_same_slot_action", 0),
-        "ok_wrong_position_other_slot_action": selected.get("ok_wrong_position_other_slot_action", 0),
         "ok_wrong_position_no_action_items": selected.get("ok_wrong_position_no_action_items", []),
         "ok_wrong_position_items": selected.get("ok_wrong_position_items", []),
+        "scan_ok_with_action": selected.get("scan_ok_with_action", 0),
+        "scan_ok_with_action_items": selected.get("scan_ok_with_action_items", []),
         "examples": selected.get("examples", []),
     }
 
