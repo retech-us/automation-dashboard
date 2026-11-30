@@ -68,6 +68,44 @@ class ActionSplitTests(unittest.TestCase):
         self.assertEqual(report["ok_wrong_position_other_slot_action"], 1)
 
 
+class SlotRuleTests(unittest.TestCase):
+    """A product is in place when the UPC found at its slot is the planogram UPC for that slot."""
+
+    def _scan(self, items, actions=None):
+        return {"id": 1, "section": "1", "stage": "pre_photo", "items": items, "actions": actions or []}
+
+    def test_a_green_product_in_its_planogram_slot_is_not_counted(self):
+        report = compare_realogram_positions([self._scan([_item("A", "8:1")])], SLOTS)
+
+        self.assertEqual(report["same_position"], 1)
+        self.assertEqual(report["ok_wrong_position"], 0)
+
+    def test_a_green_product_not_on_the_planogram_at_all_is_still_shown(self):
+        report = compare_realogram_positions([self._scan([_item("Z", "8:1")])], SLOTS)
+
+        self.assertEqual(report["ok_wrong_position"], 1)
+        self.assertEqual(report["not_on_planogram"], 0)
+        self.assertEqual(report["ok_wrong_position_items"][0]["expected_upc"], "A")
+        self.assertEqual(report["ok_wrong_position_items"][0]["has_action"], False)
+
+    def test_a_non_green_mismatch_is_not_a_marked_ok_product(self):
+        hole = dict(_item("B", "8:1"), type="hole")
+        report = compare_realogram_positions([self._scan([hole])], SLOTS)
+
+        self.assertEqual(report["ok_wrong_position"], 0)
+        self.assertEqual(report["different_position"], 1)
+
+    def test_a_green_product_with_an_action_lists_where_the_action_sends_it(self):
+        report = compare_realogram_positions(
+            [self._scan([_item("C", "8:3")], [_action("C", "8:3", "8:5")])], SLOTS
+        )
+        row = report["ok_wrong_position_items"][0]
+
+        self.assertTrue(row["has_action"])
+        self.assertFalse(row["same_slot_action"])
+        self.assertEqual(row["action_to"], "8:5")
+
+
 class ActionSplitUiContractTests(unittest.TestCase):
     def test_the_placement_card_reads_the_split(self):
         ir_flow = (Path(__file__).resolve().parents[2] / "assets" / "js" / "ir-flow.js").read_text(encoding="utf-8")

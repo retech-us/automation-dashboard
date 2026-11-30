@@ -1415,14 +1415,16 @@
     const otherSlotAction = Number(stage.ok_wrong_position_other_slot_action || 0);
     const okWrong = Number(stage.ok_wrong_position || 0);
     const same = Number(stage.same_position || 0);
-    // The split is only shown when the backend reports it, so older responses still read correctly.
-    const splitNote = (sameSlotAction || otherSlotAction)
-      ? ` Of those, ${otherSlotAction} ${otherSlotAction === 1 ? 'moves' : 'move'} to another slot and ${sameSlotAction} ${sameSlotAction === 1 ? 'is' : 'are'} a same-slot action.`
-      : '';
     const summary = okWrong === 0
-      ? `No product is marked OK in a different slot. ${same} match the planogram slot.`
-      : `${noAction} ${noAction === 1 ? 'is' : 'are'} marked OK in a different slot with no action, out of ${okWrong}. ${withAction} ${withAction === 1 ? 'is' : 'are'} marked OK in a different slot and ${withAction === 1 ? 'has' : 'have'} an action.${splitNote} ${same} match the planogram slot.`;
-    const items = stage.ok_wrong_position_no_action_items || [];
+      ? `No product is marked OK in the wrong slot. ${same} match the planogram slot.`
+      : `${okWrong} ${okWrong === 1 ? 'product is' : 'products are'} marked OK but ${okWrong === 1 ? 'is' : 'are'} not the planogram product for that slot. A marked-OK product should have no action, and ${withAction} of them ${withAction === 1 ? 'has' : 'have'} one (${otherSlotAction} move to another slot, ${sameSlotAction} same slot). ${noAction} ${noAction === 1 ? 'has' : 'have'} no action. ${same} match the planogram slot.`;
+    // Prefer the full list; older responses only carry the no-action rows.
+    const items = stage.ok_wrong_position_items || stage.ok_wrong_position_no_action_items || [];
+    const actionCell = (item) => {
+      if (!item.has_action) return 'None';
+      if (item.same_slot_action) return 'Same slot';
+      return item.action_to ? `Moves to ${escapeHtml(item.action_to)}` : 'Action (destination not reported)';
+    };
     const rows = items.map((item) => {
       const expected = item.expected_product
         ? `${escapeHtml(item.expected_product)} <small>${escapeHtml(item.expected_upc)}</small>`
@@ -1432,22 +1434,23 @@
         <td>${escapeHtml(item.slot)}</td>
         <td>${escapeHtml(item.product || '—')} <small>${escapeHtml(item.upc)}</small></td>
         <td>${expected}</td>
+        <td>${actionCell(item)}</td>
         <td>${escapeHtml(item.belongs_at || '—')}</td>
       </tr>`;
     }).join('');
     const list = items.length
       ? `<details class="ir-placement-details">
-          <summary>Show the ${items.length} product${items.length === 1 ? '' : 's'} with no action</summary>
+          <summary>Show the ${items.length} marked-OK product${items.length === 1 ? '' : 's'} in the wrong slot</summary>
           <div class="ir-placement-table-wrap">
             <table class="ir-placement-table">
-              <thead><tr><th>Section</th><th>Found in slot</th><th>Product marked OK</th><th>Planogram expects here</th><th>Product belongs at</th></tr></thead>
+              <thead><tr><th>Section</th><th>Found in slot</th><th>Product marked OK</th><th>Planogram expects here</th><th>Action on this product</th><th>Product belongs at</th></tr></thead>
               <tbody>${rows}</tbody>
             </table>
           </div>
         </details>`
       : '';
     return `<article class="ir-placement-stage ir-placement-stage--${escapeHtml(key)}">
-      <header><h4>${escapeHtml(label)}</h4><strong>${noAction}</strong></header>
+      <header><h4>${escapeHtml(label)}</h4><strong>${okWrong}</strong></header>
       <p>${summary}</p>
       ${list}
     </article>`;

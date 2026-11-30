@@ -104,24 +104,27 @@ def compare_realogram_positions(scans: List[Dict[str, Any]], slots: Dict[SlotKey
                 "product": item.get("label") or "",
                 "belongs_at": ", ".join(f"{home_section} {home_slot}" for home_section, home_slot in home),
             }
-            if any(home_section == section and home_slot == slot for home_section, home_slot in home):
+            # The planogram UPC for this exact slot decides whether the product is in place.
+            expected = slots.get((section, slot)) or {}
+            if expected.get("upc") == upc:
                 bucket["same"][key] = record
+            elif item.get("type") == "ok":
+                # Marked OK (green) but not the UPC the planogram expects at this slot. A green product
+                # should carry no action, so any action found here is reported as well.
+                destinations = targets.get((upc, slot), set())
+                has_action = (upc, slot) in acted_slots or item.get("action_type") in GENERATED_ACTION_TYPES
+                bucket["ok_wrong"][key] = {
+                    **record,
+                    "scan_id": scan.get("id"),
+                    "expected_upc": expected.get("upc") or "",
+                    "expected_product": expected.get("name") or "",
+                    "has_action": has_action,
+                    # Same-slot action: every report action for this product starts and ends at its own slot.
+                    "same_slot_action": bool(destinations) and destinations <= {slot},
+                    "action_to": ", ".join(sorted(d for d in destinations if d)),
+                }
             elif home:
                 bucket["different"][key] = record
-                if item.get("type") == "ok":
-                    expected = slots.get((section, slot)) or {}
-                    has_action = (upc, slot) in acted_slots or item.get("action_type") in GENERATED_ACTION_TYPES
-                    # Same-slot action: every report action for this product starts and ends at its own slot.
-                    destinations = targets.get((upc, slot), set())
-                    same_slot_action = bool(destinations) and destinations <= {slot}
-                    bucket["ok_wrong"][key] = {
-                        **record,
-                        "scan_id": scan.get("id"),
-                        "expected_upc": expected.get("upc") or "",
-                        "expected_product": expected.get("name") or "",
-                        "has_action": has_action,
-                        "same_slot_action": same_slot_action,
-                    }
             else:
                 bucket["absent"][key] = record
 
@@ -133,16 +136,19 @@ def compare_realogram_positions(scans: List[Dict[str, Any]], slots: Dict[SlotKey
         same_slot = [row for row in with_action if row["same_slot_action"]]
         stages[stage] = {
             "same_position": len(bucket["same"]),
-            "different_position": len(bucket["different"]),
+            # Every product not in its planogram slot: marked OK ones plus other UPCs found in the wrong place.
+            "different_position": len(bucket["different"]) + len(ok_wrong),
             "not_on_planogram": len(bucket["absent"]),
-            "detected_products": len(bucket["same"]) + len(bucket["different"]) + len(bucket["absent"]),
+            "detected_products": len(bucket["same"]) + len(bucket["different"]) + len(bucket["absent"]) + len(ok_wrong),
             "ok_wrong_position": len(ok_wrong),
             "ok_wrong_position_no_action": len(no_action),
             "ok_wrong_position_with_action": len(ok_wrong) - len(no_action),
             "ok_wrong_position_same_slot_action": len(same_slot),
             "ok_wrong_position_other_slot_action": len(with_action) - len(same_slot),
             "ok_wrong_position_no_action_items": no_action[:200],
-            "examples": list(bucket["different"].values())[:20],
+            # Every marked-OK product not in its planogram slot, with whether it carries an action.
+            "ok_wrong_position_items": sorted(ok_wrong, key=lambda row: (row["section"], row["slot"]))[:300],
+            "examples": (list(bucket["different"].values()) + ok_wrong)[:20],
         }
     chosen = "pre_photo" if "pre_photo" in stages else next(iter(stages), "")
     selected = stages.get(chosen, {})
@@ -159,6 +165,7 @@ def compare_realogram_positions(scans: List[Dict[str, Any]], slots: Dict[SlotKey
         "ok_wrong_position_same_slot_action": selected.get("ok_wrong_position_same_slot_action", 0),
         "ok_wrong_position_other_slot_action": selected.get("ok_wrong_position_other_slot_action", 0),
         "ok_wrong_position_no_action_items": selected.get("ok_wrong_position_no_action_items", []),
+        "ok_wrong_position_items": selected.get("ok_wrong_position_items", []),
         "examples": selected.get("examples", []),
     }
 
