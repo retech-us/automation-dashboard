@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-30T20:18:02+00:00",
+  "generated_at": "2026-11-30T20:31:49+00:00",
   "org": "retech-labs",
   "source": "sentry-api",
   "errors": [],
@@ -562,9 +562,9 @@
     },
     {
       "date": "2026-11-30",
-      "accepted": 13386628,
+      "accepted": 13663623,
       "quota_dropped": 0,
-      "dropped": 40389233
+      "dropped": 41290256
     }
   ],
   "months": [
@@ -585,74 +585,74 @@
     {
       "month": "2026-11",
       "days_covered": 30,
-      "accepted_total": 35037999,
+      "accepted_total": 35314994,
       "quota_dropped": 1366602072,
-      "all_dropped": 2737636454
+      "all_dropped": 2738537477
     }
   ],
   "span_drop_reasons_90d": {
     "rate_limited/span_usage_exceeded": 6063913877,
-    "client_discard/ratelimit_backoff": 4519289336,
-    "client_discard/sample_rate": 1152780324,
-    "invalid/too_large:transaction": 894541881,
-    "rate_limited/spike_protection": 269853417,
+    "client_discard/ratelimit_backoff": 4519290919,
+    "client_discard/sample_rate": 1152996532,
+    "invalid/too_large:transaction": 895223376,
+    "rate_limited/spike_protection": 269853531,
     "client_discard/backpressure": 171306144,
-    "client_discard/network_error": 7452812,
-    "client_discard/send_error": 1402261,
+    "client_discard/network_error": 7452909,
+    "client_discard/send_error": 1403437,
     "client_discard/before_send": 584240,
-    "filtered/web-crawlers": 566644,
+    "filtered/web-crawlers": 566956,
     "client_discard/buffer_overflow": 274208,
     "invalid/too_large:span": 187814,
     "client_discard/cache_overflow": 132104,
-    "client_discard/queue_overflow": 122986,
-    "filtered/filtered-transaction": 83355,
-    "invalid/invalid_transaction": 17749,
+    "client_discard/queue_overflow": 122994,
+    "filtered/filtered-transaction": 83370,
+    "invalid/invalid_transaction": 17764,
     "client_discard/no_parent_span": 9357,
     "filtered/legacy-browsers": 786,
     "invalid/internal": 2
   },
   "period_usage": {
-    "error": 91758,
-    "log_byte": 1123256839,
-    "replay": 23010,
-    "span": 35037999,
+    "error": 92083,
+    "log_byte": 1124991823,
+    "replay": 23205,
+    "span": 35315257,
     "attachment": 997706,
-    "profile_duration_ui": 40.27,
+    "profile_duration_ui": 41.21,
     "profile_duration": 0.0,
     "monitor_seat": 0,
     "uptime": 0
   },
   "error_outcomes_30d": {
-    "rate_limited": 281,
-    "filtered": 393,
     "invalid": 246,
-    "accepted": 818060,
-    "client_discard": 2840557
+    "client_discard": 2842169,
+    "accepted": 818381,
+    "filtered": 393,
+    "rate_limited": 281
   },
   "projects_period": [
     {
       "project": "rebm",
-      "accepted": 23212190
+      "accepted": 23445858
     },
     {
       "project": "hawkeye",
-      "accepted": 4251383
+      "accepted": 4256114
     },
     {
       "project": "rebotics-frontend",
-      "accepted": 3303017
+      "accepted": 3305561
     },
     {
       "project": "android",
-      "accepted": 1460426
+      "accepted": 1483154
     },
     {
       "project": "race-platform",
-      "accepted": 1423284
+      "accepted": 1423290
     },
     {
       "project": "ios",
-      "accepted": 1388498
+      "accepted": 1401363
     },
     {
       "project": "fvm",
@@ -663,38 +663,38 @@
     {
       "project": "rebm",
       "environment": "albt",
-      "stored": 22001981.0,
-      "extrapolated": 84772461.0
+      "stored": 22231044.0,
+      "extrapolated": 85103292.0
     },
     {
       "project": "rebotics-frontend",
       "environment": "production",
-      "stored": 3302611.0,
-      "extrapolated": 3302611.0
+      "stored": 3305093.0,
+      "extrapolated": 3305093.0
     },
     {
       "project": "hawkeye",
       "environment": "epsilon",
-      "stored": 2126185.0,
-      "extrapolated": 2126185.0
+      "stored": 2128055.0,
+      "extrapolated": 2128055.0
     },
     {
       "project": "hawkeye",
       "environment": "stgalbt",
-      "stored": 2043716.0,
-      "extrapolated": 2043716.0
+      "stored": 2046457.0,
+      "extrapolated": 2046457.0
     },
     {
       "project": "android",
       "environment": "production",
-      "stored": 1458276.0,
-      "extrapolated": 1458276.0
+      "stored": 1481050.0,
+      "extrapolated": 1481050.0
     },
     {
       "project": "ios",
       "environment": "production",
-      "stored": 1389882.0,
-      "extrapolated": 4881561.0
+      "stored": 1402846.0,
+      "extrapolated": 4942268.0
     },
     {
       "project": "race-platform",
@@ -741,14 +741,14 @@
     {
       "project": "hawkeye",
       "environment": "qktp",
-      "stored": 79837.0,
-      "extrapolated": 403219519.0
+      "stored": 79901.0,
+      "extrapolated": 403859519.0
     },
     {
       "project": "race-platform",
       "environment": "test02",
-      "stored": 8946.0,
-      "extrapolated": 8946.0
+      "stored": 8952.0,
+      "extrapolated": 8952.0
     },
     {
       "project": "rebm",
@@ -873,27 +873,27 @@
   ],
   "span_ops_30d": {
     "rebm": {
-      "event.django": 16134281.0,
-      "middleware.django": 3894987.0,
-      "db": 2396326.0,
-      "http.server": 205598.0,
-      "view.render": 203360.0,
-      "view.response.render": 202490.0,
-      "http.client": 118262.0,
-      "db.redis": 55666.0,
-      "http.client.stream": 9690.0,
+      "event.django": 16298359.0,
+      "middleware.django": 3928975.0,
+      "db": 2420626.0,
+      "http.server": 207400.0,
+      "view.render": 205112.0,
+      "view.response.render": 204239.0,
+      "http.client": 118793.0,
+      "db.redis": 56098.0,
+      "http.client.stream": 9724.0,
       "template.render": 1.0
     },
     "hawkeye": {
-      "event.django": 1384252.0,
-      "middleware.django": 1056066.0,
-      "db": 855108.0,
-      "http.server": 229653.0,
-      "view.response.render": 229307.0,
-      "db.redis": 226906.0,
-      "view.authenticate": 148068.0,
-      "view.render": 81237.0,
-      "http.client": 40806.0,
+      "event.django": 1385765.0,
+      "middleware.django": 1057483.0,
+      "db": 855750.0,
+      "http.server": 229904.0,
+      "view.response.render": 229558.0,
+      "db.redis": 227154.0,
+      "view.authenticate": 148210.0,
+      "view.render": 81346.0,
+      "http.client": 40845.0,
       "http.client.stream": 95.0,
       "template.render": 27.0
     }
