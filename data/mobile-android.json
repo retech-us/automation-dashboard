@@ -5,17 +5,17 @@
   "repository": "retech-us/retech-mobile-automation",
   "status": "active",
   "suite": "regression",
-  "finishedAt": "2026-11-29T05:29:24Z",
-  "durationMs": 20961126,
+  "finishedAt": "2026-11-30T03:52:11Z",
+  "durationMs": 15091998,
   "summary": {
     "total": 25,
-    "passed": 14,
+    "passed": 16,
     "failed": 0,
-    "broken": 11,
+    "broken": 9,
     "skipped": 0
   },
   "reportUrl": "https://retech-us.github.io/retech-mobile-automation/android/",
-  "ciRunUrl": "https://github.com/retech-us/retech-mobile-automation/actions/runs/46202229263",
+  "ciRunUrl": "https://github.com/retech-us/retech-mobile-automation/actions/runs/46324012430",
   "topFailures": [
     {
       "name": "Navigate through all the steps of the task",
@@ -44,17 +44,17 @@
     {
       "name": "Navigate through task with survey",
       "fullName": "src/test/resources/featureFiles/03_SurveyTaskCompletion.feature:4",
-      "status": "failed",
-      "category": "assertion",
-      "reason": "Assertion failed in 'src/test/resources/featureFiles/03_SurveyTaskCompletion.feature:4': Product name after UPC should match expected expected [BLU BUF DG FD NTRL ADLT CHKN BRN RICE] but found [BLBF CHK BRN RC WGT CNTRL]",
+      "status": "broken",
+      "category": "unknown",
+      "reason": "Test failed: 'src/test/resources/featureFiles/03_SurveyTaskCompletion.feature:4': Could not start or resume task. Status: UNKNOWN",
       "feature": "Navigation through steps of the task"
     },
     {
       "name": "Navigate through task with survey",
       "fullName": "src/test/resources/featureFiles/03_SurveyTaskCompletion.feature:4",
-      "status": "broken",
-      "category": "unknown",
-      "reason": "Test failed: 'src/test/resources/featureFiles/03_SurveyTaskCompletion.feature:4': Could not start or resume task. Status: UNKNOWN",
+      "status": "failed",
+      "category": "assertion",
+      "reason": "Assertion failed in 'src/test/resources/featureFiles/03_SurveyTaskCompletion.feature:4': Product name after UPC should match expected expected [BLU BUF DG FD NTRL ADLT CHKN BRN RICE] but found [BLBF CHK BRN RC WGT CNTRL]",
       "feature": "Navigation through steps of the task"
     },
     {
@@ -85,38 +85,38 @@
       "name": "Tracked Capture Screen sorting by aisle Ascending/Descending order",
       "fullName": "src/test/resources/featureFiles/02_TrackedCaptureScreen.feature:34",
       "status": "broken",
-      "category": "timeout",
-      "reason": "Operation timed out in 'src/test/resources/featureFiles/02_TrackedCaptureScreen.feature:34'",
+      "category": "locator",
+      "reason": "UI element not found or not interactable in 'src/test/resources/featureFiles/02_TrackedCaptureScreen.feature:34': Could not find 'Ascending' element using any locator strategy. Please verify the sorting dialog is open and the element is visible.",
       "feature": "Tracked Capture Screen"
     },
     {
       "name": "Tracked Capture Screen sorting by aisle Ascending/Descending order",
       "fullName": "src/test/resources/featureFiles/02_TrackedCaptureScreen.feature:34",
       "status": "broken",
-      "category": "unknown",
-      "reason": "Test failed: 'src/test/resources/featureFiles/02_TrackedCaptureScreen.feature:34': Could not find or click Capture button after all attempts. Please check if the app is on the correct screen.",
+      "category": "timeout",
+      "reason": "Operation timed out in 'src/test/resources/featureFiles/02_TrackedCaptureScreen.feature:34'",
       "feature": "Tracked Capture Screen"
     }
   ],
   "failureCategories": {
-    "locator": 5,
-    "timeout": 11,
+    "locator": 6,
+    "timeout": 6,
     "assertion": 1,
-    "unknown": 6
+    "unknown": 13
   },
   "dataSource": "allure-report",
   "reportName": "Allure Report",
   "counts": {
     "total": 25,
-    "passed": 14,
-    "review": 11,
+    "passed": 16,
+    "review": 9,
     "skipped": 0
   },
   "historyTrend": [
     {
-      "passPct": 56.0,
+      "passPct": 64.0,
       "total": 25,
-      "failed": 11
+      "failed": 9
     }
   ],
   "platform": "Android",
@@ -132,7 +132,7 @@
       "status": "failure"
     }
   ],
-  "runId": "46202229263",
-  "runNumber": 373,
+  "runId": "46324012430",
+  "runNumber": 374,
   "environment": "CI"
 }
