@@ -2053,6 +2053,12 @@
         <option value="albt">🎯 Albertsons (albt)</option>
         <option value="albtqa">🌐 Albertsons QA (albtqa)</option>
         <option value="stgsams">🎯 Sam's Club (stgsams)</option>
+        <option value="stgalbt">🎯 STG Albertsons (stgalbt)</option>
+        <option value="qktp">🎯 QKTP (qktp)</option>
+        <option value="qktpdev">🌐 QKTP Dev (qktpdev)</option>
+        <option value="epsilon">🎯 Epsilon (epsilon)</option>
+        <option value="prgm">🎯 PRGM (prgm)</option>
+        <option value="prge">🎯 PRGE (prge)</option>
         <option value="custom">🌐 Custom Instance...</option>
       </select>
       <input id="shelf-username" autocomplete="username" placeholder="Username" style="width:110px; padding:4px 6px; font-size:11px; background:var(--bg-card); color:var(--text-primary); border:1px solid var(--border-color); border-radius:6px;" />
@@ -2752,6 +2758,8 @@
         if (["reference", "current", "custom", "42288818", "42235990", "60613936"].includes(tid)) return false;
         if (activeInst === "all") return true;
         const inst = (typeof t === "object" && t.instance) ? t.instance.toLowerCase() : "";
+        // Instances whose slug contains another slug (stgalbt/albtqa vs albt) must match exactly.
+        if (["stgalbt", "albtqa", "qktp", "qktpdev", "epsilon", "prgm", "prge"].includes(activeInst)) return inst === activeInst;
         if (activeInst.includes("harr")) return !inst || inst === "harr";
         if (activeInst.includes("krcs") || activeInst.includes("krog")) return inst === "krcs";
         if (activeInst.includes("albt")) return inst === "albt";

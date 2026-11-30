@@ -1006,7 +1006,7 @@ class ShelfResetMobileContractTests(unittest.TestCase):
         frame_tag = index[index.index('<iframe id="iframe-shelf-mobile"'):]
         frame_tag = frame_tag[:frame_tag.index(">")]
         self.assertNotIn(" src=", frame_tag)
-        self.assertIn("openShelfMobile(f, 'shelf_reset_mobile.html?v=20261106g', true)", index)
+        self.assertIn("openShelfMobile(f, 'shelf_reset_mobile.html?v=20261130a', true)", index)
         self.assertIn("Did the backend make room before each placement?", page)
         self.assertIn("never emptied", page)
         self.assertIn("IrTaskFlow.shelfMobileUrl('shelf_reset_mobile.html')", index)
