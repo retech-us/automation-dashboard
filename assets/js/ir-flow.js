@@ -11,6 +11,8 @@
   let currentSubView = 'summary'; // 'summary' | 'story' | 'history'
   let catalogTasks = [];
   let catalogStatusNote = '';
+  // Date window for the recent-task list: a preset (7d, 30d) or custom from/to dates.
+  let recentRange = { preset: '7d', from: '', to: '' };
   let unfilteredCatalogNote = '';
   let selectedCatalogTaskId = '';
   let selectedPerformerKey = '';
@@ -893,12 +895,18 @@
     const search = byId('ir-task-search');
     if (search) search.value = '';
     setTaskListOpen(false);
+    const rangeQuery = recentRangeQuery();
+    if (!rangeQuery) {
+      setTaskFieldState('Choose both dates to load tasks', false);
+      setText('ir-recent-task-status', 'Pick a from and to date to load tasks for that range.');
+      return;
+    }
     setTaskFieldState('Loading recent Intelligent Reset tasks…', false);
-    setText('ir-recent-task-status', 'Loading tasks performed in the last 7 days…');
+    setText('ir-recent-task-status', `Loading tasks performed ${recentRangeDescription()}…`);
 
     setGlobalProgressBar(true);
     try {
-      const historyUrl = `/api/runner/ir_history?instance=${encodeURIComponent(inst)}&range=7d&status=in_progress,completed,incomplete`;
+      const historyUrl = `/api/runner/ir_history?instance=${encodeURIComponent(inst)}&${rangeQuery}&status=in_progress,completed,incomplete`;
       const res = await fetch(historyUrl, { cache: 'no-store' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
@@ -992,6 +1000,60 @@
     } finally {
       setGlobalProgressBar(false);
     }
+  }
+
+  // Query-string fragment for ir_history, or '' while a custom range is incomplete.
+  function recentRangeQuery() {
+    if (recentRange.preset !== 'custom') return `range=${recentRange.preset}`;
+    if (!recentRange.from || !recentRange.to) return '';
+    return `range=custom&from=${encodeURIComponent(recentRange.from)}&to=${encodeURIComponent(recentRange.to)}`;
+  }
+
+  function recentRangeDescription() {
+    if (recentRange.preset === '30d') return 'in the last 30 days';
+    if (recentRange.preset === 'custom') {
+      return recentRange.from && recentRange.to
+        ? `from ${recentRange.from} to ${recentRange.to}`
+        : 'in the selected dates';
+    }
+    return 'in the last 7 days';
+  }
+
+  function isoDateDaysAgo(days) {
+    const d = new Date();
+    d.setDate(d.getDate() - days);
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+
+  function syncRangeInputs() {
+    const custom = byId('ir-range-custom');
+    if (custom) custom.hidden = recentRange.preset !== 'custom';
+    const fromInput = byId('ir-range-from');
+    if (fromInput) fromInput.value = recentRange.from;
+    const toInput = byId('ir-range-to');
+    if (toInput) toInput.value = recentRange.to;
+    const picker = byId('ir-range-picker');
+    if (picker) picker.value = recentRange.preset;
+  }
+
+  function onRangeChange(value) {
+    recentRange.preset = ['7d', '30d', 'custom'].includes(value) ? value : '7d';
+    if (recentRange.preset === 'custom' && (!recentRange.from || !recentRange.to)) {
+      // Start from the last 30 days so the list loads at once; the user can then adjust the dates.
+      recentRange.from = recentRange.from || isoDateDaysAgo(29);
+      recentRange.to = recentRange.to || isoDateDaysAgo(0);
+    }
+    syncRangeInputs();
+    loadTaskCatalog(getSelectedInstance(), null);
+  }
+
+  function onRangeDatesChange() {
+    const fromInput = byId('ir-range-from');
+    const toInput = byId('ir-range-to');
+    recentRange.from = fromInput ? fromInput.value : '';
+    recentRange.to = toInput ? toInput.value : '';
+    loadTaskCatalog(getSelectedInstance(), null);
   }
 
   function onInstanceChange(val) {
@@ -5211,6 +5273,8 @@
     loadTaskFlow: loadTask,
     quickSelect,
     onInstanceChange,
+    onRangeChange,
+    onRangeDatesChange,
     onPerformerChange,
     renderPlacementCheck,
     loadCurrentInputs,

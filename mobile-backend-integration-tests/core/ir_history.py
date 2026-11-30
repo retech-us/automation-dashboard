@@ -209,6 +209,27 @@ def intelligent_reset_type_id(instance: Optional[str]) -> Optional[str]:
     return INTELLIGENT_RESET_TYPE_IDS.get(slug)
 
 
+def pick_intelligent_reset_type_id(payload: Any) -> Optional[str]:
+    """Pick the Intelligent Reset task-type id from a retailer task-type list.
+
+    An exact name match wins. Otherwise the name must contain "intelligent reset" and be the
+    only such type, so a wrong type is never guessed.
+    """
+    rows = payload.get("results") if isinstance(payload, dict) else payload
+    if not isinstance(rows, list):
+        return None
+    named = [
+        (str(row.get("name") or "").strip().casefold(), row.get("id"))
+        for row in rows
+        if isinstance(row, dict) and row.get("id") is not None
+    ]
+    exact = [str(type_id) for name, type_id in named if name == "intelligent reset"]
+    if len(exact) == 1:
+        return exact[0]
+    partial = [str(type_id) for name, type_id in named if "intelligent reset" in name]
+    return partial[0] if len(partial) == 1 else None
+
+
 def signed_in_backend(requested_url: str, tokens: Dict[str, str]) -> Tuple[str, Optional[str]]:
     """Use the requested host when it has a token, otherwise the one signed-in alias.
 

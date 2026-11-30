@@ -76,6 +76,7 @@ from core.ir_history import (
     filter_entries,
     intelligent_reset_type_id,
     load_history,
+    pick_intelligent_reset_type_id,
     normalize_instance_tasks,
     signed_in_backend,
     task_status_parts,
@@ -370,6 +371,25 @@ def scan_id_from_action_items(items: List[Dict[str, Any]]) -> Optional[int]:
             if isinstance(holder, dict) and str(holder.get("scan_id") or "").isdigit():
                 return int(holder["scan_id"])
     return None
+
+
+def scan_ids_from_action_items(items: List[Dict[str, Any]]) -> List[int]:
+    """Every scan the given actions name, in first-seen order.
+
+    The task list reads the same fields (`scan_id` on either position or on the action, and
+    `processing_action`, which is the scan's processing action id), so the scan comparison
+    finds the same scans the task list shows.
+    """
+    found: List[int] = []
+    for item in items or []:
+        for holder in (item.get("current_position"), item.get("expected_position"), item):
+            if not isinstance(holder, dict):
+                continue
+            for key in ("scan_id", "processing_action"):
+                value = holder.get(key)
+                if str(value or "").isdigit() and int(value) not in found:
+                    found.append(int(value))
+    return found
 
 
 def scan_action_list_growth(scans: List[Dict[str, Any]]) -> Optional[int]:
@@ -1107,6 +1127,26 @@ TASK_LIST_CACHE: Dict[Any, Any] = {}
 TASK_FLOW_CACHE: Dict[Tuple[str, int], Tuple[float, Dict[str, Any]]] = {}
 # (base_url, task_id) -> scan metadata {pre_photo_scan_id, post_photo_scan_id, digital_shelf_scan_url, post_digital_shelf_scan_url}
 TASK_SCAN_CACHE: Dict[Tuple[str, int], Dict[str, Any]] = {}
+# base_url -> Intelligent Reset task-type id discovered from /api/v1/tasks/types/ (None when not found)
+IR_TYPE_ID_CACHE: Dict[str, Optional[str]] = {}
+
+
+def discover_ir_type_id(base_url: str, token: str) -> Optional[str]:
+    """Look up the Intelligent Reset task-type id on an instance that has no hard-coded id."""
+    if base_url in IR_TYPE_ID_CACHE:
+        return IR_TYPE_ID_CACHE[base_url]
+    headers = {"Authorization": f"Token {token}", "Accept": "application/json"}
+    found: Optional[str] = None
+    try:
+        request = urllib.request.Request(f"{base_url}/api/v1/tasks/types/?limit=50", headers=headers)
+        with urllib.request.urlopen(request, context=ssl_ctx, timeout=8) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+        found = pick_intelligent_reset_type_id(payload)
+    except Exception:
+        # Do not cache a failed lookup: the user may sign in or the host may recover.
+        return None
+    IR_TYPE_ID_CACHE[base_url] = found
+    return found
 
 
 def instance_slug_from_url(base_url: str) -> str:
@@ -3038,8 +3078,11 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
         else:
             effective_type = intelligent_reset_type_id(instance) or intelligent_reset_type_id(base_url)
         if not effective_type:
+            effective_type = discover_ir_type_id(base_url, token)
+        if not effective_type:
             return [], (
-                f"{instance} has no known Intelligent Reset task type, so recent tasks cannot be listed."
+                f"{instance} has no known Intelligent Reset task type, so recent tasks cannot be listed. "
+                "Check that the Intelligent Reset task type exists on this instance."
             ), host_note
 
         cache_key = (instance, range_info["from"], range_info["to"], effective_type, base_url)
@@ -4937,25 +4980,49 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
         task_id = int(task_id_raw)
         scan_ids: List[int] = []
         errors: List[str] = []
+        action_count = 0
+
+        def add_scans(raw_items: List[Dict[str, Any]]) -> None:
+            nonlocal action_count
+            action_count += len(raw_items or [])
+            for scan_id in scan_ids_from_action_items(raw_items):
+                if scan_id not in scan_ids:
+                    scan_ids.append(scan_id)
+
         for stage in ("pre_photo", "post_photo"):
             raw_items, error, _status, _url = fetch_task_action_list(base_url, token, task_id, stage=stage)
             if error:
                 errors.append(f"{stage}: {error}")
                 continue
-            for item in raw_items or []:
-                for holder in ((item.get("current_position") or {}), (item.get("expected_position") or {})):
-                    scan_id = holder.get("scan_id")
-                    if str(scan_id or "").isdigit() and int(scan_id) not in scan_ids:
-                        scan_ids.append(int(scan_id))
+            add_scans(raw_items)
+        if not scan_ids:
+            # Some tasks return nothing for a stage filter. The unfiltered list is what the task list uses.
+            raw_items, error, _status, _url = fetch_task_action_list(base_url, token, task_id)
+            if error:
+                errors.append(f"all actions: {error}")
+            else:
+                add_scans(raw_items)
+        if not scan_ids:
+            # Last resort: the scans the task list already found for this task.
+            for scan_id in (TASK_SCAN_CACHE.get((base_url, task_id)) or {}).get("all_scan_ids") or []:
+                if str(scan_id or "").isdigit() and int(scan_id) not in scan_ids:
+                    scan_ids.append(int(scan_id))
         if not scan_ids:
             if errors and all("401" in message or "403" in message for message in errors):
                 return {
                     "status": "unavailable",
                     "error": f"The saved {instance.upper()} session has expired. Sign in again to compare the scans with the planogram.",
                 }
+            if errors:
+                return {"status": "unavailable", "error": "; ".join(errors)}
+            if action_count == 0:
+                return {
+                    "status": "unavailable",
+                    "error": "This task has no generated actions yet, so there is no scan to compare with the planogram.",
+                }
             return {
                 "status": "unavailable",
-                "error": "; ".join(errors) or "The action list did not reference any scan.",
+                "error": f"This task has {action_count} actions, but none of them name a scan, so the scans cannot be compared with the planogram.",
             }
         try:
             report = placement_for_task_scans(base_url, token, [{"id": scan_id} for scan_id in scan_ids])

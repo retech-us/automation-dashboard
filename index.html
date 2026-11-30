@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;0,9..40,700;0,9..40,800;1,9..40,400&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/css/dashboard.v16.css?v=20261113d" />
+  <link rel="stylesheet" href="assets/css/dashboard.v16.css?v=20261130a" />
   <script>
     (function() {
       try {
@@ -242,19 +242,38 @@
               <option value="albtqa">Albertsons QA (albtqa)</option>
               <option value="stgsams">Sam's Club (stgsams)</option>
               <option value="schn">Schnucks (schn)</option>
+              <option value="stgalbt">STG Albertsons (stgalbt)</option>
+              <option value="qktp">QKTP (qktp)</option>
+              <option value="qktpdev">QKTP Dev (qktpdev)</option>
+              <option value="epsilon">Epsilon (epsilon)</option>
+              <option value="prgm">PRGM (prgm)</option>
+              <option value="prge">PRGE (prge)</option>
               <option value="wake">Wakefern (wake)</option>
               <option value="custom">Custom instance…</option>
             </select>
           </div>
+          <div class="ir-browser-field ir-browser-field--range">
+            <label for="ir-range-picker">2. Date range</label>
+            <select id="ir-range-picker" class="ir-flow-input" onchange="window.IrTaskFlow.onRangeChange(this.value)">
+              <option value="7d" selected>Last 7 days</option>
+              <option value="30d">Last 30 days</option>
+              <option value="custom">Custom dates…</option>
+            </select>
+            <div id="ir-range-custom" class="ir-range-custom" hidden>
+              <input id="ir-range-from" class="ir-flow-input" type="date" aria-label="From date" onchange="window.IrTaskFlow.onRangeDatesChange()" />
+              <span class="ir-range-to-label">to</span>
+              <input id="ir-range-to" class="ir-flow-input" type="date" aria-label="To date" onchange="window.IrTaskFlow.onRangeDatesChange()" />
+            </div>
+          </div>
           <div class="ir-browser-field">
-            <label for="ir-performer-picker">2. Performed by</label>
+            <label for="ir-performer-picker">3. Performed by</label>
             <select id="ir-performer-picker" class="ir-flow-input" onchange="window.IrTaskFlow.onPerformerChange(this.value)" disabled>
               <option value="">All performers</option>
             </select>
             <span id="ir-performer-status" class="ir-browser-help">Choose an associate to narrow the task list.</span>
           </div>
           <div class="ir-browser-field ir-browser-field--task">
-            <label for="ir-task-search">3. Recent performed task</label>
+            <label for="ir-task-search">4. Recent performed task</label>
             <div class="ir-task-combobox">
               <input id="ir-task-search" class="ir-flow-input" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ir-task-dropdown" placeholder="Select an instance to load tasks…" autocomplete="off" disabled />
               <ul id="ir-task-dropdown" class="ir-task-listbox" role="listbox" aria-label="Recent performed tasks" hidden></ul>
@@ -806,6 +825,12 @@
                 <option value="albtqa">Albertsons QA (albtqa)</option>
                 <option value="stgsams">Sam's Club (stgsams)</option>
                 <option value="schn">Schnucks (schn)</option>
+                <option value="stgalbt">STG Albertsons (stgalbt)</option>
+                <option value="qktp">QKTP (qktp)</option>
+                <option value="qktpdev">QKTP Dev (qktpdev)</option>
+                <option value="epsilon">Epsilon (epsilon)</option>
+                <option value="prgm">PRGM (prgm)</option>
+                <option value="prge">PRGE (prge)</option>
                 <option value="wake">Wakefern (wake)</option>
                 <option value="custom">Other Slug…</option>
               </select>
@@ -911,6 +936,12 @@
                     <option value="krcs">Kroger (krcs)</option>
                     <option value="harr">Harris Teeter (harr)</option>
                     <option value="albt">Albertsons (albt)</option>
+                    <option value="stgalbt">STG Albertsons (stgalbt)</option>
+                    <option value="qktp">QKTP (qktp)</option>
+                    <option value="qktpdev">QKTP Dev (qktpdev)</option>
+                    <option value="epsilon">Epsilon (epsilon)</option>
+                    <option value="prgm">PRGM (prgm)</option>
+                    <option value="prge">PRGE (prge)</option>
                     <option value="schn">Schnucks (schn)</option>
                     <option value="wake">Wakefern (wake)</option>
                   </select>
@@ -944,6 +975,12 @@
                     <option value="stgsams">Sam's Club (stgsams)</option>
                     <option value="harr">Harris Teeter (harr)</option>
                     <option value="albt">Albertsons (albt)</option>
+                    <option value="stgalbt">STG Albertsons (stgalbt)</option>
+                    <option value="qktp">QKTP (qktp)</option>
+                    <option value="qktpdev">QKTP Dev (qktpdev)</option>
+                    <option value="epsilon">Epsilon (epsilon)</option>
+                    <option value="prgm">PRGM (prgm)</option>
+                    <option value="prge">PRGE (prge)</option>
                     <option value="schn">Schnucks (schn)</option>
                     <option value="wake">Wakefern (wake)</option>
                   </select>
@@ -1431,6 +1468,12 @@
                 <option value="albt">Albertsons (albt)</option>
                 <option value="stgsams">Sam's Club (stgsams)</option>
                 <option value="schn">Schnucks (schn)</option>
+                <option value="stgalbt">STG Albertsons (stgalbt)</option>
+                <option value="qktp">QKTP (qktp)</option>
+                <option value="qktpdev">QKTP Dev (qktpdev)</option>
+                <option value="epsilon">Epsilon (epsilon)</option>
+                <option value="prgm">PRGM (prgm)</option>
+                <option value="prge">PRGE (prge)</option>
                 <option value="wake">Wakefern (wake)</option>
               </select>
             </div>
@@ -1655,6 +1698,12 @@
               <option value="krcs">Kroger</option>
               <option value="albt">Albertsons</option>
               <option value="stgsams">Sam's Club</option>
+              <option value="stgalbt">STG Albertsons</option>
+              <option value="qktp">QKTP</option>
+              <option value="qktpdev">QKTP Dev</option>
+              <option value="epsilon">Epsilon</option>
+              <option value="prgm">PRGM</option>
+              <option value="prge">PRGE</option>
             </select>
           </div>
         </div>
@@ -1822,7 +1871,7 @@
   <script src="assets/js/issue-bridge.js?v=20261007e"></script>
   <script src="assets/js/ir-live-dashboard.js?v=20261007a"></script>
   <script src="assets/js/ir-history.js?v=20260923c"></script>
-  <script src="assets/js/ir-flow.js?v=20261117a"></script>
+  <script src="assets/js/ir-flow.js?v=20261130a"></script>
   <script src="assets/js/agent-center.js?v=20261012f"></script>
   <script src="assets/js/sentry-usage.js?v=20261012c"></script>
   <script src="assets/js/app.v16.js?v=20261106g"></script>
