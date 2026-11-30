@@ -5,17 +5,17 @@
   "repository": "retech-us/retech-web-automation",
   "status": "active",
   "suite": "regression",
-  "finishedAt": "2026-11-27T06:24:06Z",
-  "durationMs": 10765057,
+  "finishedAt": "2026-11-30T06:33:40Z",
+  "durationMs": 11201552,
   "summary": {
     "total": 112,
     "passed": 62,
-    "failed": 1,
-    "broken": 34,
+    "failed": 4,
+    "broken": 31,
     "skipped": 15
   },
   "reportUrl": "https://retech-us.github.io/retech-web-automation/",
-  "ciRunUrl": "https://github.com/retech-us/retech-web-automation/actions/runs/45933773255",
+  "ciRunUrl": "https://github.com/retech-us/retech-web-automation/actions/runs/46346925570",
   "topFailures": [
     {
       "name": "Input UPC action by subuser, submit train transaction approved by superuser and verify history tab",
@@ -50,6 +50,30 @@
       "feature": "Verify Approval AI tab Products approvals"
     },
     {
+      "name": "Submit correction action by subuser, approved by superuser and verify history tab",
+      "fullName": "src/test/resources/features/ApprovalAi.feature:129",
+      "status": "broken",
+      "category": "timeout",
+      "reason": "Operation timed out in 'src/test/resources/features/ApprovalAi.feature:129': Expected condition failed: waiting for com.retech.web.pageObject.ScanDetailsPageObject$$Lambda/0x00007f3bafa16a40@8fb50ee (tried for 30 second(s) with 300 milliseconds interval)",
+      "feature": "Verify Approval AI tab Products approvals"
+    },
+    {
+      "name": "Submit correction action by subuser, rejected by superuser and verify history tab",
+      "fullName": "src/test/resources/features/ApprovalAi.feature:157",
+      "status": "broken",
+      "category": "timeout",
+      "reason": "Operation timed out in 'src/test/resources/features/ApprovalAi.feature:157'",
+      "feature": "Verify Approval AI tab Products approvals"
+    },
+    {
+      "name": "Submit correction action by subuser, train by superuser and verify history tab",
+      "fullName": "src/test/resources/features/ApprovalAi.feature:143",
+      "status": "failed",
+      "category": "assertion",
+      "reason": "Assertion failed in 'src/test/resources/features/ApprovalAi.feature:143': After correction, product UPC should match candidate UPC expected [026200461724",
+      "feature": "Verify Approval AI tab Products approvals"
+    },
+    {
       "name": "Submit exception action by subuser, approved by superuser and verify history tab",
       "fullName": "src/test/resources/features/ApprovalAi.feature:31",
       "status": "broken",
@@ -58,53 +82,28 @@
       "feature": "Verify Approval AI tab Products approvals"
     },
     {
-      "name": "Submit exception action by subuser, approved by superuser and verify price tag history tab",
-      "fullName": "src/test/resources/features/PriceTags.feature:34",
-      "status": "broken",
-      "category": "locator",
-      "reason": "UI element not found or not interactable in 'src/test/resources/features/PriceTags.feature:34': Element 'PriceTagPageObject:Price Tag Finish Button' not found: AI heal was rejected by validation (Tag mismatch. expected=button actual=sl-scan-price-tags) and declared locators did not match.",
-      "feature": "Verify price tag corrections and approvals"
-    },
-    {
       "name": "Submit exception action by subuser, rejected by superuser and verify history tab",
       "fullName": "src/test/resources/features/ApprovalAi.feature:45",
       "status": "broken",
-      "category": "locator",
-      "reason": "UI element not found or not interactable in 'src/test/resources/features/ApprovalAi.feature:45': Element could not be found or healed after attempts. Screen=ApprovalAiPageObject Purpose=AI Exception Tab",
+      "category": "timeout",
+      "reason": "Operation timed out in 'src/test/resources/features/ApprovalAi.feature:45'",
       "feature": "Verify Approval AI tab Products approvals"
-    },
-    {
-      "name": "Submit exception action by subuser, rejected by superuser and verify price tag history tab",
-      "fullName": "src/test/resources/features/PriceTags.feature:47",
-      "status": "broken",
-      "category": "locator",
-      "reason": "UI element not found or not interactable in 'src/test/resources/features/PriceTags.feature:47': Element 'PriceTagPageObject:Price Tag Finish Button' not found: AI heal was rejected by validation (Tag mismatch. expected=button actual=sl-scan-price-tags) and declared locators did not match.",
-      "feature": "Verify price tag corrections and approvals"
     },
     {
       "name": "Verify cleansing tool FV preview button",
       "fullName": "src/test/resources/features/CleansingTool.feature:21",
       "status": "broken",
       "category": "locator",
-      "reason": "UI element not found or not interactable in 'src/test/resources/features/CleansingTool.feature:21': Element 'CleansingToolPageObject:Preview Button 1' not found: AI heal was rejected by validation (Tag mismatch. expected=button actual=div) and declared locators did not match.",
-      "feature": "Verify cleansing tool"
-    },
-    {
-      "name": "Verify cleansing tool FV set preview button",
-      "fullName": "src/test/resources/features/CleansingTool.feature:27",
-      "status": "broken",
-      "category": "locator",
-      "reason": "UI element not found or not interactable in 'src/test/resources/features/CleansingTool.feature:27': FV action control not found for preview=3 action=2 purpose=Set Primary Button 3. URL: https://epsilon.rebotics.net/cleansing-tool/by-upc/798015",
+      "reason": "UI element not found or not interactable in 'src/test/resources/features/CleansingTool.feature:21': Element 'CleansingToolPageObject:Preview Button 3' not found: AI heal was rejected by validation (Tag mismatch. expected=button actual=div) and declared locators did not match.",
       "feature": "Verify cleansing tool"
     }
   ],
   "failureCategories": {
-    "login": 6,
-    "locator": 10,
-    "timeout": 4,
-    "data": 1,
-    "assertion": 1,
-    "unknown": 13
+    "login": 4,
+    "locator": 6,
+    "timeout": 7,
+    "assertion": 4,
+    "unknown": 14
   },
   "dataSource": "allure-report",
   "reportName": "Allure Report - parallel-tests",
@@ -140,7 +139,7 @@
     },
     {
       "name": "sequential-only-tests",
-      "status": "failure"
+      "status": "success"
     },
     {
       "name": "hybrid-tests",
@@ -151,6 +150,6 @@
       "status": "failure"
     }
   ],
-  "runId": "45933773255",
-  "runNumber": 1100
+  "runId": "46346925570",
+  "runNumber": 1101
 }
