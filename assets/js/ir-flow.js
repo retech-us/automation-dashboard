@@ -897,8 +897,8 @@
     setTaskListOpen(false);
     const rangeQuery = recentRangeQuery();
     if (!rangeQuery) {
-      setTaskFieldState('Choose both dates to load tasks', false);
-      setText('ir-recent-task-status', 'Pick a from and to date to load tasks for that range.');
+      setTaskFieldState('Fix the date range to load tasks', false);
+      setText('ir-recent-task-status', recentRangeProblem());
       return;
     }
     setTaskFieldState('Loading recent Intelligent Reset tasks…', false);
@@ -1002,10 +1002,19 @@
     }
   }
 
-  // Query-string fragment for ir_history, or '' while a custom range is incomplete.
+  // Why the chosen custom range cannot be used yet, or '' when it is usable.
+  function recentRangeProblem() {
+    if (recentRange.preset !== 'custom') return '';
+    if (!recentRange.from || !recentRange.to) return 'Pick a from and to date to load tasks for that range.';
+    // ISO dates (YYYY-MM-DD) compare correctly as strings.
+    if (recentRange.from > recentRange.to) return 'The From date is after the To date. Set From on or before To.';
+    return '';
+  }
+
+  // Query-string fragment for ir_history, or '' while the range is not usable.
   function recentRangeQuery() {
+    if (recentRangeProblem()) return '';
     if (recentRange.preset !== 'custom') return `range=${recentRange.preset}`;
-    if (!recentRange.from || !recentRange.to) return '';
     return `range=custom&from=${encodeURIComponent(recentRange.from)}&to=${encodeURIComponent(recentRange.to)}`;
   }
 
@@ -1030,9 +1039,18 @@
     const custom = byId('ir-range-custom');
     if (custom) custom.hidden = recentRange.preset !== 'custom';
     const fromInput = byId('ir-range-from');
-    if (fromInput) fromInput.value = recentRange.from;
+    if (fromInput) {
+      fromInput.value = recentRange.from;
+      // Keep the picker from offering a From date after the To date.
+      if (recentRange.to) fromInput.max = recentRange.to;
+      else fromInput.removeAttribute('max');
+    }
     const toInput = byId('ir-range-to');
-    if (toInput) toInput.value = recentRange.to;
+    if (toInput) {
+      toInput.value = recentRange.to;
+      if (recentRange.from) toInput.min = recentRange.from;
+      else toInput.removeAttribute('min');
+    }
     const picker = byId('ir-range-picker');
     if (picker) picker.value = recentRange.preset;
   }
@@ -1053,6 +1071,7 @@
     const toInput = byId('ir-range-to');
     recentRange.from = fromInput ? fromInput.value : '';
     recentRange.to = toInput ? toInput.value : '';
+    syncRangeInputs();
     loadTaskCatalog(getSelectedInstance(), null);
   }
 
@@ -1392,11 +1411,17 @@
     }
     const noAction = Number(stage.ok_wrong_position_no_action || 0);
     const withAction = Number(stage.ok_wrong_position_with_action || 0);
+    const sameSlotAction = Number(stage.ok_wrong_position_same_slot_action || 0);
+    const otherSlotAction = Number(stage.ok_wrong_position_other_slot_action || 0);
     const okWrong = Number(stage.ok_wrong_position || 0);
     const same = Number(stage.same_position || 0);
+    // The split is only shown when the backend reports it, so older responses still read correctly.
+    const splitNote = (sameSlotAction || otherSlotAction)
+      ? ` Of those, ${otherSlotAction} ${otherSlotAction === 1 ? 'moves' : 'move'} to another slot and ${sameSlotAction} ${sameSlotAction === 1 ? 'is' : 'are'} a same-slot action.`
+      : '';
     const summary = okWrong === 0
       ? `No product is marked OK in a different slot. ${same} match the planogram slot.`
-      : `${noAction} ${noAction === 1 ? 'is' : 'are'} marked OK in a different slot with no action, out of ${okWrong}. ${withAction} ${withAction === 1 ? 'is' : 'are'} marked OK in a different slot and ${withAction === 1 ? 'has' : 'have'} an action. ${same} match the planogram slot.`;
+      : `${noAction} ${noAction === 1 ? 'is' : 'are'} marked OK in a different slot with no action, out of ${okWrong}. ${withAction} ${withAction === 1 ? 'is' : 'are'} marked OK in a different slot and ${withAction === 1 ? 'has' : 'have'} an action.${splitNote} ${same} match the planogram slot.`;
     const items = stage.ok_wrong_position_no_action_items || [];
     const rows = items.map((item) => {
       const expected = item.expected_product

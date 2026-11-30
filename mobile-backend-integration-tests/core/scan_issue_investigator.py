@@ -84,11 +84,12 @@ def compare_realogram_positions(scans: List[Dict[str, Any]], slots: Dict[SlotKey
         bucket = by_stage.setdefault(stage, {"same": {}, "different": {}, "absent": {}, "ok_wrong": {}})
         # A product has an action when the scan lists a report action that starts at
         # its slot for the same UPC, or the product itself is tagged with an action.
-        acted_slots = {
-            (str(action.get("upc") or ""), str(action.get("from") or ""))
-            for action in scan.get("actions") or []
-            if action.get("upc") and action.get("from")
-        }
+        # Where each report action sends a UPC from its current slot, keyed by (upc, from).
+        targets: Dict[Tuple[str, str], set] = defaultdict(set)
+        for action in scan.get("actions") or []:
+            if action.get("upc") and action.get("from"):
+                targets[(str(action["upc"]), str(action["from"]))].add(str(action.get("to") or ""))
+        acted_slots = set(targets)
         for item in scan.get("items") or []:
             upc = str(item.get("upc") or "")
             slot = str(item.get("pos") or "")
@@ -110,12 +111,16 @@ def compare_realogram_positions(scans: List[Dict[str, Any]], slots: Dict[SlotKey
                 if item.get("type") == "ok":
                     expected = slots.get((section, slot)) or {}
                     has_action = (upc, slot) in acted_slots or item.get("action_type") in GENERATED_ACTION_TYPES
+                    # Same-slot action: every report action for this product starts and ends at its own slot.
+                    destinations = targets.get((upc, slot), set())
+                    same_slot_action = bool(destinations) and destinations <= {slot}
                     bucket["ok_wrong"][key] = {
                         **record,
                         "scan_id": scan.get("id"),
                         "expected_upc": expected.get("upc") or "",
                         "expected_product": expected.get("name") or "",
                         "has_action": has_action,
+                        "same_slot_action": same_slot_action,
                     }
             else:
                 bucket["absent"][key] = record
@@ -124,6 +129,8 @@ def compare_realogram_positions(scans: List[Dict[str, Any]], slots: Dict[SlotKey
     for stage, bucket in by_stage.items():
         ok_wrong = list(bucket["ok_wrong"].values())
         no_action = [row for row in ok_wrong if not row["has_action"]]
+        with_action = [row for row in ok_wrong if row["has_action"]]
+        same_slot = [row for row in with_action if row["same_slot_action"]]
         stages[stage] = {
             "same_position": len(bucket["same"]),
             "different_position": len(bucket["different"]),
@@ -132,6 +139,8 @@ def compare_realogram_positions(scans: List[Dict[str, Any]], slots: Dict[SlotKey
             "ok_wrong_position": len(ok_wrong),
             "ok_wrong_position_no_action": len(no_action),
             "ok_wrong_position_with_action": len(ok_wrong) - len(no_action),
+            "ok_wrong_position_same_slot_action": len(same_slot),
+            "ok_wrong_position_other_slot_action": len(with_action) - len(same_slot),
             "ok_wrong_position_no_action_items": no_action[:200],
             "examples": list(bucket["different"].values())[:20],
         }
@@ -147,6 +156,8 @@ def compare_realogram_positions(scans: List[Dict[str, Any]], slots: Dict[SlotKey
         "ok_wrong_position": selected.get("ok_wrong_position", 0),
         "ok_wrong_position_no_action": selected.get("ok_wrong_position_no_action", 0),
         "ok_wrong_position_with_action": selected.get("ok_wrong_position_with_action", 0),
+        "ok_wrong_position_same_slot_action": selected.get("ok_wrong_position_same_slot_action", 0),
+        "ok_wrong_position_other_slot_action": selected.get("ok_wrong_position_other_slot_action", 0),
         "ok_wrong_position_no_action_items": selected.get("ok_wrong_position_no_action_items", []),
         "examples": selected.get("examples", []),
     }
