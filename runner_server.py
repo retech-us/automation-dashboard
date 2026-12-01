@@ -12,6 +12,7 @@ Provides static assets and REST API endpoints:
 import json
 import os
 import re
+import socket
 import ssl
 import subprocess
 import threading
@@ -1255,6 +1256,19 @@ def decode_base64_image(data_uri: str) -> bytes:
     return base64.b64decode(data_uri)
 
 
+# Some instances (staging ones especially) take well over 10s to check a real password.
+AUTH_LOGIN_TIMEOUT_S = 45
+AUTH_ME_TIMEOUT_S = 30
+
+
+def is_timeout_error(exc: BaseException) -> bool:
+    """True for a socket read/connect timeout, including one wrapped in a URLError."""
+    if isinstance(exc, (socket.timeout, TimeoutError)):
+        return True
+    reason = getattr(exc, "reason", None)
+    return isinstance(reason, (socket.timeout, TimeoutError)) or "timed out" in str(exc).lower()
+
+
 def get_auth_token(base_url: str = None, username: str = None, password: str = None, override_token: str = None) -> str:
     global TOKEN, BASE_URL, INSTANCE_TOKENS
     target_raw = base_url or BASE_URL
@@ -1275,7 +1289,7 @@ def get_auth_token(base_url: str = None, username: str = None, password: str = N
                 "Accept": "application/json"
             }
             req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers=req_headers, method="POST")
-            with urllib.request.urlopen(req, context=ssl_ctx, timeout=10) as resp:
+            with urllib.request.urlopen(req, context=ssl_ctx, timeout=AUTH_LOGIN_TIMEOUT_S) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
                 if data.get("token"):
                     TOKEN = data["token"]
@@ -1308,6 +1322,11 @@ def get_auth_token(base_url: str = None, username: str = None, password: str = N
             raise ValueError(f"Authentication failed on {target_url}: {err_msg}")
         except Exception as e:
             print(f"Auth token error for {u_name} on {target_url}: {e}")
+            if is_timeout_error(e):
+                raise ValueError(
+                    f"{target_url} did not answer the sign-in request within {AUTH_LOGIN_TIMEOUT_S}s "
+                    "(POST /api/v1/2fa/verify/ timed out). The instance is slow or busy; try again shortly."
+                ) from e
             raise e
 
     # 2. Check if an explicit override_token is provided (when username/password are not supplied)
@@ -6713,7 +6732,7 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
             token = get_auth_token(base_url=base_url, username=username, password=password, override_token=override_token)
             headers = {"Authorization": f"Token {token}", "Content-Type": "application/json"}
             req = urllib.request.Request(f"{base_url}/api/v1/users/me/", headers=headers)
-            with urllib.request.urlopen(req, context=ssl_ctx, timeout=12) as resp:
+            with urllib.request.urlopen(req, context=ssl_ctx, timeout=AUTH_ME_TIMEOUT_S) as resp:
                 dur = int((time.time() - start_t) * 1000)
                 u_data = json.loads(resp.read().decode("utf-8"))
                 found_user = u_data.get("profile", {}).get("user", {}).get("username") or u_data.get("username", username)
@@ -6762,7 +6781,12 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
             err_msg = (
                 "Session token has expired or credentials are invalid (HTTP 401). Please enter your password to sign in."
                 if is_401
-                else f"Connection failed: {e}"
+                else (
+                    f"Connection failed: {e}" if isinstance(e, ValueError)
+                    else f"Connection failed: {instance_slug} did not answer {base_url}/api/v1/users/me/ "
+                         f"within {AUTH_ME_TIMEOUT_S}s ({e})." if is_timeout_error(e)
+                    else f"Connection failed: {e}"
+                )
             )
             err_data = {
                 "status": "error",
