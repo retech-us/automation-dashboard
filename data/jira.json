@@ -1,16 +1,16 @@
 {
   "status": "live",
-  "lastUpdated": "2026-12-02T05:23:55.815085+00:00",
+  "lastUpdated": "2026-12-02T05:38:40.129742+00:00",
   "jiraUrl": "https://retech.atlassian.net",
   "projectKey": "REB3",
   "projectName": "Rebotics 3",
   "executedJql": "project = \"REB3\" ORDER BY updated DESC",
   "summary": {
     "totalDefects": 1000,
-    "openDefects": 182,
+    "openDefects": 181,
     "blockers": 123,
     "inProgress": 307,
-    "inQa": 67,
+    "inQa": 68,
     "resolvedThisWeek": 7,
     "resolvedTotal": 444
   },
@@ -22,12 +22,12 @@
     "Lowest": 0
   },
   "byComponent": {
+    "BE REBM": 217,
     "General": 136,
+    "ANDR": 261,
     "HAWKEYE": 26,
     "FE Hawkeye": 25,
     "IOS": 237,
-    "BE REBM": 217,
-    "ANDR": 261,
     "FE REBM": 15,
     "PARENT-WORK-ITEM": 25,
     "MOBILE": 6,
@@ -40,17 +40,17 @@
     "SOLUTIONS": 1
   },
   "byStatus": {
-    "Dev Complete": 7,
+    "In Progress": 46,
+    "QA": 68,
+    "To  Do": 136,
     "Code Review": 23,
-    "To  Do": 137,
-    "In Progress": 44,
     "Staging": 23,
-    "QA": 67,
     "Done": 376,
     "UAT": 169,
     "PRODUCTION READY": 41,
     "Invalid": 68,
-    "Waiting for clarification": 45
+    "Waiting for clarification": 45,
+    "Dev Complete": 5
   },
   "filterOptions": {
     "projects": [
@@ -227,6 +227,35 @@
   },
   "issues": [
     {
+      "key": "REB3-21252",
+      "summary": "HARR - correct product bbox removed by post-processing",
+      "project": "Rebotics 3",
+      "projectKey": "REB3",
+      "fixVersion": "SI 2027.1",
+      "isReleased": false,
+      "releaseStatus": "Unreleased",
+      "type": "Bug",
+      "epic": "None",
+      "status": "In Progress",
+      "statusCategory": "indeterminate",
+      "priority": "High",
+      "component": "BE REBM",
+      "assignee": "Naveen Satyarthi",
+      "assigneeAvatar": "https://secure.gravatar.com/avatar/69db3c1a96c77121c120be6b598ab9d5?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FNS-0.png",
+      "tester": "Juan Li",
+      "reporter": "Juan Li",
+      "created": "2026-11-16T13:32:14.612-0800",
+      "updated": "2026-12-01T21:36:17.640-0800",
+      "ageDays": 15,
+      "staleDays": 0,
+      "labels": [
+        "AD-HOC",
+        "Customer",
+        "HARR"
+      ],
+      "url": "https://retech.atlassian.net/browse/REB3-21252"
+    },
+    {
       "key": "REB3-21302",
       "summary": "[FE] Add Monthly occurrence option to dashboard task configuration",
       "project": "Rebotics 3",
@@ -236,7 +265,7 @@
       "releaseStatus": "Unreleased",
       "type": "Task",
       "epic": "None",
-      "status": "Dev Complete",
+      "status": "QA",
       "statusCategory": "indeterminate",
       "priority": "Medium",
       "component": "General",
@@ -245,11 +274,119 @@
       "tester": "Vishal Kohli",
       "reporter": "Vishal Kohli",
       "created": "2026-11-26T02:49:26.034-0800",
-      "updated": "2026-12-01T21:15:45.429-0800",
+      "updated": "2026-12-01T21:34:07.762-0800",
       "ageDays": 5,
       "staleDays": 0,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-21302"
+    },
+    {
+      "key": "REB3-21307",
+      "summary": "[ANDR] Implement Fix Facings / Reduce Facings workflow and views",
+      "project": "Rebotics 3",
+      "projectKey": "REB3",
+      "fixVersion": "SI 2026.03.51 IR HF ALBT_KRCS_HARR",
+      "isReleased": false,
+      "releaseStatus": "Unreleased",
+      "type": "Sub-task",
+      "epic": "REB3-21313 - [ANDR][IR]  Generate width-facing corrections in Intelligent Reset",
+      "status": "In Progress",
+      "statusCategory": "indeterminate",
+      "priority": "Medium",
+      "component": "ANDR",
+      "assignee": "Gaurav Tripathi",
+      "assigneeAvatar": "https://secure.gravatar.com/avatar/990b4383c9588e551be49750a65e7215?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FGT-5.png",
+      "tester": "vikas yadav",
+      "reporter": "vikas yadav",
+      "created": "2026-11-26T02:54:45.970-0800",
+      "updated": "2026-12-01T21:33:15.470-0800",
+      "ageDays": 5,
+      "staleDays": 0,
+      "labels": [
+        "Android"
+      ],
+      "url": "https://retech.atlassian.net/browse/REB3-21307"
+    },
+    {
+      "key": "REB3-21309",
+      "summary": "[ANDR] Implement API integration and data parsing for Width-Facing reset actions",
+      "project": "Rebotics 3",
+      "projectKey": "REB3",
+      "fixVersion": "SI 2026.03.51 IR HF ALBT_KRCS_HARR",
+      "isReleased": false,
+      "releaseStatus": "Unreleased",
+      "type": "Sub-task",
+      "epic": "REB3-21313 - [ANDR][IR]  Generate width-facing corrections in Intelligent Reset",
+      "status": "In Progress",
+      "statusCategory": "indeterminate",
+      "priority": "Medium",
+      "component": "ANDR",
+      "assignee": "Gaurav Tripathi",
+      "assigneeAvatar": "https://secure.gravatar.com/avatar/990b4383c9588e551be49750a65e7215?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FGT-5.png",
+      "tester": "vikas yadav",
+      "reporter": "vikas yadav",
+      "created": "2026-11-26T02:54:50.616-0800",
+      "updated": "2026-12-01T21:33:07.417-0800",
+      "ageDays": 5,
+      "staleDays": 0,
+      "labels": [
+        "ANDR"
+      ],
+      "url": "https://retech.atlassian.net/browse/REB3-21309"
+    },
+    {
+      "key": "REB3-21310",
+      "summary": "[ANDR] Client data state sync, local caching, and action dispatch for facing adjustments",
+      "project": "Rebotics 3",
+      "projectKey": "REB3",
+      "fixVersion": "SI 2026.03.51 IR HF ALBT_KRCS_HARR",
+      "isReleased": false,
+      "releaseStatus": "Unreleased",
+      "type": "Sub-task",
+      "epic": "REB3-21313 - [ANDR][IR]  Generate width-facing corrections in Intelligent Reset",
+      "status": "In Progress",
+      "statusCategory": "indeterminate",
+      "priority": "Medium",
+      "component": "ANDR",
+      "assignee": "Gaurav Tripathi",
+      "assigneeAvatar": "https://secure.gravatar.com/avatar/990b4383c9588e551be49750a65e7215?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FGT-5.png",
+      "tester": "vikas yadav",
+      "reporter": "vikas yadav",
+      "created": "2026-11-26T02:54:52.847-0800",
+      "updated": "2026-12-01T21:33:02.476-0800",
+      "ageDays": 5,
+      "staleDays": 0,
+      "labels": [
+        "ANDR"
+      ],
+      "url": "https://retech.atlassian.net/browse/REB3-21310"
+    },
+    {
+      "key": "REB3-21306",
+      "summary": "[ANDR] Implement Increase Facings workflow and views in Fix in Bay",
+      "project": "Rebotics 3",
+      "projectKey": "REB3",
+      "fixVersion": "SI 2026.03.51 IR HF ALBT_KRCS_HARR",
+      "isReleased": false,
+      "releaseStatus": "Unreleased",
+      "type": "Sub-task",
+      "epic": "REB3-21313 - [ANDR][IR]  Generate width-facing corrections in Intelligent Reset",
+      "status": "To  Do",
+      "statusCategory": "new",
+      "priority": "Medium",
+      "component": "ANDR",
+      "assignee": "Gaurav Tripathi",
+      "assigneeAvatar": "https://secure.gravatar.com/avatar/990b4383c9588e551be49750a65e7215?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FGT-5.png",
+      "tester": "vikas yadav",
+      "reporter": "vikas yadav",
+      "created": "2026-11-26T02:54:43.741-0800",
+      "updated": "2026-12-01T21:32:44.299-0800",
+      "ageDays": 5,
+      "staleDays": 0,
+      "labels": [
+        "Android"
+      ],
+      "url": "https://retech.atlassian.net/browse/REB3-21306"
     },
     {
       "key": "REB3-21322",
@@ -356,35 +493,6 @@
       "staleDays": 0,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-21344"
-    },
-    {
-      "key": "REB3-21252",
-      "summary": "HARR - correct product bbox removed by post-processing",
-      "project": "Rebotics 3",
-      "projectKey": "REB3",
-      "fixVersion": "SI 2027.1",
-      "isReleased": false,
-      "releaseStatus": "Unreleased",
-      "type": "Bug",
-      "epic": "None",
-      "status": "In Progress",
-      "statusCategory": "indeterminate",
-      "priority": "High",
-      "component": "BE REBM",
-      "assignee": "Naveen Satyarthi",
-      "assigneeAvatar": "https://secure.gravatar.com/avatar/69db3c1a96c77121c120be6b598ab9d5?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FNS-0.png",
-      "tester": "Juan Li",
-      "reporter": "Juan Li",
-      "created": "2026-11-16T13:32:14.612-0800",
-      "updated": "2026-12-01T16:57:25.709-0800",
-      "ageDays": 15,
-      "staleDays": 0,
-      "labels": [
-        "AD-HOC",
-        "Customer",
-        "HARR"
-      ],
-      "url": "https://retech.atlassian.net/browse/REB3-21252"
     },
     {
       "key": "REB3-21341",
@@ -725,60 +833,6 @@
       "staleDays": 0,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-21227"
-    },
-    {
-      "key": "REB3-21307",
-      "summary": "[ANDR] Implement Fix Facings / Reduce Facings workflow and views",
-      "project": "Rebotics 3",
-      "projectKey": "REB3",
-      "fixVersion": "SI 2026.03.51 IR HF ALBT_KRCS_HARR",
-      "isReleased": false,
-      "releaseStatus": "Unreleased",
-      "type": "Sub-task",
-      "epic": "REB3-21313 - [ANDR][IR]  Generate width-facing corrections in Intelligent Reset",
-      "status": "In Progress",
-      "statusCategory": "indeterminate",
-      "priority": "Medium",
-      "component": "ANDR",
-      "assignee": "Gaurav Tripathi",
-      "assigneeAvatar": "https://secure.gravatar.com/avatar/990b4383c9588e551be49750a65e7215?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FGT-5.png",
-      "tester": "vikas yadav",
-      "reporter": "vikas yadav",
-      "created": "2026-11-26T02:54:45.970-0800",
-      "updated": "2026-12-01T03:36:37.897-0800",
-      "ageDays": 5,
-      "staleDays": 0,
-      "labels": [
-        "Android"
-      ],
-      "url": "https://retech.atlassian.net/browse/REB3-21307"
-    },
-    {
-      "key": "REB3-21306",
-      "summary": "[ANDR] Implement Increase Facings workflow and views in Fix in Bay",
-      "project": "Rebotics 3",
-      "projectKey": "REB3",
-      "fixVersion": "SI 2026.03.51 IR HF ALBT_KRCS_HARR",
-      "isReleased": false,
-      "releaseStatus": "Unreleased",
-      "type": "Sub-task",
-      "epic": "REB3-21313 - [ANDR][IR]  Generate width-facing corrections in Intelligent Reset",
-      "status": "Dev Complete",
-      "statusCategory": "indeterminate",
-      "priority": "Medium",
-      "component": "ANDR",
-      "assignee": "Gaurav Tripathi",
-      "assigneeAvatar": "https://secure.gravatar.com/avatar/990b4383c9588e551be49750a65e7215?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FGT-5.png",
-      "tester": "vikas yadav",
-      "reporter": "vikas yadav",
-      "created": "2026-11-26T02:54:43.741-0800",
-      "updated": "2026-12-01T03:33:26.501-0800",
-      "ageDays": 5,
-      "staleDays": 0,
-      "labels": [
-        "Android"
-      ],
-      "url": "https://retech.atlassian.net/browse/REB3-21306"
     },
     {
       "key": "REB3-21328",
@@ -1264,7 +1318,7 @@
       "created": "2026-09-25T00:56:46.703-0700",
       "updated": "2026-11-30T21:35:08.947-0800",
       "ageDays": 67,
-      "staleDays": 0,
+      "staleDays": 1,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-20753"
     },
@@ -1288,8 +1342,8 @@
       "reporter": "Shivendra Srivastava",
       "created": "2026-06-30T22:32:53.319-0700",
       "updated": "2026-11-30T21:33:28.972-0800",
-      "ageDays": 153,
-      "staleDays": 0,
+      "ageDays": 154,
+      "staleDays": 1,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-19953"
     },
@@ -1314,7 +1368,7 @@
       "created": "2026-11-30T00:31:44.007-0800",
       "updated": "2026-11-30T21:30:54.296-0800",
       "ageDays": 1,
-      "staleDays": 0,
+      "staleDays": 1,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-21334"
     },
@@ -1339,7 +1393,7 @@
       "created": "2026-11-30T00:32:30.119-0800",
       "updated": "2026-11-30T21:29:50.497-0800",
       "ageDays": 1,
-      "staleDays": 0,
+      "staleDays": 1,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-21335"
     },
@@ -1364,7 +1418,7 @@
       "created": "2026-11-29T23:51:09.750-0800",
       "updated": "2026-11-30T21:26:53.457-0800",
       "ageDays": 1,
-      "staleDays": 0,
+      "staleDays": 1,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-21325"
     },
@@ -2378,33 +2432,6 @@
       "url": "https://retech.atlassian.net/browse/REB3-20571"
     },
     {
-      "key": "REB3-21310",
-      "summary": "[ANDR] Client data state sync, local caching, and action dispatch for facing adjustments",
-      "project": "Rebotics 3",
-      "projectKey": "REB3",
-      "fixVersion": "SI 2026.03.51 IR HF ALBT_KRCS_HARR",
-      "isReleased": false,
-      "releaseStatus": "Unreleased",
-      "type": "Sub-task",
-      "epic": "REB3-21313 - [ANDR][IR]  Generate width-facing corrections in Intelligent Reset",
-      "status": "To  Do",
-      "statusCategory": "new",
-      "priority": "Medium",
-      "component": "ANDR",
-      "assignee": "Gaurav Tripathi",
-      "assigneeAvatar": "https://secure.gravatar.com/avatar/990b4383c9588e551be49750a65e7215?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FGT-5.png",
-      "tester": "vikas yadav",
-      "reporter": "vikas yadav",
-      "created": "2026-11-26T02:54:52.847-0800",
-      "updated": "2026-11-29T22:25:50.916-0800",
-      "ageDays": 5,
-      "staleDays": 1,
-      "labels": [
-        "ANDR"
-      ],
-      "url": "https://retech.atlassian.net/browse/REB3-21310"
-    },
-    {
       "key": "REB3-21308",
       "summary": "[ANDR] Support width-facing target in Same shelf move workflow",
       "project": "Rebotics 3",
@@ -2430,33 +2457,6 @@
         "Android"
       ],
       "url": "https://retech.atlassian.net/browse/REB3-21308"
-    },
-    {
-      "key": "REB3-21309",
-      "summary": "[ANDR] Implement API integration and data parsing for Width-Facing reset actions",
-      "project": "Rebotics 3",
-      "projectKey": "REB3",
-      "fixVersion": "SI 2026.03.51 IR HF ALBT_KRCS_HARR",
-      "isReleased": false,
-      "releaseStatus": "Unreleased",
-      "type": "Sub-task",
-      "epic": "REB3-21313 - [ANDR][IR]  Generate width-facing corrections in Intelligent Reset",
-      "status": "To  Do",
-      "statusCategory": "new",
-      "priority": "Medium",
-      "component": "ANDR",
-      "assignee": "Gaurav Tripathi",
-      "assigneeAvatar": "https://secure.gravatar.com/avatar/990b4383c9588e551be49750a65e7215?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FGT-5.png",
-      "tester": "vikas yadav",
-      "reporter": "vikas yadav",
-      "created": "2026-11-26T02:54:50.616-0800",
-      "updated": "2026-11-29T22:25:48.636-0800",
-      "ageDays": 5,
-      "staleDays": 1,
-      "labels": [
-        "ANDR"
-      ],
-      "url": "https://retech.atlassian.net/browse/REB3-21309"
     },
     {
       "key": "REB3-21313",
@@ -3646,7 +3646,7 @@
       "reporter": "Irbaz Khan",
       "created": "2026-11-24T21:28:44.496-0800",
       "updated": "2026-11-26T22:07:10.205-0800",
-      "ageDays": 6,
+      "ageDays": 7,
       "staleDays": 4,
       "labels": [
         "QKTP"
@@ -3701,8 +3701,8 @@
       "reporter": "Irbaz Khan",
       "created": "2026-11-26T21:32:08.111-0800",
       "updated": "2026-11-26T21:33:04.618-0800",
-      "ageDays": 4,
-      "staleDays": 4,
+      "ageDays": 5,
+      "staleDays": 5,
       "labels": [
         "QKTP"
       ],
@@ -3729,7 +3729,7 @@
       "created": "2026-11-24T22:28:30.813-0800",
       "updated": "2026-11-26T21:32:30.808-0800",
       "ageDays": 6,
-      "staleDays": 4,
+      "staleDays": 5,
       "labels": [
         "ALBT",
         "BE",
@@ -3758,8 +3758,8 @@
       "reporter": "Irbaz Khan",
       "created": "2026-11-26T21:25:26.205-0800",
       "updated": "2026-11-26T21:30:46.461-0800",
-      "ageDays": 4,
-      "staleDays": 4,
+      "ageDays": 5,
+      "staleDays": 5,
       "labels": [
         "QKTP"
       ],
@@ -3786,7 +3786,7 @@
       "created": "2025-06-13T00:38:42.034-0700",
       "updated": "2026-11-26T21:30:41.606-0800",
       "ageDays": 536,
-      "staleDays": 4,
+      "staleDays": 5,
       "labels": [
         "ALBT",
         "DE"
@@ -3813,8 +3813,8 @@
       "reporter": "Irbaz Khan",
       "created": "2026-11-26T21:29:36.731-0800",
       "updated": "2026-11-26T21:30:08.846-0800",
-      "ageDays": 4,
-      "staleDays": 4,
+      "ageDays": 5,
+      "staleDays": 5,
       "labels": [
         "QKTP"
       ],
@@ -3841,7 +3841,7 @@
       "created": "2026-08-17T02:55:25.831-0700",
       "updated": "2026-11-26T21:29:46.817-0800",
       "ageDays": 106,
-      "staleDays": 4,
+      "staleDays": 5,
       "labels": [
         "ANDR"
       ],
@@ -3868,7 +3868,7 @@
       "created": "2026-07-31T08:43:15.629-0700",
       "updated": "2026-11-26T21:28:38.245-0800",
       "ageDays": 123,
-      "staleDays": 4,
+      "staleDays": 5,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-20216"
     },
@@ -3893,7 +3893,7 @@
       "created": "2026-07-31T08:31:03.867-0700",
       "updated": "2026-11-26T21:28:18.211-0800",
       "ageDays": 123,
-      "staleDays": 4,
+      "staleDays": 5,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-20215"
     },
@@ -3918,7 +3918,7 @@
       "created": "2026-06-22T10:11:59.874-0700",
       "updated": "2026-11-26T21:25:54.098-0800",
       "ageDays": 162,
-      "staleDays": 4,
+      "staleDays": 5,
       "labels": [
         "BE",
         "Customer"
@@ -3946,7 +3946,7 @@
       "created": "2026-03-09T05:50:51.521-0700",
       "updated": "2026-11-26T21:25:24.825-0800",
       "ageDays": 267,
-      "staleDays": 4,
+      "staleDays": 5,
       "labels": [
         "AD-HOC"
       ],
@@ -4304,7 +4304,7 @@
       "reporter": "Raghav Galhotra",
       "created": "2026-06-04T22:27:49.919-0700",
       "updated": "2026-11-26T21:19:03.866-0800",
-      "ageDays": 179,
+      "ageDays": 180,
       "staleDays": 5,
       "labels": [
         "ALBT",
@@ -6121,7 +6121,7 @@
       "reporter": "Ashok Pilli",
       "created": "2026-10-21T22:33:12.427-0700",
       "updated": "2026-11-19T06:52:46.726-0800",
-      "ageDays": 40,
+      "ageDays": 41,
       "staleDays": 12,
       "labels": [
         "AD-HOC",
@@ -6287,7 +6287,7 @@
       "reporter": "Vishal Kohli",
       "created": "2026-09-10T22:35:11.062-0700",
       "updated": "2026-11-18T23:50:45.474-0800",
-      "ageDays": 81,
+      "ageDays": 82,
       "staleDays": 12,
       "labels": [
         "AD-HOC",
@@ -9097,7 +9097,7 @@
       "reporter": "Rohan Patil",
       "created": "2026-09-24T22:32:13.397-0700",
       "updated": "2026-11-15T20:14:43.110-0800",
-      "ageDays": 67,
+      "ageDays": 68,
       "staleDays": 16,
       "labels": [
         "ANDR"
@@ -14311,7 +14311,7 @@
       "reporter": "Rohan Patil",
       "created": "2026-10-18T22:37:37.950-0700",
       "updated": "2026-11-10T23:31:49.330-0800",
-      "ageDays": 43,
+      "ageDays": 44,
       "staleDays": 20,
       "labels": [
         "ANDR"
@@ -16453,7 +16453,7 @@
       "created": "2026-10-13T00:29:56.912-0700",
       "updated": "2026-11-03T21:35:04.909-0800",
       "ageDays": 49,
-      "staleDays": 27,
+      "staleDays": 28,
       "labels": [
         "QKTP"
       ],
@@ -16480,7 +16480,7 @@
       "created": "2026-10-01T05:28:18.848-0700",
       "updated": "2026-11-03T21:35:00.285-0800",
       "ageDays": 61,
-      "staleDays": 27,
+      "staleDays": 28,
       "labels": [
         "QKTP"
       ],
@@ -16507,7 +16507,7 @@
       "created": "2026-09-17T00:26:11.995-0700",
       "updated": "2026-11-03T21:34:56.858-0800",
       "ageDays": 75,
-      "staleDays": 27,
+      "staleDays": 28,
       "labels": [
         "QKTP"
       ],
@@ -16534,7 +16534,7 @@
       "created": "2026-09-24T00:26:07.224-0700",
       "updated": "2026-11-03T21:34:51.430-0800",
       "ageDays": 68,
-      "staleDays": 27,
+      "staleDays": 28,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-20726"
     },
@@ -16559,7 +16559,7 @@
       "created": "2026-09-18T05:03:00.432-0700",
       "updated": "2026-11-03T21:34:48.213-0800",
       "ageDays": 74,
-      "staleDays": 27,
+      "staleDays": 28,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-20692"
     },
@@ -16584,7 +16584,7 @@
       "created": "2026-09-04T02:04:28.953-0700",
       "updated": "2026-11-03T21:34:43.642-0800",
       "ageDays": 88,
-      "staleDays": 27,
+      "staleDays": 28,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-20574"
     },
@@ -16609,7 +16609,7 @@
       "created": "2026-05-14T04:04:31.568-0700",
       "updated": "2026-11-03T21:34:35.021-0800",
       "ageDays": 201,
-      "staleDays": 27,
+      "staleDays": 28,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-19637"
     },
@@ -17224,7 +17224,7 @@
       "reporter": "Brijesh Bhatt",
       "created": "2026-08-12T22:29:09.506-0700",
       "updated": "2026-10-28T23:28:52.070-0700",
-      "ageDays": 110,
+      "ageDays": 111,
       "staleDays": 33,
       "labels": [
         "ANDR",
@@ -17308,7 +17308,7 @@
       "reporter": "Brijesh Bhatt",
       "created": "2026-08-12T22:27:25.677-0700",
       "updated": "2026-10-28T23:28:51.794-0700",
-      "ageDays": 110,
+      "ageDays": 111,
       "staleDays": 33,
       "labels": [
         "ANDR",
@@ -19982,7 +19982,7 @@
       "reporter": "Hemant Singh",
       "created": "2025-10-13T22:35:01.474-0700",
       "updated": "2026-10-28T23:27:15.034-0700",
-      "ageDays": 413,
+      "ageDays": 414,
       "staleDays": 33,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-18140"
@@ -20513,7 +20513,7 @@
       "reporter": "Ulan Sarymsakov",
       "created": "2026-09-15T22:25:21.435-0700",
       "updated": "2026-10-28T23:15:44.775-0700",
-      "ageDays": 76,
+      "ageDays": 77,
       "staleDays": 33,
       "labels": [
         "Backend",
@@ -21504,7 +21504,7 @@
       "reporter": "Aakash Oswal",
       "created": "2026-06-01T22:35:59.829-0700",
       "updated": "2026-10-28T23:15:37.614-0700",
-      "ageDays": 182,
+      "ageDays": 183,
       "staleDays": 33,
       "labels": [
         "AD-HOC",
@@ -22479,7 +22479,7 @@
       "reporter": "Vishal Kohli",
       "created": "2025-08-20T22:38:00.617-0700",
       "updated": "2026-10-28T23:15:31.727-0700",
-      "ageDays": 467,
+      "ageDays": 468,
       "staleDays": 33,
       "labels": [
         "Customer"
@@ -23058,7 +23058,7 @@
       "reporter": "Vipin Nair",
       "created": "2026-03-04T21:36:01.843-0800",
       "updated": "2026-10-28T23:15:29.816-0700",
-      "ageDays": 271,
+      "ageDays": 272,
       "staleDays": 33,
       "labels": [
         "AD-HOC",
@@ -25034,7 +25034,7 @@
       "created": "2026-10-11T23:49:22.891-0700",
       "updated": "2026-10-20T22:33:24.957-0700",
       "ageDays": 50,
-      "staleDays": 41,
+      "staleDays": 42,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-20950"
     },
@@ -26425,7 +26425,7 @@
       "reporter": "Ashok Pilli",
       "created": "2026-09-29T22:33:49.588-0700",
       "updated": "2026-10-13T21:34:38.390-0700",
-      "ageDays": 62,
+      "ageDays": 63,
       "staleDays": 49,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-20841"
