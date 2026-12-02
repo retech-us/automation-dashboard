@@ -5,17 +5,17 @@
   "repository": "retech-us/retech-web-automation",
   "status": "active",
   "suite": "regression",
-  "finishedAt": "2026-12-01T07:26:57Z",
-  "durationMs": 14001319,
+  "finishedAt": "2026-12-02T07:28:10Z",
+  "durationMs": 14203328,
   "summary": {
     "total": 112,
-    "passed": 66,
+    "passed": 64,
     "failed": 4,
-    "broken": 26,
-    "skipped": 16
+    "broken": 29,
+    "skipped": 14
   },
   "reportUrl": "https://retech-us.github.io/retech-web-automation/",
-  "ciRunUrl": "https://github.com/retech-us/retech-web-automation/actions/runs/46569140958",
+  "ciRunUrl": "https://github.com/retech-us/retech-web-automation/actions/runs/46802894028",
   "topFailures": [
     {
       "name": "Input UPC action by subuser, submit train transaction approved by superuser and verify history tab",
@@ -37,16 +37,16 @@
       "name": "Submit PLUNF action by subuser, approved by superuser and verify history tab",
       "fullName": "src/test/resources/features/ApprovalAi.feature:59",
       "status": "broken",
-      "category": "timeout",
-      "reason": "Operation timed out in 'src/test/resources/features/ApprovalAi.feature:59'",
+      "category": "locator",
+      "reason": "UI element not found or not interactable in 'src/test/resources/features/ApprovalAi.feature:59': Element could not be found or healed after attempts. Screen=ApprovalAiPageObject Purpose=AI PLUNF Tab",
       "feature": "Verify Approval AI tab Products approvals"
     },
     {
       "name": "Submit PLUNF action by subuser, rejected by superuser and verify history tab",
       "fullName": "src/test/resources/features/ApprovalAi.feature:73",
       "status": "broken",
-      "category": "locator",
-      "reason": "UI element not found or not interactable in 'src/test/resources/features/ApprovalAi.feature:73': Element could not be found or healed after attempts. Screen=ApprovalAiPageObject Purpose=AI PLUNF Tab",
+      "category": "timeout",
+      "reason": "Operation timed out in 'src/test/resources/features/ApprovalAi.feature:73'",
       "feature": "Verify Approval AI tab Products approvals"
     },
     {
@@ -60,17 +60,17 @@
     {
       "name": "Submit correction action by subuser, rejected by superuser and verify history tab",
       "fullName": "src/test/resources/features/ApprovalAi.feature:157",
-      "status": "broken",
-      "category": "timeout",
-      "reason": "Operation timed out in 'src/test/resources/features/ApprovalAi.feature:157': Expected condition failed: waiting for com.retech.web.pageObject.ScanDetailsPageObject$$Lambda/0x00007bf5bba11cf8@20d2795 (tried for 30 second(s) with 300 milliseconds interval)",
+      "status": "failed",
+      "category": "assertion",
+      "reason": "Assertion failed in 'src/test/resources/features/ApprovalAi.feature:157': After correction, product UPC should match candidate UPC expected [857190000415] but found [857190000019]",
       "feature": "Verify Approval AI tab Products approvals"
     },
     {
       "name": "Submit correction action by subuser, train by superuser and verify history tab",
       "fullName": "src/test/resources/features/ApprovalAi.feature:143",
       "status": "failed",
-      "category": "assertion",
-      "reason": "Assertion failed in 'src/test/resources/features/ApprovalAi.feature:143': After correction, product UPC should match candidate UPC expected [850687110512] but found [850687110529]",
+      "category": "login",
+      "reason": "Login/auth failure in 'src/test/resources/features/ApprovalAi.feature:143': After correction, product UPC should match candidate UPC expected [866515000375",
       "feature": "Verify Approval AI tab Products approvals"
     },
     {
@@ -99,25 +99,26 @@
     }
   ],
   "failureCategories": {
-    "login": 3,
-    "locator": 9,
-    "timeout": 7,
+    "login": 4,
+    "locator": 12,
+    "timeout": 6,
     "data": 7,
-    "assertion": 4
+    "assertion": 3,
+    "unknown": 1
   },
   "dataSource": "allure-report",
   "reportName": "Allure Report - parallel-tests",
   "counts": {
     "total": 112,
-    "passed": 66,
-    "review": 30,
-    "skipped": 16
+    "passed": 64,
+    "review": 33,
+    "skipped": 14
   },
   "historyTrend": [
     {
-      "passPct": 58.9,
+      "passPct": 57.1,
       "total": 112,
-      "failed": 30
+      "failed": 33
     },
     {
       "passPct": 35.1,
@@ -139,7 +140,7 @@
     },
     {
       "name": "sequential-only-tests",
-      "status": "success"
+      "status": "failure"
     },
     {
       "name": "hybrid-tests",
@@ -150,6 +151,6 @@
       "status": "failure"
     }
   ],
-  "runId": "46569140958",
-  "runNumber": 1102
+  "runId": "46802894028",
+  "runNumber": 1103
 }
