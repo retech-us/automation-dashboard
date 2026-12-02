@@ -2850,6 +2850,12 @@
     const isInProgress = taskState === 'in_progress' || taskState === 'not_started' || taskState === 'on_hold';
     const isCompleted = taskState === 'completed';
     const isPassed = isCompleted && (finalScore !== null && finalScore >= 95);
+    // A task can be marked incomplete after the associate already took the post photo.
+    const hasPostPhotoEvidence = Boolean(
+      meta.post_photo_scan_id
+      || (data.post_photo && data.post_photo.loaded
+        && (data.post_photo.row_count > 0 || Object.keys(data.post_photo.action_batches || {}).length > 0))
+    );
     renderTaskInsights(
       meta,
       batches,
@@ -2925,7 +2931,12 @@
         byId('ir-exec-verdict-icon').textContent = '❌';
         byId('ir-exec-verdict-title').textContent = 'Reset Incomplete — Task Stopped Early';
         const touchSummary = actualConfirmedCount > 0 ? `${actualConfirmedCount} action item(s) were completed` : '0 actions were performed';
-        byId('ir-exec-verdict-desc').textContent = `${assocName} stopped before completing the full reset for ${meta.task_title}. ${touchSummary}, and final post-photo shelf verification was not submitted (skipped).${unperfNote}`;
+        const postNote = hasPostPhotoEvidence
+          ? (finalScore !== null
+            ? `a post photo was taken and scored ${finalScore}% compliance, but the task was marked incomplete.`
+            : 'a post photo was taken, but the task was marked incomplete and no post-photo compliance was scored.')
+          : 'and final post-photo shelf verification was not submitted (skipped).';
+        byId('ir-exec-verdict-desc').textContent = `${assocName} stopped before completing the full reset for ${meta.task_title}. ${touchSummary}, ${postNote}${unperfNote}`;
       } else if (isInProgress) {
         verdictCard.className = 'ir-exec-verdict ir-exec-verdict--review';
         byId('ir-exec-verdict-icon').textContent = '⏳';
@@ -3004,23 +3015,28 @@
         : 'ir-comp-step-val is-action';
     }
 
-    const hasVerifiedPostPhoto = Boolean(data.post_photo && data.post_photo.loaded && (data.post_photo.row_count > 0 || Object.keys(data.post_photo.action_batches || {}).length > 0));
-    const isPostSkipped = isIncomplete || (isInProgress && !hasVerifiedPostPhoto);
+    // Skipped only when there is no post photo at all; an incomplete task keeps its post compliance.
+    const isPostSkipped = (isIncomplete || isInProgress) && !hasPostPhotoEvidence;
     const effectivePostScore = isPostSkipped ? null : postScore;
 
     const preLabel = preScore !== null ? `${preScore}%` : '—';
     const actionLabel = actionScore !== null ? `${actionScore}%` : '—';
     const postLabel = effectivePostScore !== null
       ? `${effectivePostScore}%`
-      : (isIncomplete ? 'Skipped' : (isInProgress ? 'Pending' : '—'));
+      : (isPostSkipped ? (isIncomplete ? 'Skipped' : 'Pending') : (hasPostPhotoEvidence ? 'Not scored' : '—'));
 
     let postSubtext = 'Verified Final Shelf Quality';
     let postClass = 'ir-comp-step-val is-post';
 
-    if (isIncomplete) {
+    if (isIncomplete && isPostSkipped) {
       postSubtext = 'Post-Photo Skipped (Stopped Early)';
       postClass = 'ir-comp-step-val is-post is-stopped';
-    } else if (isInProgress) {
+    } else if (isIncomplete) {
+      postSubtext = effectivePostScore !== null
+        ? 'Post-Photo Taken (Task Marked Incomplete)'
+        : 'Post-Photo Taken (Compliance Not Scored)';
+      postClass = 'ir-comp-step-val is-post is-stopped';
+    } else if (isInProgress && isPostSkipped) {
       postSubtext = 'Post-Photo Verification Pending';
       postClass = 'ir-comp-step-val is-post is-pending';
     } else if (effectivePostScore !== null && effectivePostScore < 95) {
@@ -3049,11 +3065,16 @@
     }
 
     // 3. Render 4 Key Stat Cards
-    if (isIncomplete) {
+    if (isIncomplete && isPostSkipped) {
       setText('ir-stat-lift-val', `${preLabel} ➔ ${actionLabel} ➔ Skipped`);
       setText('ir-stat-lift-badge', 'Stopped Early (No Post-Photo)');
       const progBar = byId('ir-stat-lift-bar');
       if (progBar) progBar.style.width = '0%';
+    } else if (isIncomplete) {
+      setText('ir-stat-lift-val', `${preLabel} ➔ ${actionLabel} ➔ ${postLabel}`);
+      setText('ir-stat-lift-badge', effectivePostScore !== null ? `Marked Incomplete (Post ${effectivePostScore}%)` : 'Marked Incomplete (Post Not Scored)');
+      const progBar = byId('ir-stat-lift-bar');
+      if (progBar) progBar.style.width = effectivePostScore !== null ? `${Math.min(effectivePostScore, 100)}%` : '0%';
     } else if (isInProgress) {
       setText('ir-stat-lift-val', `${preLabel} ➔ ${actionLabel} ➔ Pending`);
       setText('ir-stat-lift-badge', 'In Progress');
@@ -3068,7 +3089,7 @@
     }
     const liftSubEl = byId('ir-stat-lift-bar')?.parentElement?.nextElementSibling;
     if (liftSubEl) {
-      liftSubEl.textContent = isIncomplete
+      liftSubEl.textContent = (isIncomplete && isPostSkipped)
         ? `Pre-Compliance Baseline: ${preLabel} • After Action: ${actionLabel} • Post-Photo: Skipped`
         : `Pre-Compliance Baseline: ${preLabel} • After Action: ${actionLabel} • Post-Photo Compliance: ${postLabel}`;
     }

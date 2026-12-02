@@ -54,7 +54,7 @@ from core.backend_shelf_actions import (
     shelf_slots_from_backend_actions,
     validate_backend_shelf_actions,
 )
-from core.scan_issue_investigator import fetch_scan_payloads, investigate_scan_problem, parse_scan_url, placement_for_task_scans
+from core.scan_issue_investigator import fetch_scan_payloads, fetch_shelf_counts, investigate_scan_problem, parse_scan_url, placement_for_task_scans
 from core.html_report_generator import generate_html_validation_report
 from core.e2e_audit_engine import audit_task_execution, derive_why_user_performs_action
 from core.e2e_audit_report_generator import generate_e2e_audit_html_report
@@ -3700,10 +3700,12 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
                 except Exception as pce:
                     print(f"[live_task_flow] Post-photo capture fetch notice for Task #{task_id}: {pce}")
 
-            if status_slug in ("incomplete", "failed", "cancelled"):
-                final_comp = None
-            elif post_capture_rates.get("compliance") is not None:
+            if post_capture_rates.get("compliance") is not None:
+                # A task marked incomplete can still have a post photo that the backend scored.
                 final_comp = round(float(post_capture_rates["compliance"]) * 100.0, 1)
+            elif status_slug in ("incomplete", "failed", "cancelled"):
+                # Nothing was scored for the post photo; never estimate one for an incomplete task.
+                final_comp = None
             elif post_raw_actions and post_stage_loaded and total_price_tags_val:
                 rej_count = sum(1 for a in post_raw_actions if str(a.get("state") or "").upper() == "STATE_REJECTED")
                 final_comp = round((total_price_tags_val - rej_count) / float(total_price_tags_val) * 100.0, 1)
@@ -3911,6 +3913,18 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
                 "start_time": start_time_str,
                 "end_time": end_time_str,
             }
+
+            # Shelf counts from the scans and the planogram. If they cannot be fetched, the flow keeps
+            # the action-based counts instead of failing.
+            try:
+                shelf_scan_ids = [int(s) for s in scan_ids_from_action_items(raw_actions)][:20]
+                if shelf_scan_ids:
+                    fallback_pog_id = str(pogs[0].get("id")) if pogs and isinstance(pogs[0], dict) and pogs[0].get("id") else ""
+                    shelf_counts = fetch_shelf_counts(base_url, token, shelf_scan_ids, fallback_planogram_id=fallback_pog_id)
+                    meta_override["realogram_shelves_by_section"] = shelf_counts["realogram"]
+                    meta_override["planogram_shelves_by_section"] = shelf_counts["planogram"]
+            except Exception as shelf_err:
+                print(f"[live_task_flow] Shelf count notice for Task #{task_id}: {shelf_err}")
 
             disk_task_path = os.path.join(os.path.dirname(__file__), "data", "ir_tasks", f"{task_id}.json")
             if os.path.exists(disk_task_path):

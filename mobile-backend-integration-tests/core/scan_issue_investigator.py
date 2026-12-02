@@ -584,6 +584,56 @@ def placement_for_task_scans(
     return report
 
 
+def _shelf_of(position: Any) -> int:
+    """Shelf number from a "shelf:ordinal" position string, or 0 when it is not one."""
+    head = str(position or "").split(":", 1)[0].strip()
+    return int(head) if head.isdigit() and int(head) > 0 else 0
+
+
+def shelf_counts_by_section(
+    scan_payloads: List[Dict[str, Any]],
+    planogram_rows: Iterable[Dict[str, Any]],
+) -> Dict[str, Dict[str, int]]:
+    """Shelves per section, read from what the scans saw and what the planogram lists.
+
+    Realogram: the highest shelf of any product position the scans detected.
+    Planogram: the highest shelf of any planogram row in that section.
+    Both come from the same sources the placement check uses, not from action rows.
+    """
+    realogram: Dict[str, int] = {}
+    for payload in scan_payloads or []:
+        section = str(payload.get("section") or "")
+        if not section:
+            continue
+        for item in payload.get("items") or []:
+            shelf = _shelf_of(item.get("on_shelf_position"))
+            if shelf:
+                realogram[section] = max(realogram.get(section, 0), shelf)
+    planogram: Dict[str, int] = {}
+    for row in planogram_rows or []:
+        section = str(row.get("section") or "")
+        shelf = row.get("shelf")
+        if section and str(shelf).isdigit() and int(shelf) > 0:
+            planogram[section] = max(planogram.get(section, 0), int(shelf))
+    return {"realogram": realogram, "planogram": planogram}
+
+
+def fetch_shelf_counts(
+    base_url: str,
+    token: str,
+    scan_ids: List[int],
+    fallback_planogram_id: str = "",
+    opener: Optional[Callable[..., Any]] = None,
+) -> Dict[str, Dict[str, int]]:
+    """Fetch the scans and planogram for a task and count shelves per section."""
+    open_request = opener or _default_opener
+    payloads = fetch_scan_payloads(base_url, token, scan_ids, opener=open_request)
+    planogram = ((payloads[0].get("store_planogram") or {}).get("planogram") or {}) if payloads else {}
+    planogram_id = str(planogram.get("id") or fallback_planogram_id or "")
+    rows = _planogram_rows(open_request, base_url, token, planogram_id)
+    return shelf_counts_by_section(payloads, rows)
+
+
 def fetch_scan_payloads(
     base_url: str,
     token: str,

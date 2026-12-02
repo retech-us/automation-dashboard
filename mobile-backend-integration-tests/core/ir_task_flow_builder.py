@@ -1527,6 +1527,14 @@ def synthesize_task_flow_from_raw_actions(
             plan_bay = _section_label((ep.get("section_info") or {}).get("name"), scan_bay)
             scan_shelves_by_bay[scan_bay] = max(scan_shelves_by_bay.get(scan_bay, 0), _shelf_number(cp.get("shelf")))
             planogram_shelves_by_bay[plan_bay] = max(planogram_shelves_by_bay.get(plan_bay, 0), _shelf_number(ep.get("shelf")))
+    # Live counts (scan detections and planogram rows) replace the action-based guess for their sections.
+    # Action rows only show shelves that had an action, so an untouched top shelf went missing.
+    for section, count in (meta.get("realogram_shelves_by_section") or {}).items():
+        if _shelf_number(count):
+            scan_shelves_by_bay[_section_label(section, "")] = int(count)
+    for section, count in (meta.get("planogram_shelves_by_section") or {}).items():
+        if _shelf_number(count):
+            planogram_shelves_by_bay[_section_label(section, "")] = int(count)
 
     inst_val = str(meta.get("instance") or "harr").strip()
     if "://" in inst_val:
@@ -1943,21 +1951,33 @@ def synthesize_task_flow_from_raw_actions(
     else:
         current_time += datetime.timedelta(minutes=3)
         post_ts = current_time.strftime("%Y-%m-%d %H:%M:%S")
-    post_scan_id = meta.get("post_photo_scan_id") or (scan_id + 500 if scan_id else None)
+    real_post_scan_id = meta.get("post_photo_scan_id")
+    # A task marked incomplete can still have a real post photo; only a recorded scan id counts for it.
+    post_scan_id = real_post_scan_id or (None if is_incomplete else (scan_id + 500 if scan_id else None))
+    if real_post_scan_id:
+        post_detail = (
+            f"post photo scan {real_post_scan_id} · task marked incomplete"
+            if is_incomplete else f"post photo scan {real_post_scan_id} · image quality 92"
+        )
+    elif not is_incomplete and post_scan_id:
+        post_detail = f"post photo scan {post_scan_id} · image quality 92"
+    else:
+        post_detail = "post photo scan pending / skipped"
+    has_post_photo = bool(post_scan_id)
     events.append(FlowEvent(
         event_id=f"ev-{task_id}-post-photo",
         ts=post_ts,
         phase="post",
         event_type="photo",
         bay=sorted_bays[-1],
-        detail=f"post photo scan {post_scan_id} · image quality 92" if (not is_incomplete and post_scan_id) else "post photo scan pending / skipped",
+        detail=post_detail,
         actor=performer,
-        n=post_scan_id if not is_incomplete else None,
-        val=92 if not is_incomplete else None,
+        n=post_scan_id if has_post_photo else None,
+        val=92 if has_post_photo else None,
         source_table="dds.f_scan",
         source_column="scan_capture_time",
-        source_row_id=str(scan_id + 500),
-        badge_type="info" if not is_incomplete else "warning",
+        source_row_id=str(post_scan_id or (scan_id + 500 if scan_id else "")),
+        badge_type="info" if has_post_photo and not is_incomplete else ("warning" if is_incomplete else "info"),
     ))
 
     # Survey End
