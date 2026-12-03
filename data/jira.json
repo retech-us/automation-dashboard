@@ -1,6 +1,6 @@
 {
   "status": "live",
-  "lastUpdated": "2026-12-03T13:08:58.075364+00:00",
+  "lastUpdated": "2026-12-03T13:25:05.237679+00:00",
   "jiraUrl": "https://retech.atlassian.net",
   "projectKey": "REB3",
   "projectName": "Rebotics 3",
@@ -22,8 +22,8 @@
     "Lowest": 0
   },
   "byComponent": {
-    "General": 134,
     "BE REBM": 219,
+    "General": 134,
     "IOS": 239,
     "ANDR": 258,
     "PARENT-WORK-ITEM": 25,
@@ -40,8 +40,8 @@
     "SOLUTIONS": 1
   },
   "byStatus": {
-    "Dev Complete": 7,
-    "Code Review": 28,
+    "Dev Complete": 8,
+    "Code Review": 27,
     "In Progress": 54,
     "UAT": 187,
     "Done": 377,
@@ -228,6 +228,31 @@
     ]
   },
   "issues": [
+    {
+      "key": "REB3-21335",
+      "summary": "[BE] Task action counts and task-scoped rates gated by facing_actions_enabled",
+      "project": "Rebotics 3",
+      "projectKey": "REB3",
+      "fixVersion": "SI 2026.03.51 IR HF ALBT_KRCS_HARR",
+      "isReleased": false,
+      "releaseStatus": "Unreleased",
+      "type": "Task",
+      "epic": "None",
+      "status": "Dev Complete",
+      "statusCategory": "indeterminate",
+      "priority": "High",
+      "component": "BE REBM",
+      "assignee": "Arihant Srivastava",
+      "assigneeAvatar": "https://avatar-management--avatars.us-west-2.prod.public.atl-paas.net/initials/AS-3.png",
+      "tester": "Raghav Galhotra",
+      "reporter": "Raghav Galhotra",
+      "created": "2026-11-30T00:32:30.119-0800",
+      "updated": "2026-12-03T05:22:15.264-0800",
+      "ageDays": 3,
+      "staleDays": 0,
+      "labels": [],
+      "url": "https://retech.atlassian.net/browse/REB3-21335"
+    },
     {
       "key": "REB3-20008",
       "summary": "[VAPT][BE] Unrestricted File Upload allows malicious files past validation",
@@ -1627,7 +1652,7 @@
       "created": "2026-11-24T13:29:38.546-0800",
       "updated": "2026-12-02T05:23:37.868-0800",
       "ageDays": 8,
-      "staleDays": 0,
+      "staleDays": 1,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-21285"
     },
@@ -1652,7 +1677,7 @@
       "created": "2026-11-30T00:33:53.139-0800",
       "updated": "2026-12-02T05:21:40.540-0800",
       "ageDays": 3,
-      "staleDays": 0,
+      "staleDays": 1,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-21337"
     },
@@ -1759,31 +1784,6 @@
         "Mobile"
       ],
       "url": "https://retech.atlassian.net/browse/REB3-21311"
-    },
-    {
-      "key": "REB3-21335",
-      "summary": "[BE] Task action counts and task-scoped rates gated by facing_actions_enabled",
-      "project": "Rebotics 3",
-      "projectKey": "REB3",
-      "fixVersion": "SI 2026.03.51 IR HF ALBT_KRCS_HARR",
-      "isReleased": false,
-      "releaseStatus": "Unreleased",
-      "type": "Task",
-      "epic": "None",
-      "status": "Code Review",
-      "statusCategory": "indeterminate",
-      "priority": "High",
-      "component": "BE REBM",
-      "assignee": "Arihant Srivastava",
-      "assigneeAvatar": "https://avatar-management--avatars.us-west-2.prod.public.atl-paas.net/initials/AS-3.png",
-      "tester": "Raghav Galhotra",
-      "reporter": "Raghav Galhotra",
-      "created": "2026-11-30T00:32:30.119-0800",
-      "updated": "2026-12-02T03:44:26.522-0800",
-      "ageDays": 3,
-      "staleDays": 1,
-      "labels": [],
-      "url": "https://retech.atlassian.net/browse/REB3-21335"
     },
     {
       "key": "REB3-21287",
@@ -3510,7 +3510,7 @@
       "reporter": "Brijesh Bhatt",
       "created": "2026-11-12T05:23:17.874-0800",
       "updated": "2026-11-30T08:33:15.810-0800",
-      "ageDays": 20,
+      "ageDays": 21,
       "staleDays": 2,
       "labels": [
         "ANDR",
@@ -3566,7 +3566,7 @@
       "reporter": "Ayushi Maheshwari",
       "created": "2026-11-30T05:12:17.218-0800",
       "updated": "2026-11-30T08:31:08.999-0800",
-      "ageDays": 2,
+      "ageDays": 3,
       "staleDays": 2,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-21339"
@@ -3677,7 +3677,7 @@
       "created": "2026-11-25T22:24:27.428-0800",
       "updated": "2026-11-30T05:12:18.427-0800",
       "ageDays": 7,
-      "staleDays": 2,
+      "staleDays": 3,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-21296"
     },
@@ -8608,7 +8608,7 @@
       "reporter": "anton.mitrofanov",
       "created": "2026-09-17T06:15:37.417-0700",
       "updated": "2026-11-16T23:39:56.321-0800",
-      "ageDays": 76,
+      "ageDays": 77,
       "staleDays": 16,
       "labels": [
         "ANDR"
@@ -8635,7 +8635,7 @@
       "reporter": "anton.mitrofanov",
       "created": "2026-09-17T06:11:33.846-0700",
       "updated": "2026-11-16T23:39:55.441-0800",
-      "ageDays": 76,
+      "ageDays": 77,
       "staleDays": 16,
       "labels": [
         "IOS"
@@ -8720,7 +8720,7 @@
       "created": "2026-08-26T14:29:45.130-0700",
       "updated": "2026-11-16T05:15:51.901-0800",
       "ageDays": 98,
-      "staleDays": 16,
+      "staleDays": 17,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-20484"
     },
@@ -8745,7 +8745,7 @@
       "created": "2026-10-13T06:04:09.302-0700",
       "updated": "2026-11-16T05:15:50.127-0800",
       "ageDays": 51,
-      "staleDays": 16,
+      "staleDays": 17,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-20976"
     },
@@ -10040,7 +10040,7 @@
       "reporter": "Vishal Kohli",
       "created": "2026-09-24T06:11:54.320-0700",
       "updated": "2026-11-15T20:13:34.500-0800",
-      "ageDays": 69,
+      "ageDays": 70,
       "staleDays": 17,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-20736"
@@ -10065,7 +10065,7 @@
       "reporter": "Vishal Kohli",
       "created": "2026-09-24T06:12:07.686-0700",
       "updated": "2026-11-15T20:13:27.062-0800",
-      "ageDays": 69,
+      "ageDays": 70,
       "staleDays": 17,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-20737"
@@ -11818,7 +11818,7 @@
       "reporter": "Akanksha Jangir",
       "created": "2026-10-19T06:24:08.771-0700",
       "updated": "2026-11-11T03:57:59.323-0800",
-      "ageDays": 44,
+      "ageDays": 45,
       "staleDays": 22,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-21050"
@@ -12003,7 +12003,7 @@
       "reporter": "Rohan Patil",
       "created": "2026-10-28T06:11:08.095-0700",
       "updated": "2026-11-10T23:33:34.511-0800",
-      "ageDays": 35,
+      "ageDays": 36,
       "staleDays": 22,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-21120"
@@ -12158,7 +12158,7 @@
       "reporter": "Rohan Patil",
       "created": "2026-10-17T06:19:41.688-0700",
       "updated": "2026-11-10T23:33:30.763-0800",
-      "ageDays": 46,
+      "ageDays": 47,
       "staleDays": 22,
       "labels": [
         "BE"
@@ -13376,7 +13376,7 @@
       "reporter": "Rohan Patil",
       "created": "2026-11-01T05:18:18.805-0800",
       "updated": "2026-11-10T23:32:23.463-0800",
-      "ageDays": 31,
+      "ageDays": 32,
       "staleDays": 22,
       "labels": [
         "Android"
@@ -14892,7 +14892,7 @@
       "reporter": "Rohan Patil",
       "created": "2026-10-17T06:14:19.707-0700",
       "updated": "2026-11-10T23:31:48.748-0800",
-      "ageDays": 46,
+      "ageDays": 47,
       "staleDays": 22,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-21042"
@@ -16363,7 +16363,7 @@
       "reporter": "Brijesh Bhatt",
       "created": "2026-10-05T06:20:15.522-0700",
       "updated": "2026-11-10T23:31:14.001-0800",
-      "ageDays": 58,
+      "ageDays": 59,
       "staleDays": 22,
       "labels": [
         "ALBT",
@@ -16392,7 +16392,7 @@
       "reporter": "Brijesh Bhatt",
       "created": "2026-10-05T06:18:47.642-0700",
       "updated": "2026-11-10T23:31:13.382-0800",
-      "ageDays": 58,
+      "ageDays": 59,
       "staleDays": 22,
       "labels": [
         "ALBT",
@@ -17187,7 +17187,7 @@
       "reporter": "Saharsh Solanki",
       "created": "2026-11-03T05:23:38.418-0800",
       "updated": "2026-11-03T05:25:21.840-0800",
-      "ageDays": 29,
+      "ageDays": 30,
       "staleDays": 29,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-21192"
@@ -17212,8 +17212,8 @@
       "reporter": "Saharsh Solanki",
       "created": "2026-11-03T05:21:44.272-0800",
       "updated": "2026-11-03T05:22:05.746-0800",
-      "ageDays": 29,
-      "staleDays": 29,
+      "ageDays": 30,
+      "staleDays": 30,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-21191"
     },
@@ -17237,8 +17237,8 @@
       "reporter": "Saharsh Solanki",
       "created": "2026-11-03T05:14:13.368-0800",
       "updated": "2026-11-03T05:14:29.335-0800",
-      "ageDays": 29,
-      "staleDays": 29,
+      "ageDays": 30,
+      "staleDays": 30,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-21190"
     },
@@ -20062,7 +20062,7 @@
       "reporter": "Dev Singh Rathore",
       "created": "2026-04-14T06:24:59.885-0700",
       "updated": "2026-10-28T23:28:46.434-0700",
-      "ageDays": 232,
+      "ageDays": 233,
       "staleDays": 35,
       "labels": [
         "Customer"
@@ -22585,7 +22585,7 @@
       "reporter": "Irbaz Khan",
       "created": "2026-05-29T06:09:02.396-0700",
       "updated": "2026-10-28T23:15:35.579-0700",
-      "ageDays": 187,
+      "ageDays": 188,
       "staleDays": 35,
       "labels": [
         "SHIELD"
@@ -22866,7 +22866,7 @@
       "reporter": "Dheeraj Suyal",
       "created": "2026-05-11T06:16:22.225-0700",
       "updated": "2026-10-28T23:15:32.210-0700",
-      "ageDays": 205,
+      "ageDays": 206,
       "staleDays": 35,
       "labels": [
         "Customer"
@@ -23143,7 +23143,7 @@
       "reporter": "Sriyuth Sagi (Shared)",
       "created": "2026-04-23T06:19:06.943-0700",
       "updated": "2026-10-28T23:15:31.260-0700",
-      "ageDays": 223,
+      "ageDays": 224,
       "staleDays": 35,
       "labels": [
         "ALL",
@@ -24116,7 +24116,7 @@
       "reporter": "Dev Singh Rathore",
       "created": "2026-02-13T05:24:09.725-0800",
       "updated": "2026-10-28T23:15:28.006-0700",
-      "ageDays": 292,
+      "ageDays": 293,
       "staleDays": 35,
       "labels": [
         "Customer"
@@ -24284,7 +24284,7 @@
       "reporter": "Dev Singh Rathore",
       "created": "2026-04-07T06:19:28.729-0700",
       "updated": "2026-10-28T23:15:27.316-0700",
-      "ageDays": 239,
+      "ageDays": 240,
       "staleDays": 35,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-19406"
