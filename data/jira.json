@@ -1,16 +1,16 @@
 {
   "status": "live",
-  "lastUpdated": "2026-12-03T11:04:50.825558+00:00",
+  "lastUpdated": "2026-12-03T11:23:08.979750+00:00",
   "jiraUrl": "https://retech.atlassian.net",
   "projectKey": "REB3",
   "projectName": "Rebotics 3",
   "executedJql": "project = \"REB3\" ORDER BY updated DESC",
   "summary": {
     "totalDefects": 1000,
-    "openDefects": 173,
+    "openDefects": 175,
     "blockers": 124,
-    "inProgress": 335,
-    "inQa": 60,
+    "inProgress": 336,
+    "inQa": 57,
     "resolvedThisWeek": 22,
     "resolvedTotal": 432
   },
@@ -22,10 +22,10 @@
     "Lowest": 0
   },
   "byComponent": {
-    "IOS": 239,
-    "ANDR": 258,
     "BE REBM": 219,
+    "ANDR": 258,
     "General": 134,
+    "IOS": 239,
     "PARENT-WORK-ITEM": 25,
     "FE REBM": 15,
     "HAWKEYE": 27,
@@ -40,9 +40,9 @@
     "SOLUTIONS": 1
   },
   "byStatus": {
-    "UAT": 184,
-    "QA": 60,
-    "To  Do": 127,
+    "QA": 57,
+    "UAT": 185,
+    "To  Do": 129,
     "In Progress": 57,
     "Code Review": 24,
     "Dev Complete": 6,
@@ -229,6 +229,163 @@
   },
   "issues": [
     {
+      "key": "REB3-21267",
+      "summary": "Due to 0126_alter_realogrampricetag_status_and_more.py on delta\u2019s large realogramproduct table that hits statement_timeout before 0127 (mask_key) can run.",
+      "project": "Rebotics 3",
+      "projectKey": "REB3",
+      "fixVersion": "SI 2026.03.52 PRGM",
+      "isReleased": false,
+      "releaseStatus": "Unreleased",
+      "type": "Task",
+      "epic": "None",
+      "status": "QA",
+      "statusCategory": "indeterminate",
+      "priority": "Medium",
+      "component": "BE REBM",
+      "assignee": "Sourabh Yadav",
+      "assigneeAvatar": "https://secure.gravatar.com/avatar/1992b54c65168d62b06676d8fba9defa?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FSY-1.png",
+      "tester": "Sourabh Yadav",
+      "reporter": "Sourabh Yadav",
+      "created": "2026-11-20T00:35:12.520-0800",
+      "updated": "2026-12-03T03:22:03.726-0800",
+      "ageDays": 13,
+      "staleDays": 0,
+      "labels": [
+        "AD-HOC",
+        "PILOT",
+        "PRGM"
+      ],
+      "url": "https://retech.atlassian.net/browse/REB3-21267"
+    },
+    {
+      "key": "REB3-21279",
+      "summary": "[Android] Previous Date Incomplete Surveys Showing \"Preparing\" Indicator",
+      "project": "Rebotics 3",
+      "projectKey": "REB3",
+      "fixVersion": "SI 2026.03.52 PRGM",
+      "isReleased": false,
+      "releaseStatus": "Unreleased",
+      "type": "Bug",
+      "epic": "None",
+      "status": "QA",
+      "statusCategory": "indeterminate",
+      "priority": "Medium",
+      "component": "ANDR",
+      "assignee": "Rohit Mahajan",
+      "assigneeAvatar": "https://secure.gravatar.com/avatar/92bc2584e645a62df2a38c6e1f805a5d?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FRM-3.png",
+      "tester": "Ayushi Maheshwari",
+      "reporter": "Ayushi Maheshwari",
+      "created": "2026-11-24T00:23:08.316-0800",
+      "updated": "2026-12-03T03:21:02.194-0800",
+      "ageDays": 9,
+      "staleDays": 0,
+      "labels": [
+        "ANDR",
+        "prgm"
+      ],
+      "url": "https://retech.atlassian.net/browse/REB3-21279"
+    },
+    {
+      "key": "REB3-21351",
+      "summary": "[BE] Carry-over of OOS \"Esaurito a CEDI\" not applied on supplier instance (delta, store 115451)",
+      "project": "Rebotics 3",
+      "projectKey": "REB3",
+      "fixVersion": "SI 2026.03.52 PRGM",
+      "isReleased": false,
+      "releaseStatus": "Unreleased",
+      "type": "Task",
+      "epic": "REB3-19652 - [PRGM] CONTRACTUAL - Previous Visit Context for App Users",
+      "status": "UAT",
+      "statusCategory": "indeterminate",
+      "priority": "Medium",
+      "component": "BE REBM",
+      "assignee": "Sourabh Yadav",
+      "assigneeAvatar": "https://secure.gravatar.com/avatar/1992b54c65168d62b06676d8fba9defa?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FSY-1.png",
+      "tester": "Ashok Pilli",
+      "reporter": "Ashok Pilli",
+      "created": "2026-12-02T10:31:09.393-0800",
+      "updated": "2026-12-03T03:20:27.593-0800",
+      "ageDays": 0,
+      "staleDays": 0,
+      "labels": [],
+      "url": "https://retech.atlassian.net/browse/REB3-21351"
+    },
+    {
+      "key": "REB3-20145",
+      "summary": "[PRGM] Response carry-forward on OOS and OSA tabs",
+      "project": "Rebotics 3",
+      "projectKey": "REB3",
+      "fixVersion": "SI 2026.03.52 PRGM",
+      "isReleased": false,
+      "releaseStatus": "Unreleased",
+      "type": "Story",
+      "epic": "REB3-19652 - [PRGM] CONTRACTUAL - Previous Visit Context for App Users",
+      "status": "QA",
+      "statusCategory": "indeterminate",
+      "priority": "Medium",
+      "component": "General",
+      "assignee": "Ashok Pilli",
+      "assigneeAvatar": "https://secure.gravatar.com/avatar/736cc99d08cf5fba98e45788eb1b82cc?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FAP-1.png",
+      "tester": "Brianne Tanke",
+      "reporter": "Brianne Tanke",
+      "created": "2026-07-27T00:15:08.524-0700",
+      "updated": "2026-12-03T03:18:38.391-0800",
+      "ageDays": 129,
+      "staleDays": 0,
+      "labels": [],
+      "url": "https://retech.atlassian.net/browse/REB3-20145"
+    },
+    {
+      "key": "REB3-21260",
+      "summary": "[BE] Pre-populate OOS/OSA responses from previous visit",
+      "project": "Rebotics 3",
+      "projectKey": "REB3",
+      "fixVersion": "SI 2026.03.52 PRGM",
+      "isReleased": false,
+      "releaseStatus": "Unreleased",
+      "type": "Task",
+      "epic": "None",
+      "status": "To  Do",
+      "statusCategory": "new",
+      "priority": "Medium",
+      "component": "BE REBM",
+      "assignee": "Sourabh Yadav",
+      "assigneeAvatar": "https://secure.gravatar.com/avatar/1992b54c65168d62b06676d8fba9defa?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FSY-1.png",
+      "tester": "Ashok Pilli",
+      "reporter": "Ashok Pilli",
+      "created": "2026-11-18T05:25:15.628-0800",
+      "updated": "2026-12-03T03:18:16.955-0800",
+      "ageDays": 14,
+      "staleDays": 0,
+      "labels": [],
+      "url": "https://retech.atlassian.net/browse/REB3-21260"
+    },
+    {
+      "key": "REB3-20501",
+      "summary": "[BE] Implement session-correlated API logging for CloudWatch",
+      "project": "Rebotics 3",
+      "projectKey": "REB3",
+      "fixVersion": "SI 2026.03.17 IR Backlog",
+      "isReleased": false,
+      "releaseStatus": "Unreleased",
+      "type": "Story",
+      "epic": "None",
+      "status": "To  Do",
+      "statusCategory": "new",
+      "priority": "High",
+      "component": "BE REBM",
+      "assignee": "Arihant Srivastava",
+      "assigneeAvatar": "https://avatar-management--avatars.us-west-2.prod.public.atl-paas.net/initials/AS-3.png",
+      "tester": "Raghav Galhotra",
+      "reporter": "Raghav Galhotra",
+      "created": "2026-08-27T21:13:43.225-0700",
+      "updated": "2026-12-03T03:10:50.410-0800",
+      "ageDays": 97,
+      "staleDays": 0,
+      "labels": [],
+      "url": "https://retech.atlassian.net/browse/REB3-20501"
+    },
+    {
       "key": "REB3-21294",
       "summary": " [IOS] Show a Prepopulated label on offline survey Task",
       "project": "Rebotics 3",
@@ -283,56 +440,6 @@
         "prgm"
       ],
       "url": "https://retech.atlassian.net/browse/REB3-21293"
-    },
-    {
-      "key": "REB3-21260",
-      "summary": "[BE] Pre-populate OOS/OSA responses from previous visit",
-      "project": "Rebotics 3",
-      "projectKey": "REB3",
-      "fixVersion": "SI 2026.03.52 PRGM",
-      "isReleased": false,
-      "releaseStatus": "Unreleased",
-      "type": "Task",
-      "epic": "None",
-      "status": "QA",
-      "statusCategory": "indeterminate",
-      "priority": "Medium",
-      "component": "BE REBM",
-      "assignee": "Sourabh Yadav",
-      "assigneeAvatar": "https://secure.gravatar.com/avatar/1992b54c65168d62b06676d8fba9defa?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FSY-1.png",
-      "tester": "Ashok Pilli",
-      "reporter": "Ashok Pilli",
-      "created": "2026-11-18T05:25:15.628-0800",
-      "updated": "2026-12-03T03:02:35.217-0800",
-      "ageDays": 14,
-      "staleDays": 0,
-      "labels": [],
-      "url": "https://retech.atlassian.net/browse/REB3-21260"
-    },
-    {
-      "key": "REB3-20145",
-      "summary": "[PRGM] Response carry-forward on OOS and OSA tabs",
-      "project": "Rebotics 3",
-      "projectKey": "REB3",
-      "fixVersion": "SI 2026.03.52 PRGM",
-      "isReleased": false,
-      "releaseStatus": "Unreleased",
-      "type": "Story",
-      "epic": "REB3-19652 - [PRGM] CONTRACTUAL - Previous Visit Context for App Users",
-      "status": "QA",
-      "statusCategory": "indeterminate",
-      "priority": "Medium",
-      "component": "General",
-      "assignee": "Ashok Pilli",
-      "assigneeAvatar": "https://secure.gravatar.com/avatar/736cc99d08cf5fba98e45788eb1b82cc?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FAP-1.png",
-      "tester": "Brianne Tanke",
-      "reporter": "Brianne Tanke",
-      "created": "2026-07-27T00:15:08.524-0700",
-      "updated": "2026-12-03T03:02:20.777-0800",
-      "ageDays": 129,
-      "staleDays": 0,
-      "labels": [],
-      "url": "https://retech.atlassian.net/browse/REB3-20145"
     },
     {
       "key": "REB3-14326",
@@ -693,31 +800,6 @@
       "url": "https://retech.atlassian.net/browse/REB3-20016"
     },
     {
-      "key": "REB3-21351",
-      "summary": "[BE] Carry-over of OOS \"Esaurito a CEDI\" not applied on supplier instance (delta, store 115451)",
-      "project": "Rebotics 3",
-      "projectKey": "REB3",
-      "fixVersion": "SI 2026.03.52 PRGM",
-      "isReleased": false,
-      "releaseStatus": "Unreleased",
-      "type": "Task",
-      "epic": "REB3-19652 - [PRGM] CONTRACTUAL - Previous Visit Context for App Users",
-      "status": "QA",
-      "statusCategory": "indeterminate",
-      "priority": "Medium",
-      "component": "BE REBM",
-      "assignee": "Sourabh Yadav",
-      "assigneeAvatar": "https://secure.gravatar.com/avatar/1992b54c65168d62b06676d8fba9defa?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FSY-1.png",
-      "tester": "Ashok Pilli",
-      "reporter": "Ashok Pilli",
-      "created": "2026-12-02T10:31:09.393-0800",
-      "updated": "2026-12-02T23:01:05.834-0800",
-      "ageDays": 0,
-      "staleDays": 0,
-      "labels": [],
-      "url": "https://retech.atlassian.net/browse/REB3-21351"
-    },
-    {
       "key": "REB3-20017",
       "summary": "[VAPT][BE] HSTS max-age too low (60 seconds)",
       "project": "Rebotics 3",
@@ -868,7 +950,7 @@
       "reporter": "vikas yadav",
       "created": "2026-11-26T03:12:28.367-0800",
       "updated": "2026-12-02T21:41:59.173-0800",
-      "ageDays": 6,
+      "ageDays": 7,
       "staleDays": 0,
       "labels": [
         "Android"
@@ -1596,31 +1678,6 @@
       "url": "https://retech.atlassian.net/browse/REB3-21335"
     },
     {
-      "key": "REB3-20501",
-      "summary": "[BE] Implement session-correlated API logging for CloudWatch",
-      "project": "Rebotics 3",
-      "projectKey": "REB3",
-      "fixVersion": "SI 2026.03.17 IR Backlog",
-      "isReleased": false,
-      "releaseStatus": "Unreleased",
-      "type": "Story",
-      "epic": "None",
-      "status": "QA",
-      "statusCategory": "indeterminate",
-      "priority": "High",
-      "component": "BE REBM",
-      "assignee": "Arihant Srivastava",
-      "assigneeAvatar": "https://avatar-management--avatars.us-west-2.prod.public.atl-paas.net/initials/AS-3.png",
-      "tester": "Raghav Galhotra",
-      "reporter": "Raghav Galhotra",
-      "created": "2026-08-27T21:13:43.225-0700",
-      "updated": "2026-12-02T03:21:08.876-0800",
-      "ageDays": 97,
-      "staleDays": 0,
-      "labels": [],
-      "url": "https://retech.atlassian.net/browse/REB3-20501"
-    },
-    {
       "key": "REB3-21287",
       "summary": "[REBM]COMPARISON_MATCHING_MODE Not Overriding Cross Section Wandering Logic After IR Exclusion",
       "project": "Rebotics 3",
@@ -1641,7 +1698,7 @@
       "created": "2026-11-24T22:28:30.813-0800",
       "updated": "2026-12-02T03:10:11.720-0800",
       "ageDays": 8,
-      "staleDays": 0,
+      "staleDays": 1,
       "labels": [
         "ALBT",
         "BE",
@@ -1671,7 +1728,7 @@
       "created": "2026-11-30T06:10:43.179-0800",
       "updated": "2026-12-02T03:10:06.405-0800",
       "ageDays": 2,
-      "staleDays": 0,
+      "staleDays": 1,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-21341"
     },
@@ -2821,34 +2878,6 @@
       "url": "https://retech.atlassian.net/browse/REB3-21310"
     },
     {
-      "key": "REB3-21279",
-      "summary": "[Android] Previous Date Incomplete Surveys Showing \"Preparing\" Indicator",
-      "project": "Rebotics 3",
-      "projectKey": "REB3",
-      "fixVersion": "SI 2026.03.52 PRGM",
-      "isReleased": false,
-      "releaseStatus": "Unreleased",
-      "type": "Bug",
-      "epic": "None",
-      "status": "QA",
-      "statusCategory": "indeterminate",
-      "priority": "Medium",
-      "component": "ANDR",
-      "assignee": "Rohit Mahajan",
-      "assigneeAvatar": "https://secure.gravatar.com/avatar/92bc2584e645a62df2a38c6e1f805a5d?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FRM-3.png",
-      "tester": "Ayushi Maheshwari",
-      "reporter": "Ayushi Maheshwari",
-      "created": "2026-11-24T00:23:08.316-0800",
-      "updated": "2026-12-01T07:19:34.018-0800",
-      "ageDays": 9,
-      "staleDays": 1,
-      "labels": [
-        "ANDR",
-        "prgm"
-      ],
-      "url": "https://retech.atlassian.net/browse/REB3-21279"
-    },
-    {
       "key": "REB3-21345",
       "summary": "[BE] Facing 500 Internal Server error on selecting Task type",
       "project": "Rebotics 3",
@@ -3908,7 +3937,7 @@
       "reporter": "Akanksha Jangir",
       "created": "2026-11-24T03:10:05.184-0800",
       "updated": "2026-11-29T07:55:52.900-0800",
-      "ageDays": 8,
+      "ageDays": 9,
       "staleDays": 3,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-21283"
@@ -5955,7 +5984,7 @@
       "created": "2026-11-26T02:50:14.481-0800",
       "updated": "2026-11-26T03:05:24.388-0800",
       "ageDays": 7,
-      "staleDays": 6,
+      "staleDays": 7,
       "labels": [
         "iOS"
       ],
@@ -5982,7 +6011,7 @@
       "created": "2026-11-26T02:50:15.379-0800",
       "updated": "2026-11-26T03:05:15.028-0800",
       "ageDays": 7,
-      "staleDays": 6,
+      "staleDays": 7,
       "labels": [
         "IOS"
       ],
@@ -6950,35 +6979,6 @@
       "url": "https://retech.atlassian.net/browse/REB3-20502"
     },
     {
-      "key": "REB3-21267",
-      "summary": "Due to 0126_alter_realogrampricetag_status_and_more.py on delta\u2019s large realogramproduct table that hits statement_timeout before 0127 (mask_key) can run.",
-      "project": "Rebotics 3",
-      "projectKey": "REB3",
-      "fixVersion": "SI 2026.03.52 PRGM",
-      "isReleased": false,
-      "releaseStatus": "Unreleased",
-      "type": "Task",
-      "epic": "None",
-      "status": "QA",
-      "statusCategory": "indeterminate",
-      "priority": "Medium",
-      "component": "BE REBM",
-      "assignee": "Sourabh Yadav",
-      "assigneeAvatar": "https://secure.gravatar.com/avatar/1992b54c65168d62b06676d8fba9defa?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FSY-1.png",
-      "tester": "Sourabh Yadav",
-      "reporter": "Sourabh Yadav",
-      "created": "2026-11-20T00:35:12.520-0800",
-      "updated": "2026-11-20T03:45:51.209-0800",
-      "ageDays": 13,
-      "staleDays": 12,
-      "labels": [
-        "AD-HOC",
-        "PILOT",
-        "PRGM"
-      ],
-      "url": "https://retech.atlassian.net/browse/REB3-21267"
-    },
-    {
       "key": "REB3-21186",
       "summary": "[REB3][BE] Phase 2 \u2013 Implement Table-Level Purge Safety Controls",
       "project": "Rebotics 3",
@@ -7216,7 +7216,7 @@
       "created": "2026-08-10T05:09:01.614-0700",
       "updated": "2026-11-19T03:21:34.737-0800",
       "ageDays": 114,
-      "staleDays": 13,
+      "staleDays": 14,
       "labels": [
         "SHIELD",
         "iOS"
@@ -7623,7 +7623,7 @@
       "reporter": "Hemant Singh",
       "created": "2026-11-18T03:21:09.284-0800",
       "updated": "2026-11-18T03:27:01.752-0800",
-      "ageDays": 14,
+      "ageDays": 15,
       "staleDays": 14,
       "labels": [
         "ANDR"
@@ -7803,7 +7803,7 @@
       "created": "2026-11-15T23:31:58.158-0800",
       "updated": "2026-11-17T03:10:03.116-0800",
       "ageDays": 17,
-      "staleDays": 15,
+      "staleDays": 16,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-21239"
     },
@@ -8135,7 +8135,7 @@
       "reporter": "Ayushi Maheshwari",
       "created": "2026-10-23T04:16:56.285-0700",
       "updated": "2026-11-16T23:40:07.749-0800",
-      "ageDays": 40,
+      "ageDays": 41,
       "staleDays": 16,
       "labels": [
         "IOS",
@@ -8743,7 +8743,7 @@
       "created": "2026-11-16T00:34:05.591-0800",
       "updated": "2026-11-16T03:08:26.190-0800",
       "ageDays": 17,
-      "staleDays": 16,
+      "staleDays": 17,
       "labels": [
         "ANDR"
       ],
@@ -8770,7 +8770,7 @@
       "created": "2026-11-16T03:00:12.007-0800",
       "updated": "2026-11-16T03:05:33.158-0800",
       "ageDays": 17,
-      "staleDays": 16,
+      "staleDays": 17,
       "labels": [
         "ANDR"
       ],
@@ -9219,7 +9219,7 @@
       "reporter": "Swati Goel",
       "created": "2026-09-26T04:16:26.920-0700",
       "updated": "2026-11-15T20:16:22.667-0800",
-      "ageDays": 67,
+      "ageDays": 68,
       "staleDays": 17,
       "labels": [
         "IOS"
@@ -9246,7 +9246,7 @@
       "reporter": "Swati Goel",
       "created": "2026-09-26T04:07:30.528-0700",
       "updated": "2026-11-15T20:16:22.233-0800",
-      "ageDays": 67,
+      "ageDays": 68,
       "staleDays": 17,
       "labels": [
         "IOS"
@@ -9960,7 +9960,7 @@
       "reporter": "Ayushi Maheshwari",
       "created": "2026-09-08T04:13:17.258-0700",
       "updated": "2026-11-15T20:14:39.823-0800",
-      "ageDays": 85,
+      "ageDays": 86,
       "staleDays": 17,
       "labels": [
         "Android",
@@ -10267,7 +10267,7 @@
       "reporter": "Ruslan Zhulduzbayev",
       "created": "2024-03-21T04:16:29.834-0700",
       "updated": "2026-11-13T05:49:34.618-0800",
-      "ageDays": 986,
+      "ageDays": 987,
       "staleDays": 19,
       "labels": [
         "BE"
@@ -11502,7 +11502,7 @@
       "created": "2026-10-29T03:14:19.043-0700",
       "updated": "2026-11-12T03:21:36.644-0800",
       "ageDays": 35,
-      "staleDays": 20,
+      "staleDays": 21,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-21131"
     },
@@ -12078,7 +12078,7 @@
       "reporter": "Saharsh Solanki",
       "created": "2026-10-23T04:19:18.242-0700",
       "updated": "2026-11-10T23:33:31.958-0800",
-      "ageDays": 40,
+      "ageDays": 41,
       "staleDays": 22,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-21072"
@@ -12158,7 +12158,7 @@
       "reporter": "Swati Goel",
       "created": "2026-10-16T04:11:15.255-0700",
       "updated": "2026-11-10T23:33:30.153-0800",
-      "ageDays": 47,
+      "ageDays": 48,
       "staleDays": 22,
       "labels": [
         "BE"
@@ -12564,7 +12564,7 @@
       "reporter": "Raghav Galhotra",
       "created": "2026-10-13T04:22:27.646-0700",
       "updated": "2026-11-10T23:33:20.202-0800",
-      "ageDays": 50,
+      "ageDays": 51,
       "staleDays": 22,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-20975"
@@ -12589,7 +12589,7 @@
       "reporter": "Raghav Galhotra",
       "created": "2026-10-13T04:21:35.430-0700",
       "updated": "2026-11-10T23:33:19.532-0800",
-      "ageDays": 50,
+      "ageDays": 51,
       "staleDays": 22,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-20974"
@@ -12614,7 +12614,7 @@
       "reporter": "Raghav Galhotra",
       "created": "2026-10-13T04:20:29.382-0700",
       "updated": "2026-11-10T23:33:18.795-0800",
-      "ageDays": 50,
+      "ageDays": 51,
       "staleDays": 22,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-20973"
@@ -12639,7 +12639,7 @@
       "reporter": "Raghav Galhotra",
       "created": "2026-10-13T04:19:20.129-0700",
       "updated": "2026-11-10T23:33:18.165-0800",
-      "ageDays": 50,
+      "ageDays": 51,
       "staleDays": 22,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-20972"
@@ -12664,7 +12664,7 @@
       "reporter": "Raghav Galhotra",
       "created": "2026-10-13T04:18:12.892-0700",
       "updated": "2026-11-10T23:33:17.525-0800",
-      "ageDays": 50,
+      "ageDays": 51,
       "staleDays": 22,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-20971"
@@ -12689,7 +12689,7 @@
       "reporter": "Raghav Galhotra",
       "created": "2026-10-13T04:14:37.330-0700",
       "updated": "2026-11-10T23:33:16.879-0800",
-      "ageDays": 50,
+      "ageDays": 51,
       "staleDays": 22,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-20970"
@@ -12714,7 +12714,7 @@
       "reporter": "Raghav Galhotra",
       "created": "2026-10-13T04:11:40.439-0700",
       "updated": "2026-11-10T23:33:16.167-0800",
-      "ageDays": 50,
+      "ageDays": 51,
       "staleDays": 22,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-20969"
@@ -13401,7 +13401,7 @@
       "reporter": "Rohan Patil",
       "created": "2026-11-01T03:13:03.245-0800",
       "updated": "2026-11-10T23:32:22.212-0800",
-      "ageDays": 31,
+      "ageDays": 32,
       "staleDays": 22,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-21156"
@@ -14592,7 +14592,7 @@
       "reporter": "Nitish Kumar",
       "created": "2026-10-26T04:13:49.997-0700",
       "updated": "2026-11-10T23:31:54.561-0800",
-      "ageDays": 37,
+      "ageDays": 38,
       "staleDays": 22,
       "labels": [
         "IOS"
@@ -14619,7 +14619,7 @@
       "reporter": "Swati Goel",
       "created": "2026-10-26T04:09:56.919-0700",
       "updated": "2026-11-10T23:31:53.996-0800",
-      "ageDays": 37,
+      "ageDays": 38,
       "staleDays": 22,
       "labels": [
         "IOS"
@@ -17610,7 +17610,7 @@
       "reporter": "Ayushi Maheshwari",
       "created": "2026-09-21T04:12:31.265-0700",
       "updated": "2026-10-28T23:28:52.352-0700",
-      "ageDays": 72,
+      "ageDays": 73,
       "staleDays": 35,
       "labels": [
         "IOS",
@@ -18162,7 +18162,7 @@
       "reporter": "Swati Goel",
       "created": "2026-10-01T04:08:51.985-0700",
       "updated": "2026-10-28T23:28:50.981-0700",
-      "ageDays": 62,
+      "ageDays": 63,
       "staleDays": 35,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-20865"
@@ -18876,7 +18876,7 @@
       "reporter": "Hemant Singh",
       "created": "2026-06-09T04:10:38.234-0700",
       "updated": "2026-10-28T23:28:47.727-0700",
-      "ageDays": 176,
+      "ageDays": 177,
       "staleDays": 35,
       "labels": [
         "AD-HOC",
@@ -19788,7 +19788,7 @@
       "reporter": "Rohit Mahajan",
       "created": "2026-07-16T04:11:06.973-0700",
       "updated": "2026-10-28T23:28:46.686-0700",
-      "ageDays": 139,
+      "ageDays": 140,
       "staleDays": 35,
       "labels": [
         "ANDR",
@@ -20147,7 +20147,7 @@
       "reporter": "Vipin Nair",
       "created": "2026-06-19T04:19:02.004-0700",
       "updated": "2026-10-28T23:28:46.232-0700",
-      "ageDays": 166,
+      "ageDays": 167,
       "staleDays": 35,
       "labels": [
         "SHIELD"
@@ -21093,7 +21093,7 @@
       "reporter": "Juan Li",
       "created": "2026-09-11T04:16:27.714-0700",
       "updated": "2026-10-28T23:15:44.162-0700",
-      "ageDays": 82,
+      "ageDays": 83,
       "staleDays": 35,
       "labels": [
         "AD-HOC",
@@ -22393,7 +22393,7 @@
       "reporter": "Vishal Kohli",
       "created": "2026-07-13T04:05:03.386-0700",
       "updated": "2026-10-28T23:15:36.261-0700",
-      "ageDays": 142,
+      "ageDays": 143,
       "staleDays": 35,
       "labels": [
         "Customer",
@@ -22667,7 +22667,7 @@
       "reporter": "Raghav Galhotra",
       "created": "2026-07-16T04:08:48.911-0700",
       "updated": "2026-10-28T23:15:35.163-0700",
-      "ageDays": 139,
+      "ageDays": 140,
       "staleDays": 35,
       "labels": [
         "HAWKEYE",
@@ -23339,7 +23339,7 @@
       "reporter": "Vishal Kohli",
       "created": "2025-08-19T04:18:22.853-0700",
       "updated": "2026-10-28T23:15:30.592-0700",
-      "ageDays": 470,
+      "ageDays": 471,
       "staleDays": 35,
       "labels": [
         "Customer"
@@ -23420,7 +23420,7 @@
       "reporter": "Vishal Kohli",
       "created": "2025-10-06T04:19:10.206-0700",
       "updated": "2026-10-28T23:15:30.233-0700",
-      "ageDays": 422,
+      "ageDays": 423,
       "staleDays": 35,
       "labels": [
         "Customer"
@@ -24232,7 +24232,7 @@
       "reporter": "Anil Melinmani",
       "created": "2025-09-15T04:18:43.514-0700",
       "updated": "2026-10-28T23:15:27.820-0700",
-      "ageDays": 443,
+      "ageDays": 444,
       "staleDays": 35,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-17960"
@@ -25374,7 +25374,7 @@
       "created": "2026-07-14T04:44:32.730-0700",
       "updated": "2026-10-26T04:06:32.422-0700",
       "ageDays": 141,
-      "staleDays": 37,
+      "staleDays": 38,
       "labels": [
         "AD-HOC",
         "PILOT",
@@ -25453,7 +25453,7 @@
       "created": "2026-10-08T11:57:50.452-0700",
       "updated": "2026-10-22T04:13:25.142-0700",
       "ageDays": 55,
-      "staleDays": 41,
+      "staleDays": 42,
       "labels": [
         "AD-HOC",
         "Customer",
@@ -25798,7 +25798,7 @@
       "created": "2026-10-09T03:54:12.607-0700",
       "updated": "2026-10-15T04:21:09.077-0700",
       "ageDays": 55,
-      "staleDays": 48,
+      "staleDays": 49,
       "labels": [
         "AD-HOC",
         "PILOT",
@@ -26710,7 +26710,7 @@
       "reporter": "Ayushi Maheshwari",
       "created": "2026-09-09T04:09:29.171-0700",
       "updated": "2026-10-13T23:48:10.623-0700",
-      "ageDays": 84,
+      "ageDays": 85,
       "staleDays": 50,
       "labels": [
         "IOS",
