@@ -5,118 +5,117 @@
   "repository": "retech-us/retech-mobile-automation",
   "status": "active",
   "suite": "regression",
-  "finishedAt": "2026-12-05T04:52:03Z",
-  "durationMs": 18642523,
+  "finishedAt": "2026-12-06T10:15:28Z",
+  "durationMs": 37962934,
   "summary": {
     "total": 25,
-    "passed": 14,
+    "passed": 0,
     "failed": 0,
-    "broken": 11,
+    "broken": 25,
     "skipped": 0
   },
   "reportUrl": "https://retech-us.github.io/retech-mobile-automation/ios/",
-  "ciRunUrl": "https://github.com/retech-us/retech-mobile-automation/actions/runs/47447791883",
+  "ciRunUrl": "https://github.com/retech-us/retech-mobile-automation/actions/runs/47583104931",
   "topFailures": [
     {
       "name": "Navigate through all the steps of the task",
       "fullName": "src/test/resources/featureFiles/05_NavigateThroughTheTask.feature:4",
       "status": "broken",
-      "category": "timeout",
-      "reason": "Operation timed out in 'src/test/resources/featureFiles/05_NavigateThroughTheTask.feature:4': [ENVIRONMENT_SLOW_LOAD] Element never appeared or became visible within 60 seconds",
+      "category": "login",
+      "reason": "Login/auth failure in 'src/test/resources/featureFiles/05_NavigateThroughTheTask.feature:4': Task task_navigation failed to create: Auth /2fa/verify/ failed after retries (token_type=simple). lastBody=<html>",
       "feature": "Navigation through steps of the task"
     },
     {
       "name": "Navigate through all the steps of the task",
       "fullName": "src/test/resources/featureFiles/05_NavigateThroughTheTask.feature:4",
       "status": "broken",
-      "category": "unknown",
-      "reason": "Test failed: 'src/test/resources/featureFiles/05_NavigateThroughTheTask.feature:4': Could not start or resume task. Status: UNKNOWN",
+      "category": "login",
+      "reason": "Login/auth failure in 'src/test/resources/featureFiles/05_NavigateThroughTheTask.feature:4': Task task_navigation failed to create: Auth /2fa/verify/ failed after retries (token_type=simple). lastBody=<html>",
       "feature": "Navigation through steps of the task"
     },
     {
       "name": "Navigate through task with action step included",
       "fullName": "src/test/resources/featureFiles/06_TaskWithActionListCompletion.feature:5",
       "status": "broken",
-      "category": "timeout",
-      "reason": "Operation timed out in 'src/test/resources/featureFiles/06_TaskWithActionListCompletion.feature:5': [ENVIRONMENT_SLOW_LOAD] Element never appeared or became visible within 80 seconds",
+      "category": "login",
+      "reason": "Login/auth failure in 'src/test/resources/featureFiles/06_TaskWithActionListCompletion.feature:5': Task task_action_list failed to create: Auth /2fa/verify/ failed after retries (token_type=simple). lastBody=<html>",
+      "feature": "Navigation through steps of the task"
+    },
+    {
+      "name": "Navigate through task with action step included",
+      "fullName": "src/test/resources/featureFiles/06_TaskWithActionListCompletion.feature:5",
+      "status": "broken",
+      "category": "login",
+      "reason": "Login/auth failure in 'src/test/resources/featureFiles/06_TaskWithActionListCompletion.feature:5': Task task_action_list failed to create: Auth /2fa/verify/ failed after retries (token_type=simple). lastBody=<html>",
       "feature": "Navigation through steps of the task"
     },
     {
       "name": "Navigate through task with survey",
       "fullName": "src/test/resources/featureFiles/03_SurveyTaskCompletion.feature:4",
-      "status": "failed",
-      "category": "assertion",
-      "reason": "Assertion failed in 'src/test/resources/featureFiles/03_SurveyTaskCompletion.feature:4': Product name after UPC should match expected expected [BLU BUF DG FD NTRL ADLT CHKN BRN RICE] but found [BLBF CHK BRN RC WGT CNTRL]",
+      "status": "broken",
+      "category": "login",
+      "reason": "Login/auth failure in 'src/test/resources/featureFiles/03_SurveyTaskCompletion.feature:4': Task task_with_survey failed to create: Auth /2fa/verify/ failed after retries (token_type=simple). lastBody=<html>",
       "feature": "Navigation through steps of the task"
     },
     {
       "name": "Navigate through task with survey",
       "fullName": "src/test/resources/featureFiles/03_SurveyTaskCompletion.feature:4",
       "status": "broken",
-      "category": "unknown",
-      "reason": "Test failed: 'src/test/resources/featureFiles/03_SurveyTaskCompletion.feature:4': Could not start or resume task. Status: UNKNOWN",
+      "category": "login",
+      "reason": "Login/auth failure in 'src/test/resources/featureFiles/03_SurveyTaskCompletion.feature:4': Task task_with_survey failed to create: Auth /2fa/verify/ failed after retries (token_type=simple). lastBody=<html>",
       "feature": "Navigation through steps of the task"
     },
     {
-      "name": "Tracked Capture Screen Camera icon",
-      "fullName": "src/test/resources/featureFiles/02_TrackedCaptureScreen.feature:27",
-      "status": "broken",
-      "category": "locator",
-      "reason": "UI element not found or not interactable in 'src/test/resources/featureFiles/02_TrackedCaptureScreen.feature:27': Camera icon not found on tracked capture section",
-      "feature": "Tracked Capture Screen"
-    },
-    {
-      "name": "Tracked Capture Screen Camera icon",
-      "fullName": "src/test/resources/featureFiles/02_TrackedCaptureScreen.feature:27",
-      "status": "broken",
-      "category": "timeout",
-      "reason": "Operation timed out in 'src/test/resources/featureFiles/02_TrackedCaptureScreen.feature:27': [ENVIRONMENT_SLOW_LOAD] Element never appeared or became visible within 120 seconds",
-      "feature": "Tracked Capture Screen"
-    },
-    {
-      "name": "Tracked Capture Screen View POG from section level",
-      "fullName": "src/test/resources/featureFiles/02_TrackedCaptureScreen.feature:12",
+      "name": "Price tag actions are generated when scan has incorrect price compared to config",
+      "fullName": "src/test/resources/featureFiles/08_PriceTagActions.feature:19",
       "status": "broken",
       "category": "unknown",
-      "reason": "Test failed: 'src/test/resources/featureFiles/02_TrackedCaptureScreen.feature:12': Could not find or click Capture button after all attempts. Please check if the app is on the correct screen.",
-      "feature": "Tracked Capture Screen"
+      "reason": "Test failed: 'src/test/resources/featureFiles/08_PriceTagActions.feature:19': Store entry failed \u2014 in-store chrome (task search / bottom nav) not found after selecting: Automated_Store_9",
+      "feature": "to validate Price Tag actions"
     },
     {
-      "name": "Tracked Capture Screen section rejection",
-      "fullName": "src/test/resources/featureFiles/02_TrackedCaptureScreen.feature:19",
+      "name": "Price tag actions are generated when scan has incorrect price compared to config",
+      "fullName": "src/test/resources/featureFiles/08_PriceTagActions.feature:19",
       "status": "broken",
-      "category": "locator",
-      "reason": "UI element not found or not interactable in 'src/test/resources/featureFiles/02_TrackedCaptureScreen.feature:19': No selectable reason option found within 40s",
-      "feature": "Tracked Capture Screen"
+      "category": "unknown",
+      "reason": "Test failed: 'src/test/resources/featureFiles/08_PriceTagActions.feature:19': Store entry failed \u2014 in-store chrome (task search / bottom nav) not found after selecting: Automated_Store_8",
+      "feature": "to validate Price Tag actions"
     },
     {
-      "name": "Tracked Capture Screen sorting by aisle Ascending/Descending order",
-      "fullName": "src/test/resources/featureFiles/02_TrackedCaptureScreen.feature:34",
-      "status": "failed",
-      "category": "assertion",
-      "reason": "Assertion failed in 'src/test/resources/featureFiles/02_TrackedCaptureScreen.feature:34': No aisle titles are visible after applying the sort. expected [false] but found [true]",
-      "feature": "Tracked Capture Screen"
+      "name": "Price tag actions are generated when scan matches configured price",
+      "fullName": "src/test/resources/featureFiles/08_PriceTagActions.feature:5",
+      "status": "broken",
+      "category": "unknown",
+      "reason": "Test failed: 'src/test/resources/featureFiles/08_PriceTagActions.feature:5': Store entry failed \u2014 in-store chrome (task search / bottom nav) not found after selecting: Automated_Store_8",
+      "feature": "to validate Price Tag actions"
+    },
+    {
+      "name": "Price tag actions are generated when scan matches configured price",
+      "fullName": "src/test/resources/featureFiles/08_PriceTagActions.feature:5",
+      "status": "broken",
+      "category": "unknown",
+      "reason": "Test failed: 'src/test/resources/featureFiles/08_PriceTagActions.feature:5': Store entry failed \u2014 in-store chrome (task search / bottom nav) not found after selecting: Automated_Store_9",
+      "feature": "to validate Price Tag actions"
     }
   ],
   "failureCategories": {
-    "locator": 5,
-    "timeout": 5,
-    "assertion": 2,
-    "unknown": 16
+    "login": 16,
+    "timeout": 14,
+    "unknown": 20
   },
   "dataSource": "allure-report",
   "reportName": "Allure Report",
   "counts": {
     "total": 25,
-    "passed": 14,
-    "review": 11,
+    "passed": 0,
+    "review": 25,
     "skipped": 0
   },
   "historyTrend": [
     {
-      "passPct": 56.0,
+      "passPct": 0.0,
       "total": 25,
-      "failed": 11
+      "failed": 25
     }
   ],
   "platform": "iOS",
@@ -132,7 +131,7 @@
       "status": "failure"
     }
   ],
-  "runId": "47447791883",
-  "runNumber": 379,
+  "runId": "47583104931",
+  "runNumber": 380,
   "environment": "CI"
 }
