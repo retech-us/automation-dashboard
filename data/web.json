@@ -5,120 +5,115 @@
   "repository": "retech-us/retech-web-automation",
   "status": "active",
   "suite": "regression",
-  "finishedAt": "2026-12-04T07:13:00Z",
-  "durationMs": 13673938,
+  "finishedAt": "2026-12-07T03:51:18Z",
+  "durationMs": 1521666,
   "summary": {
-    "total": 112,
-    "passed": 62,
-    "failed": 5,
-    "broken": 29,
-    "skipped": 16
+    "total": 62,
+    "passed": 1,
+    "failed": 61,
+    "broken": 0,
+    "skipped": 0
   },
   "reportUrl": "https://retech-us.github.io/retech-web-automation/",
-  "ciRunUrl": "https://github.com/retech-us/retech-web-automation/actions/runs/47258748358",
+  "ciRunUrl": "https://github.com/retech-us/retech-web-automation/actions/runs/47742180206",
   "topFailures": [
     {
-      "name": "Input UPC action by subuser, submit train transaction approved by superuser and verify history tab",
-      "fullName": "src/test/resources/features/ApprovalAi.feature:101",
-      "status": "broken",
-      "category": "login",
-      "reason": "Login/auth failure in 'src/test/resources/features/ApprovalAi.feature:101': invalid element state: Element is not currently interactable and may not be manipulated",
-      "feature": "Verify Approval AI tab Products approvals"
-    },
-    {
-      "name": "Input UPC action by subuser, submit train transaction rejected by superuser and verify history tab",
-      "fullName": "src/test/resources/features/ApprovalAi.feature:115",
-      "status": "broken",
-      "category": "login",
-      "reason": "Login/auth failure in 'src/test/resources/features/ApprovalAi.feature:115': invalid element state: Element is not currently interactable and may not be manipulated",
-      "feature": "Verify Approval AI tab Products approvals"
-    },
-    {
-      "name": "Submit PLUNF action by subuser, approved by superuser and verify history tab",
-      "fullName": "src/test/resources/features/ApprovalAi.feature:59",
-      "status": "broken",
-      "category": "locator",
-      "reason": "UI element not found or not interactable in 'src/test/resources/features/ApprovalAi.feature:59': Element could not be found or healed after attempts. Screen=ApprovalAiPageObject Purpose=AI PLUNF Tab",
-      "feature": "Verify Approval AI tab Products approvals"
-    },
-    {
-      "name": "Submit PLUNF action by subuser, rejected by superuser and verify history tab",
-      "fullName": "src/test/resources/features/ApprovalAi.feature:73",
-      "status": "broken",
-      "category": "timeout",
-      "reason": "Operation timed out in 'src/test/resources/features/ApprovalAi.feature:73'",
-      "feature": "Verify Approval AI tab Products approvals"
-    },
-    {
-      "name": "Submit correction action by subuser, approved by superuser and verify history tab",
-      "fullName": "src/test/resources/features/ApprovalAi.feature:129",
-      "status": "broken",
-      "category": "timeout",
-      "reason": "Operation timed out in 'src/test/resources/features/ApprovalAi.feature:129'",
-      "feature": "Verify Approval AI tab Products approvals"
-    },
-    {
-      "name": "Submit correction action by subuser, rejected by superuser and verify history tab",
-      "fullName": "src/test/resources/features/ApprovalAi.feature:157",
+      "name": "User creates a new product and edits",
+      "fullName": "src/test/resources/features/ProductsTab.feature:27",
       "status": "failed",
-      "category": "assertion",
-      "reason": "Assertion failed in 'src/test/resources/features/ApprovalAi.feature:157': After correction, product UPC should match candidate UPC expected [022506104105",
-      "feature": "Verify Approval AI tab Products approvals"
+      "category": "login",
+      "reason": "Login/auth failure in 'src/test/resources/features/ProductsTab.feature:27': Login failed after 3 attempts: Username input field could not be found. URL: https://epsilon.rebotics.net/log-in",
+      "feature": "Validate products tab features"
     },
     {
-      "name": "Submit correction action by subuser, train by superuser and verify history tab",
-      "fullName": "src/test/resources/features/ApprovalAi.feature:143",
-      "status": "broken",
-      "category": "timeout",
-      "reason": "Operation timed out in 'src/test/resources/features/ApprovalAi.feature:143': Expected condition failed: waiting for com.retech.web.pageObject.ScanDetailsPageObject$$Lambda/0x000073dec39cec08@be85d4f (tried for 30 second(s) with 300 milliseconds interval)",
-      "feature": "Verify Approval AI tab Products approvals"
+      "name": "User creates a new product with UPC and product image",
+      "fullName": "src/test/resources/features/ProductsTab.feature:17",
+      "status": "failed",
+      "category": "login",
+      "reason": "Login/auth failure in 'src/test/resources/features/ProductsTab.feature:17': Login failed after 3 attempts: Username input field could not be found. URL: https://epsilon.rebotics.net/log-in",
+      "feature": "Validate products tab features"
     },
     {
-      "name": "Submit exception action by subuser, approved by superuser and verify history tab",
-      "fullName": "src/test/resources/features/ApprovalAi.feature:31",
-      "status": "broken",
-      "category": "data",
-      "reason": "Test data validation failed in 'src/test/resources/features/ApprovalAi.feature:31': Failed to click Accept button after all attempts",
-      "feature": "Verify Approval AI tab Products approvals"
+      "name": "User creates a new product with multiple UPC and product image",
+      "fullName": "src/test/resources/features/ProductsTab.feature:22",
+      "status": "failed",
+      "category": "login",
+      "reason": "Login/auth failure in 'src/test/resources/features/ProductsTab.feature:22': Login failed after 3 attempts: Username input field could not be found. URL: https://epsilon.rebotics.net/log-in",
+      "feature": "Validate products tab features"
     },
     {
-      "name": "Submit exception action by subuser, approved by superuser and verify price tag history tab",
-      "fullName": "src/test/resources/features/PriceTags.feature:34",
-      "status": "broken",
-      "category": "data",
-      "reason": "Test data validation failed in 'src/test/resources/features/PriceTags.feature:34': Price Tags approval tab not found after Approval AI navigation",
-      "feature": "Verify price tag corrections and approvals"
+      "name": "User creates a new product without UPC",
+      "fullName": "src/test/resources/features/ProductsTab.feature:12",
+      "status": "failed",
+      "category": "login",
+      "reason": "Login/auth failure in 'src/test/resources/features/ProductsTab.feature:12': Login failed after 3 attempts: Username input field could not be found. URL: https://epsilon.rebotics.net/log-in",
+      "feature": "Validate products tab features"
     },
     {
-      "name": "Submit exception action by subuser, rejected by superuser and verify history tab",
-      "fullName": "src/test/resources/features/ApprovalAi.feature:45",
-      "status": "broken",
-      "category": "timeout",
-      "reason": "Operation timed out in 'src/test/resources/features/ApprovalAi.feature:45'",
-      "feature": "Verify Approval AI tab Products approvals"
+      "name": "User creates a new supplier",
+      "fullName": "src/test/resources/features/SupplierTab.feature:11",
+      "status": "failed",
+      "category": "login",
+      "reason": "Login/auth failure in 'src/test/resources/features/SupplierTab.feature:11': Login failed after 3 attempts: Username input field could not be found. URL: https://epsilon.rebotics.net/log-in",
+      "feature": "Validate supplier tab functionality"
+    },
+    {
+      "name": "User creates a new supplier and edits",
+      "fullName": "src/test/resources/features/SupplierTab.feature:16",
+      "status": "failed",
+      "category": "login",
+      "reason": "Login/auth failure in 'src/test/resources/features/SupplierTab.feature:16': Login failed after 3 attempts: Username input field could not be found. URL: https://epsilon.rebotics.net/log-in",
+      "feature": "Validate supplier tab functionality"
+    },
+    {
+      "name": "Validate the edit user",
+      "fullName": "src/test/resources/features/AssociateTab.feature:34",
+      "status": "failed",
+      "category": "login",
+      "reason": "Login/auth failure in 'src/test/resources/features/AssociateTab.feature:34': Login failed after 3 attempts: Username input field could not be found. URL: https://epsilon.rebotics.net/log-in",
+      "feature": "Verify associate tab features"
+    },
+    {
+      "name": "Validate the login on FE Dashboard",
+      "fullName": "src/test/resources/features/Login.feature:3",
+      "status": "failed",
+      "category": "login",
+      "reason": "Login/auth failure in 'src/test/resources/features/Login.feature:3': Login failed after 3 attempts: Username input field could not be found. URL: https://epsilon.rebotics.net/log-in",
+      "feature": "Verify login on FE dashboard"
+    },
+    {
+      "name": "Validate the sub-user login on FE Dashboard",
+      "fullName": "src/test/resources/features/Login.feature:10",
+      "status": "failed",
+      "category": "login",
+      "reason": "Login/auth failure in 'src/test/resources/features/Login.feature:10': Login failed after 3 attempts: Username input field could not be found. URL: https://epsilon.rebotics.net/log-in",
+      "feature": "Verify login on FE dashboard"
+    },
+    {
+      "name": "Validate the user creation",
+      "fullName": "src/test/resources/features/AssociateTab.feature:14",
+      "status": "failed",
+      "category": "login",
+      "reason": "Login/auth failure in 'src/test/resources/features/AssociateTab.feature:14': Login failed after 3 attempts: Username input field could not be found. URL: https://epsilon.rebotics.net/log-in",
+      "feature": "Verify associate tab features"
     }
   ],
   "failureCategories": {
-    "login": 3,
-    "locator": 10,
-    "timeout": 9,
-    "data": 6,
-    "assertion": 5,
-    "unknown": 1
+    "login": 61
   },
   "dataSource": "allure-report",
   "reportName": "Allure Report - parallel-tests",
   "counts": {
-    "total": 112,
-    "passed": 62,
-    "review": 34,
-    "skipped": 16
+    "total": 62,
+    "passed": 1,
+    "review": 61,
+    "skipped": 0
   },
   "historyTrend": [
     {
-      "passPct": 55.4,
-      "total": 112,
-      "failed": 34
+      "passPct": 1.6,
+      "total": 62,
+      "failed": 61
     },
     {
       "passPct": 35.1,
@@ -136,7 +131,7 @@
   "jobs": [
     {
       "name": "scan-tests",
-      "status": "failure"
+      "status": "skipped"
     },
     {
       "name": "sequential-only-tests",
@@ -151,6 +146,6 @@
       "status": "failure"
     }
   ],
-  "runId": "47258748358",
-  "runNumber": 1105
+  "runId": "47742180206",
+  "runNumber": 1106
 }
