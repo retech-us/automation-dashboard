@@ -1342,6 +1342,7 @@
       renderSimplifiedView(data);
       const liveTaskId = data.metadata ? data.metadata.task_id : targetId;
       loadPlacementCheck(liveTaskId, inst);
+      loadIdentificationCheck(liveTaskId, inst);
       const taskStatus = classifyTaskStatus(data.metadata && data.metadata.status);
       if (statusBadge) {
         const retailLabel = data.metadata ? (data.metadata.retailer || inst.toUpperCase()) : inst.toUpperCase();
@@ -1396,6 +1397,7 @@
     if (!card) return;
     card.hidden = !message;
     setText('ir-placement-sub', message || '');
+    resetIdentificationCheck(message);
     const stages = byId('ir-placement-stages');
     if (stages) stages.innerHTML = '';
   }
@@ -1494,6 +1496,87 @@
     const stages = report.by_stage || {};
     setText('ir-placement-sub', 'Pre-photo and post-photo are counted separately. The number is products marked OK (the action to perform is OK) that are not the planogram product for their slot. A product with a move or any other action is not marked OK.');
     stagesEl.innerHTML = ['pre_photo', 'post_photo'].map((key) => placementStageCard(key, stages[key])).join('');
+  }
+
+  let identificationRequestSeq = 0;
+
+  function resetIdentificationCheck(message) {
+    identificationRequestSeq += 1;
+    const card = byId('ir-identification-check');
+    if (!card) return;
+    card.hidden = !message;
+    setText('ir-identification-sub', message || '');
+    const stages = byId('ir-identification-stages');
+    if (stages) stages.innerHTML = '';
+  }
+
+  function identificationStageCard(key, stage) {
+    const labels = { pre_photo: 'Pre-photo', post_photo: 'Post-photo' };
+    const label = labels[key] || key;
+    if (!stage) {
+      return `<article class="ir-placement-stage ir-placement-stage--${escapeHtml(key)}">
+        <header><h4>${escapeHtml(label)}</h4><strong>—</strong></header>
+        <p>This task has no ${escapeHtml(label.toLowerCase())} scan photo to read.</p>
+      </article>`;
+    }
+    const wrong = Number(stage.backend_misidentified || 0);
+    const matched = Number(stage.matched || 0);
+    const unread = Number(stage.not_read || 0);
+    const summary = wrong === 0
+      ? `No barcode disagreed with the backend. ${matched} matched. ${unread} had no readable barcode on the stored photo.`
+      : `${wrong} barcode${wrong === 1 ? '' : 's'} on the stored photo ${wrong === 1 ? 'does' : 'do'} not match the backend UPC. ${matched} matched. ${unread} could not be read.`;
+    const rows = (stage.mismatch_items || []).map((item) => `<tr>
+        <td>${escapeHtml(item.section)}</td>
+        <td>${escapeHtml(item.slot)}</td>
+        <td>${escapeHtml(item.product || '—')}</td>
+        <td>${escapeHtml(item.backend_upc)}</td>
+        <td>${escapeHtml(item.barcode)}</td>
+      </tr>`).join('');
+    const list = rows
+      ? `<details class="ir-placement-details" open>
+          <summary>Show the ${wrong} product${wrong === 1 ? '' : 's'} the backend labeled differently from the barcode</summary>
+          <div class="ir-placement-table-wrap">
+            <table class="ir-placement-table">
+              <thead><tr><th>Section</th><th>Slot</th><th>Product</th><th>Backend UPC</th><th>Barcode on the photo</th></tr></thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        </details>`
+      : '';
+    return `<article class="ir-placement-stage ir-placement-stage--${escapeHtml(key)}">
+      <header><h4>${escapeHtml(label)}</h4><strong>${wrong}</strong></header>
+      <p>${summary}</p>
+      ${list}
+    </article>`;
+  }
+
+  function renderIdentificationCheck(report) {
+    const card = byId('ir-identification-check');
+    const stagesEl = byId('ir-identification-stages');
+    if (!card || !stagesEl) return;
+    card.hidden = false;
+    if (!report || report.status !== 'ready') {
+      setText('ir-identification-sub', (report && report.error) || 'The barcodes on the stored scan photos could not be read.');
+      stagesEl.innerHTML = '';
+      return;
+    }
+    setText('ir-identification-sub', 'Uses the photo saved with the original scan, including older tasks. A readable barcode is the package. When it differs from the backend UPC, the backend label does not match the package. A product with no readable barcode is left unchecked.');
+    const stages = report.by_stage || {};
+    stagesEl.innerHTML = ['pre_photo', 'post_photo'].map((key) => identificationStageCard(key, stages[key])).join('');
+  }
+
+  async function loadIdentificationCheck(taskId, inst) {
+    if (!taskId || taskId === 'latest') return;
+    const seq = identificationRequestSeq;
+    try {
+      const resp = await fetch(`/api/runner/ir_identification?task_id=${encodeURIComponent(taskId)}&instance=${encodeURIComponent(inst)}&_t=${Date.now()}`, { cache: 'no-store' });
+      const report = resp.ok ? await resp.json() : { status: 'unavailable', error: `The barcode check returned HTTP ${resp.status}.` };
+      if (seq !== identificationRequestSeq) return;
+      renderIdentificationCheck(report);
+    } catch (err) {
+      if (seq !== identificationRequestSeq) return;
+      renderIdentificationCheck({ status: 'unavailable', error: `The barcode check could not be loaded: ${err.message || err}` });
+    }
   }
 
   async function loadPlacementCheck(taskId, inst) {

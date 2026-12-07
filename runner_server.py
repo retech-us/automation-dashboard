@@ -54,6 +54,7 @@ from core.backend_shelf_actions import (
     shelf_slots_from_backend_actions,
     validate_backend_shelf_actions,
 )
+from core.product_identification import compare_identifications, download_scan_image, reader_name, scan_image_url
 from core.scan_issue_investigator import fetch_scan_payloads, fetch_shelf_counts, investigate_scan_problem, parse_scan_url, placement_for_task_scans
 from core.html_report_generator import generate_html_validation_report
 from core.e2e_audit_engine import audit_task_execution, derive_why_user_performs_action
@@ -5084,16 +5085,16 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
             "product_variance": product_variance,
         }
 
-    def _handle_ir_placement(self, query: Dict[str, List[str]]) -> Dict[str, Any]:
-        """Count products marked ok in a different slot than the planogram that got no action."""
+    def _resolve_task_scans(self, query: Dict[str, List[str]]) -> Dict[str, Any]:
+        """The scans already linked to a task, or an error payload when they cannot be listed."""
         instance = (query.get("instance") or [None])[0] or EXECUTION_STATE.get("instance_slug") or "harr"
         base_url = normalize_backend_url(instance)
         task_id_raw = (query.get("task_id") or [None])[0]
         if not task_id_raw or not str(task_id_raw).isdigit():
-            return {"status": "error", "error": "A numeric task_id is required"}
+            return {"error": {"status": "error", "error": "A numeric task_id is required"}}
         token = INSTANCE_TOKENS.get(base_url) or TOKEN
         if not token:
-            return {"status": "unavailable", "error": f"Sign in to {instance} to compare the scans with the planogram."}
+            return {"error": {"status": "unavailable", "error": f"Sign in to {instance} to compare the scans with the planogram."}}
         task_id = int(task_id_raw)
         scan_ids: List[int] = []
         errors: List[str] = []
@@ -5113,40 +5114,66 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
                 continue
             add_scans(raw_items)
         if not scan_ids:
-            # Some tasks return nothing for a stage filter. The unfiltered list is what the task list uses.
             raw_items, error, _status, _url = fetch_task_action_list(base_url, token, task_id)
             if error:
                 errors.append(f"all actions: {error}")
             else:
                 add_scans(raw_items)
         if not scan_ids:
-            # Last resort: the scans the task list already found for this task.
             for scan_id in (TASK_SCAN_CACHE.get((base_url, task_id)) or {}).get("all_scan_ids") or []:
                 if str(scan_id or "").isdigit() and int(scan_id) not in scan_ids:
                     scan_ids.append(int(scan_id))
         if not scan_ids:
             if errors and all("401" in message or "403" in message for message in errors):
-                return {
-                    "status": "unavailable",
-                    "error": f"The saved {instance.upper()} session has expired. Sign in again to compare the scans with the planogram.",
-                }
-            if errors:
-                return {"status": "unavailable", "error": "; ".join(errors)}
-            if action_count == 0:
-                return {
-                    "status": "unavailable",
-                    "error": "This task has no generated actions yet, so there is no scan to compare with the planogram.",
-                }
-            return {
-                "status": "unavailable",
-                "error": f"This task has {action_count} actions, but none of them name a scan, so the scans cannot be compared with the planogram.",
-            }
+                message = f"The saved {instance.upper()} session has expired. Sign in again to compare the scans with the planogram."
+            elif errors:
+                message = "; ".join(errors)
+            elif action_count == 0:
+                message = "This task has no generated actions yet, so there is no scan to compare with the planogram."
+            else:
+                message = (
+                    f"This task has {action_count} actions, but none of them name a scan, "
+                    "so the scans cannot be compared with the planogram."
+                )
+            return {"error": {"status": "unavailable", "error": message}}
+        return {"instance": instance, "base_url": base_url, "token": token, "task_id": task_id, "scan_ids": scan_ids}
+
+    def _handle_ir_placement(self, query: Dict[str, List[str]]) -> Dict[str, Any]:
+        """Count products marked ok in a different slot than the planogram that got no action."""
+        resolved = ReboticsRunnerHandler._resolve_task_scans(None, query)
+        if resolved.get("error"):
+            return resolved["error"]
         try:
-            report = placement_for_task_scans(base_url, token, [{"id": scan_id} for scan_id in scan_ids])
+            report = placement_for_task_scans(
+                resolved["base_url"], resolved["token"], [{"id": scan_id} for scan_id in resolved["scan_ids"]]
+            )
         except Exception as exc:
             return {"status": "unavailable", "error": f"Scan comparison failed: {exc}"}
-        report["task_id"] = task_id
-        report["scan_ids"] = scan_ids
+        report["task_id"] = resolved["task_id"]
+        report["scan_ids"] = resolved["scan_ids"]
+        return report
+
+    def _handle_ir_identification(self, query: Dict[str, List[str]]) -> Dict[str, Any]:
+        """Read barcodes on the stored scan photos and compare them with the backend UPCs."""
+        if not reader_name():
+            return {
+                "status": "unavailable",
+                "error": "Barcode reading is not available on this server yet (zbar is not installed).",
+            }
+        resolved = ReboticsRunnerHandler._resolve_task_scans(None, query)
+        if resolved.get("error"):
+            return resolved["error"]
+        try:
+            payloads = fetch_scan_payloads(resolved["base_url"], resolved["token"], resolved["scan_ids"])
+            images = {}
+            for payload in payloads:
+                url = scan_image_url(payload)
+                images[payload.get("id")] = download_scan_image(url) if url else None
+            report = compare_identifications(payloads, images)
+        except Exception as exc:
+            return {"status": "unavailable", "error": f"Barcode comparison failed: {exc}"}
+        report["task_id"] = resolved["task_id"]
+        report["scan_ids"] = resolved["scan_ids"]
         return report
 
     def _handle_task_flow(self, query: Dict[str, List[str]]) -> Dict[str, Any]:
@@ -5779,6 +5806,12 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
 
         elif self.path.startswith("/api/runner/compare_tasks"):
             self._send_json(self._handle_compare_tasks(
+                urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            ))
+            return
+
+        elif self.path.startswith("/api/runner/ir_identification"):
+            self._send_json(self._handle_ir_identification(
                 urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             ))
             return
