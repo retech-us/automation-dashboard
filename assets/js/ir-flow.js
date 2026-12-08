@@ -1397,7 +1397,7 @@
     if (!card) return;
     card.hidden = !message;
     setText('ir-placement-sub', message || '');
-    resetIdentificationCheck(message);
+    resetIdentificationCheck('Reading the brand and flavor on a sample from each bay. This takes about half a minute.');
     const stages = byId('ir-placement-stages');
     if (stages) stages.innerHTML = '';
   }
@@ -1510,7 +1510,7 @@
     if (stages) stages.innerHTML = '';
   }
 
-  function identificationStageCard(key, stage) {
+  function identificationStageCard(key, stage, inst) {
     const labels = { pre_photo: 'Pre-photo', post_photo: 'Post-photo' };
     const label = labels[key] || key;
     if (!stage) {
@@ -1522,23 +1522,74 @@
     const wrong = Number(stage.backend_misidentified || 0);
     const matched = Number(stage.matched || 0);
     const unread = Number(stage.not_read || 0);
+    const partial = Number(stage.partial || 0);
+    const skipped = Number(stage.not_scanned || 0);
+    const skippedText = skipped ? ` ${skipped} were not scanned.` : '';
     const summary = wrong === 0
-      ? `No barcode disagreed with the backend. ${matched} matched. ${unread} had no readable barcode on the stored photo.`
-      : `${wrong} barcode${wrong === 1 ? '' : 's'} on the stored photo ${wrong === 1 ? 'does' : 'do'} not match the backend UPC. ${matched} matched. ${unread} could not be read.`;
+      ? `No package could be named as one different product. ${matched} matched. ${partial} show a printed name that still fits more than one product. ${unread} had nothing readable.${skippedText}`
+      : `${wrong} package${wrong === 1 ? '' : 's'} on the stored photo ${wrong === 1 ? 'does' : 'do'} not match the backend. ${matched} matched. ${partial} still fit more than one product. ${unread} had nothing readable.${skippedText}`;
+    const onPackage = (item) => item.printed_name || item.barcode || '—';
+    const packagePhoto = (item) => {
+      if (!item.scan_id || !item.item_id) return '—';
+      const crop = `/api/runner/scan_crop?scan_id=${encodeURIComponent(item.scan_id)}&item_id=${encodeURIComponent(item.item_id)}&instance=${encodeURIComponent(inst || '')}`;
+      return `<img src="${crop}" alt="Package at ${escapeHtml(item.slot)}" style="width:92px;height:auto;background:#fff;">`;
+    };
     const rows = (stage.mismatch_items || []).map((item) => `<tr>
+        <td>${packagePhoto(item)}</td>
         <td>${escapeHtml(item.section)}</td>
         <td>${escapeHtml(item.slot)}</td>
         <td>${escapeHtml(item.product || '—')}</td>
         <td>${escapeHtml(item.backend_upc)}</td>
-        <td>${escapeHtml(item.barcode)}</td>
+        <td>${escapeHtml(onPackage(item))}</td>
       </tr>`).join('');
     const list = rows
       ? `<details class="ir-placement-details" open>
-          <summary>Show the ${wrong} product${wrong === 1 ? '' : 's'} the backend labeled differently from the barcode</summary>
+          <summary>Show the ${wrong} product${wrong === 1 ? '' : 's'} the photo identified differently from the backend</summary>
           <div class="ir-placement-table-wrap">
             <table class="ir-placement-table">
-              <thead><tr><th>Section</th><th>Slot</th><th>Product</th><th>Backend UPC</th><th>Barcode on the photo</th></tr></thead>
+              <thead><tr><th>Photo</th><th>Section</th><th>Slot</th><th>Backend product</th><th>Backend UPC</th><th>On the package</th></tr></thead>
               <tbody>${rows}</tbody>
+            </table>
+          </div>
+        </details>`
+      : '';
+    const partialRows = (stage.partial_items || []).map((item) => {
+      const crop = item.scan_id && item.item_id
+        ? `/api/runner/scan_crop?scan_id=${encodeURIComponent(item.scan_id)}&item_id=${encodeURIComponent(item.item_id)}&instance=${encodeURIComponent(inst || '')}`
+        : '';
+      const photo = crop ? `<img src="${crop}" alt="Package at ${escapeHtml(item.slot)}" style="width:92px;height:auto;background:#fff;">` : '—';
+      const choices = (item.candidates || []).map((name) => escapeHtml(name)).join('<br>');
+      return `<tr>
+        <td>${photo}</td>
+        <td>${escapeHtml(item.section)} ${escapeHtml(item.slot)}</td>
+        <td>${escapeHtml(item.product || '—')}</td>
+        <td>${escapeHtml(item.printed_text || '—')}</td>
+        <td>${choices || '—'}</td>
+      </tr>`;
+    }).join('');
+    const partialList = partialRows
+      ? `<details class="ir-placement-details" open>
+          <summary>Show the ${partial} package${partial === 1 ? '' : 's'} whose printed name fits more than one product</summary>
+          <div class="ir-placement-table-wrap">
+            <table class="ir-placement-table">
+              <thead><tr><th>Photo</th><th>Slot</th><th>Backend product</th><th>Printed on the package</th><th>Still could be</th></tr></thead>
+              <tbody>${partialRows}</tbody>
+            </table>
+          </div>
+        </details>`
+      : '';
+    const labeledRows = (stage.labeled_items || []).map((item) => `<tr>
+        <td>${escapeHtml(item.section)} ${escapeHtml(item.slot)}</td>
+        <td>${escapeHtml(item.product || '—')}</td>
+        <td>${escapeHtml(item.read || '—')}</td>
+      </tr>`).join('');
+    const labeledList = labeledRows
+      ? `<details class="ir-placement-details" open>
+          <summary>Each package on this photo (${(stage.labeled_items || []).length})</summary>
+          <div class="ir-placement-table-wrap">
+            <table class="ir-placement-table">
+              <thead><tr><th>Slot</th><th>Backend product</th><th>Read from the package photo</th></tr></thead>
+              <tbody>${labeledRows}</tbody>
             </table>
           </div>
         </details>`
@@ -1547,10 +1598,12 @@
       <header><h4>${escapeHtml(label)}</h4><strong>${wrong}</strong></header>
       <p>${summary}</p>
       ${list}
+      ${partialList}
+      ${labeledList}
     </article>`;
   }
 
-  function renderIdentificationCheck(report) {
+  function renderIdentificationCheck(report, inst) {
     const card = byId('ir-identification-check');
     const stagesEl = byId('ir-identification-stages');
     if (!card || !stagesEl) return;
@@ -1560,9 +1613,9 @@
       stagesEl.innerHTML = '';
       return;
     }
-    setText('ir-identification-sub', 'Uses the photo saved with the original scan, including older tasks. A readable barcode is the package. When it differs from the backend UPC, the backend label does not match the package. A product with no readable barcode is left unchecked.');
+    setText('ir-identification-sub', 'A sample from each bay is read from the color photo. A flavor that fits one planogram product is that product. Lines that are only symbols are left out. The other facings are not scanned.');
     const stages = report.by_stage || {};
-    stagesEl.innerHTML = ['pre_photo', 'post_photo'].map((key) => identificationStageCard(key, stages[key])).join('');
+    stagesEl.innerHTML = ['pre_photo', 'post_photo'].map((key) => identificationStageCard(key, stages[key], inst)).join('');
   }
 
   async function loadIdentificationCheck(taskId, inst) {
@@ -1572,7 +1625,7 @@
       const resp = await fetch(`/api/runner/ir_identification?task_id=${encodeURIComponent(taskId)}&instance=${encodeURIComponent(inst)}&_t=${Date.now()}`, { cache: 'no-store' });
       const report = resp.ok ? await resp.json() : { status: 'unavailable', error: `The barcode check returned HTTP ${resp.status}.` };
       if (seq !== identificationRequestSeq) return;
-      renderIdentificationCheck(report);
+      renderIdentificationCheck(report, inst);
     } catch (err) {
       if (seq !== identificationRequestSeq) return;
       renderIdentificationCheck({ status: 'unavailable', error: `The barcode check could not be loaded: ${err.message || err}` });

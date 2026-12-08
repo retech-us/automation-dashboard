@@ -634,11 +634,59 @@ def fetch_shelf_counts(
     return shelf_counts_by_section(payloads, rows)
 
 
+def product_catalog_for_scans(
+    base_url: str,
+    token: str,
+    payloads: List[Dict[str, Any]],
+    opener: Optional[Callable[..., Any]] = None,
+) -> List[Dict[str, str]]:
+    """Names and UPCs the printed package can be matched against.
+
+    Planogram products for the scanned sections come first. Products the scan already
+    labeled are added when the planogram list does not include them.
+    """
+    catalog: List[Dict[str, str]] = []
+    seen = set()
+
+    def add(upc: Any, name: Any) -> None:
+        code = str(upc or "").strip()
+        title = str(name or "").strip()
+        if not code or not title or code in seen:
+            return
+        seen.add(code)
+        catalog.append({"upc": code, "name": title})
+
+    planogram = ((payloads[0].get("store_planogram") or {}).get("planogram") or {}) if payloads else {}
+    planogram_id = str(planogram.get("id") or "")
+    if planogram_id:
+        open_request = opener or _default_opener
+        try:
+            rows = _planogram_rows(open_request, base_url, token, planogram_id)
+            sections = {str(payload.get("section")) for payload in payloads if payload.get("section")}
+            if sections:
+                rows = [row for row in rows if str(row.get("section") or "") in sections]
+            product_ids = sorted({
+                str((row.get("product") or {}).get("id"))
+                for row in rows
+                if (row.get("product") or {}).get("id") is not None
+            })
+            titled = _product_upcs(open_request, base_url, token, product_ids[:80]) if product_ids else {}
+            for meta in titled.values():
+                add(meta.get("upc"), meta.get("title"))
+        except Exception:
+            pass
+    for payload in payloads or []:
+        for item in payload.get("items") or []:
+            add(item.get("upc"), item.get("label"))
+    return catalog
+
+
 def fetch_scan_payloads(
     base_url: str,
     token: str,
     scan_ids: List[int],
     opener: Optional[Callable[..., Any]] = None,
+    limit: int = 20,
 ) -> List[Dict[str, Any]]:
     """Fetch each scan's detected items. Raises only when every scan failed."""
     open_request = opener or _default_opener
@@ -647,7 +695,7 @@ def fetch_scan_payloads(
     with ThreadPoolExecutor(max_workers=5) as pool:
         futures = [
             pool.submit(_get_json, open_request, base_url, token, f"/api/v4/processing/actions/{scan_id}/")
-            for scan_id in scan_ids[:20]
+            for scan_id in list(scan_ids)[:limit]
         ]
         for future in futures:
             try:

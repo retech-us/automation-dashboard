@@ -46,16 +46,18 @@ from core.action_list_ui_mapper import partition_ui_models_by_bay, BayUiSummary,
 from core.invariants_validator import validate_all_invariants, InvariantCheckResult
 from core.action_generation_validator import validate_action_generation
 from core.backend_shelf_actions import (
+    bay_photos_from_scans,
     blocked_summary,
     convert_same_bay_set_asides_to_fix_in_bay,
     mobile_display_actions,
+    plan_flags,
     present_backend_actions,
     shelf_products_from_scans,
     shelf_slots_from_backend_actions,
     validate_backend_shelf_actions,
 )
-from core.product_identification import compare_identifications, download_scan_image, reader_name, scan_image_url
-from core.scan_issue_investigator import fetch_scan_payloads, fetch_shelf_counts, investigate_scan_problem, parse_scan_url, placement_for_task_scans
+from core.product_identification import compare_identifications, download_scan_image, name_reader_name, package_model_name, read_package_label, read_package_name, reader_name, scan_image_url
+from core.scan_issue_investigator import fetch_scan_payloads, fetch_shelf_counts, investigate_scan_problem, parse_scan_url, placement_for_task_scans, product_catalog_for_scans
 from core.html_report_generator import generate_html_validation_report
 from core.e2e_audit_engine import audit_task_execution, derive_why_user_performs_action
 from core.e2e_audit_report_generator import generate_e2e_audit_html_report
@@ -1615,7 +1617,10 @@ def _shelf_scan_products(
     token: str,
     raw_items: List[Dict[str, Any]],
 ) -> Tuple[Optional[Dict[Tuple[str, str, str], Dict[str, str]]], Dict[str, Any]]:
-    """Products the before photo saw, so a product with no action still counts as occupying its slot."""
+    """Products the before photo saw, so a product with no action still counts as occupying its slot.
+
+    The info also carries `bay_photos`, each bay's before photo with its product boxes.
+    """
     scan_ids = _action_scan_ids(raw_items)
     if not scan_ids:
         return None, {
@@ -1630,12 +1635,13 @@ def _shelf_scan_products(
             "message": f"The before photo could not be read ({exc}), so occupancy comes from the action rows only.",
         }
     products = shelf_products_from_scans(payloads)
+    photos = bay_photos_from_scans(payloads)
     if not products:
         return None, {
-            "status": "not_used", "scans": len(payloads), "positions": 0,
+            "status": "not_used", "scans": len(payloads), "positions": 0, "bay_photos": photos,
             "message": "The before photo lists no products, so occupancy comes from the action rows only.",
         }
-    return products, {"status": "used", "scans": len(payloads), "positions": len(products)}
+    return products, {"status": "used", "scans": len(payloads), "positions": len(products), "bay_photos": photos}
 
 
 def _backend_actions_payload(
@@ -1653,6 +1659,8 @@ def _backend_actions_payload(
     mobile = mobile_display_actions(raw_items, shelf_products=shelf_products, include_handled=True)
     validation = validate_backend_shelf_actions(raw_items, shelf_products=shelf_products)
     instance = base_url.replace("https://", "").replace("http://", "").split(".")[0]
+    scan_info = dict(shelf_scan or {"status": "not_used", "scans": 0, "positions": 0})
+    bay_photos = scan_info.pop("bay_photos", None) or {}
     return {
         "status": "success",
         "source": "live",
@@ -1667,10 +1675,12 @@ def _backend_actions_payload(
         "mobile_hidden": mobile["hidden"],
         "mobile_order": {"order": mobile["order"], "summary": mobile["summary"]},
         "blocked_summary": {"mobile": blocked_summary(mobile["steps"]), "backend": blocked_summary(actions)},
+        "plan_flags": plan_flags(raw_items, shelf_products=shelf_products),
         "slots": shelf_slots_from_backend_actions(raw_items, shelf_products=shelf_products),
         "validation": validation,
         "sequence": validation["sequence_check"],
-        "shelf_scan": shelf_scan or {"status": "not_used", "scans": 0, "positions": 0},
+        "shelf_scan": scan_info,
+        "bay_photos": bay_photos,
         "converted_same_bay_set_asides": converted_count,
         "message": message,
     }
@@ -5155,23 +5165,31 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
 
     def _handle_ir_identification(self, query: Dict[str, List[str]]) -> Dict[str, Any]:
         """Read barcodes on the stored scan photos and compare them with the backend UPCs."""
-        if not reader_name():
+        if not reader_name() and not name_reader_name() and not package_model_name():
             return {
                 "status": "unavailable",
-                "error": "Barcode reading is not available on this server yet (zbar is not installed).",
+                "error": "Package reading is not available on this server yet (zbar and tesseract are not installed).",
             }
         resolved = ReboticsRunnerHandler._resolve_task_scans(None, query)
         if resolved.get("error"):
             return resolved["error"]
         try:
-            payloads = fetch_scan_payloads(resolved["base_url"], resolved["token"], resolved["scan_ids"])
+            payloads = fetch_scan_payloads(
+                resolved["base_url"], resolved["token"], resolved["scan_ids"], limit=len(resolved["scan_ids"]) or 1
+            )
             images = {}
             for payload in payloads:
                 url = scan_image_url(payload)
                 images[payload.get("id")] = download_scan_image(url) if url else None
-            report = compare_identifications(payloads, images)
+            catalog = product_catalog_for_scans(resolved["base_url"], resolved["token"], payloads)
+            report = compare_identifications(
+                payloads,
+                images,
+                name_reader=read_package_label if package_model_name() else (read_package_name if name_reader_name() else None),
+                catalog=catalog,
+            )
         except Exception as exc:
-            return {"status": "unavailable", "error": f"Barcode comparison failed: {exc}"}
+            return {"status": "unavailable", "error": f"Package comparison failed: {exc}"}
         report["task_id"] = resolved["task_id"]
         report["scan_ids"] = resolved["scan_ids"]
         return report

@@ -10,8 +10,10 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 import runner_server
 from core.backend_shelf_actions import (
+    bay_photos_from_scans,
     blocked_summary,
     mobile_display_actions,
+    plan_flags,
     present_backend_actions,
     shelf_products_from_scans,
     shelf_slots_from_backend_actions,
@@ -41,7 +43,7 @@ def _position(action, bay="1", shelf=1, position=1):
         "action": action,
         "shelf": shelf,
         "position": position,
-        "section_info": {"name": bay},
+        "section_info": {"name": bay, "original_name": bay},
     }
 
 
@@ -118,11 +120,12 @@ class BackendActionPresentationTests(unittest.TestCase):
             [
                 (5, "identify", "All bays · Identify"),
                 (4, "remove", "All bays · Remove"),
+                # A move to another bay is a set aside card of the bay it goes to; cards in a group go by shelf.
+                (6, "move_to_bay", "Bay 01 · Set aside"),
                 (3, "set_aside", "Bay 01 · Set aside"),
                 (2, "fix_in_bay", "Bay 02 · Fix in bay"),
-                (6, "move_to_bay", "Bay 02 · Pick from"),
-                (3, "add_to_shelf", "Bay 02 · Add to shelf"),
-                (1, "restock", "Bay 02 · Restock"),
+                (1, "restock", "Bay 02 · Add items"),
+                (3, "add_to_shelf", "Bay 02 · Add items"),
             ],
         )
         self.assertEqual(mobile["hidden"], [])
@@ -153,7 +156,7 @@ class BackendActionPresentationTests(unittest.TestCase):
         hidden = {step["id"]: step["mobile_note"] for step in mobile["hidden"]}
         self.assertEqual(len(mobile["hidden"]), 2)
         self.assertIn("Already handled", hidden[1])
-        self.assertIn("no step", hidden[2])
+        self.assertIn("no card", hidden[2])
         self.assertTrue(all(step["on_mobile"] is False for step in mobile["hidden"]))
 
     def test_only_backend_actions_become_cards(self):
@@ -373,9 +376,9 @@ class BackendActionPresentationTests(unittest.TestCase):
             extra_rows=[_row(3, "identify", current=_position("identify", "1", 3, 2), product_title="Unidentified", upc="")],
         )
         self.assertEqual(identify_only["status"], "occupied")
-        self.assertEqual(identify_only["occupant_kind"], "has_action")
-        self.assertIn("identify", identify_only["occupant_note"])
-        self.assertIn("does not take it off", identify_only["occupant_note"])
+        self.assertEqual(identify_only["occupant_kind"], "unidentified")
+        self.assertIn("unidentified product", identify_only["occupant_note"])
+        self.assertIn("no action removes it", identify_only["occupant_note"])
 
     def test_blocker_placed_by_an_earlier_step_is_named_as_such(self):
         raw = [
@@ -662,6 +665,190 @@ class BackendActionPresentationTests(unittest.TestCase):
         self.assertIn("Actions 1, 2", mutual[0]["message"])
         self.assertNotIn("Steps", mutual[0]["message"])
 
+    def test_three_moves_in_a_ring_are_one_cycle_with_the_chain_of_places(self):
+        def move(action_id, source, target, title):
+            return _row(action_id, "fix_position_fix_in_bay",
+                        current=_position("fix_position_fix_in_bay", "1", 1, source),
+                        expected=_position("fix_position_fix_in_bay", "1", 1, target),
+                        product_title=title, upc=str(action_id))
+
+        flags = plan_flags([move(1, 1, 2, "A"), move(2, 2, 3, "B"), move(3, 3, 1, "C")])
+        self.assertEqual(len(flags["cycles"]), 1)
+        cycle = flags["cycles"][0]
+        self.assertEqual(sorted(cycle["steps"]), [1, 2, 3])
+        self.assertEqual(len(cycle["chain"]), 3)
+        self.assertEqual({link["product"] for link in cycle["chain"]}, {"A", "B", "C"})
+        self.assertIn("Bay 1, Shelf 1, Position 1", cycle["text"])
+        self.assertIn("none can go first", cycle["text"])
+        # The ring explains these steps, so they are not also listed as places taken away too late.
+        self.assertEqual(flags["counts"]["occupied_cleared_late"], 0)
+        self.assertEqual(flags["counts"]["occupied_never_cleared"], 0)
+
+    def test_plan_flags_groups_the_three_rules_by_phone_step_number(self):
+        raw = [
+            _row(1, "place_on_shelf_restock", expected=_position("place_on_shelf_restock", "1", 1, 1),
+                 product_title="Incoming", upc="111"),
+            _row(2, "place_on_shelf_restock", expected=_position("place_on_shelf_restock", "1", 2, 1),
+                 product_title="Early", upc="222"),
+            _row(3, "place_on_shelf_add_to_bay", current=_position("set_aside", "1", 3, 1),
+                 expected=_position("place_on_shelf_add_to_bay", "1", 3, 4), product_title="Same bay", upc="333"),
+            # The phone files a move to another bay as a set aside of the bay it goes to, so it comes after bay 1.
+            _row(4, "ACTION_MOVE", current=_position(None, "1", 2, 1),
+                 expected=_position("fix_position_move_to_bay", "2", 1, 1), product_title="Leaves", upc="444"),
+            _row(5, "place_on_shelf_restock", expected=_position("place_on_shelf_restock", "1", 4, 1),
+                 product_title="Beside OK", upc="555"),
+        ]
+        shelf = shelf_products_from_scans([{"stage": "pre_photo", "section": "1", "items": [
+            {"upc": "91", "label": "Seen only", "on_shelf_position": "1:1", "type": "unknown"},
+            {"upc": "444", "label": "Leaves", "on_shelf_position": "2:1", "type": "ok"},
+            {"upc": "90", "label": "OK product", "on_shelf_position": "4:1", "type": "ok"},
+        ]}])
+        flags = plan_flags(raw, shelf_products=shelf)
+        self.assertEqual(flags["order"], "mobile")
+        never = flags["occupied_destination"]["never_cleared"]
+        late = flags["occupied_destination"]["cleared_late"]
+        marked_ok = flags["occupied_destination"]["marked_ok"]
+        # Phone steps: 1 set aside (row 3), 2-5 add items in bay 1 by shelf, 6 the move filed under bay 2.
+        self.assertEqual([item["step"] for item in never], [2])
+        self.assertIn("Seen only", never[0]["text"])
+        self.assertEqual([item["step"] for item in late], [3])
+        self.assertEqual(late[0]["cleared_at_step"], 6)
+        self.assertEqual([item["id"] for item in marked_ok], [5])
+        self.assertIn("OK product", marked_ok[0]["text"])
+        self.assertEqual([item["step"] for item in flags["same_bay_set_aside"]], [1])
+        same_bay = flags["same_bay_set_aside"][0]
+        self.assertEqual(same_bay["also_steps"], [4])
+        self.assertIn("Same bay", same_bay["text"])
+        self.assertIn("Bay 1, Shelf 3, Position 1", same_bay["text"])
+        self.assertIn("Bay 1, Shelf 3, Position 4", same_bay["text"])
+        self.assertIn("Fix in bay", same_bay["text"])
+        self.assertNotIn("place_on_shelf", same_bay["text"])
+        self.assertEqual(flags["cycles"], [])
+        self.assertNotIn("out_of_flow", flags)
+        self.assertEqual(flags["counts"], {
+            "occupied_unidentified": 0, "occupied_never_cleared": 1, "occupied_cleared_late": 1,
+            "occupied_marked_ok": 1, "same_bay_set_aside": 1, "cycles": 0,
+        })
+
+    def test_bay_photo_carries_the_image_and_a_box_per_product(self):
+        photos = bay_photos_from_scans([
+            {"id": 11, "stage": "pre_photo", "section": "2", "merged_image": "https://img/2.jpg",
+             "merged_image_width": 3000, "merged_image_height": 4000, "items": [
+                 {"x_min": 10, "y_min": 20, "x_max": 110, "y_max": 220, "on_shelf_position": "6:1",
+                  "label": "Yogurt", "upc": "123", "type": "wandering"},
+                 {"x_min": 5, "y_min": 5, "x_max": 50, "y_max": 50, "on_shelf_position": "6:2", "label": "", "type": "unidentified"},
+                 {"on_shelf_position": "6:3", "label": "No box"},
+             ]},
+            {"id": 12, "stage": "post_photo", "section": "3", "merged_image": "https://img/3.jpg", "items": []},
+        ])
+        self.assertEqual(list(photos), ["2"])
+        bay = photos["2"]
+        self.assertEqual((bay["image"], bay["width"], bay["height"], bay["scan_id"]), ("https://img/2.jpg", 3000, 4000, 11))
+        self.assertEqual(bay["items"][0], {
+            "shelf": "6", "position": "1", "box": [10, 20, 110, 220], "label": "Yogurt", "upc": "123", "type": "wandering",
+        })
+        self.assertEqual(bay["items"][1]["label"], "Unidentified product")
+        self.assertEqual(len(bay["items"]), 2)
+
+    def test_a_place_held_by_an_unidentified_product_is_its_own_flag(self):
+        raw = [
+            _row(1, "identify", current=_position("identify", "1", 1, 1),
+                 product_title="Unidentified Product (Action #1 - IDENTIFY)", upc=""),
+            _row(2, "place_on_shelf_restock", expected=_position("place_on_shelf_restock", "1", 1, 1),
+                 product_title="Incoming", upc="111"),
+        ]
+        flags = plan_flags(raw)
+        unidentified = flags["occupied_destination"]["unidentified"]
+        self.assertEqual([item["step"] for item in unidentified], [2])
+        self.assertEqual(unidentified[0]["occupant_kind"], "unidentified")
+        self.assertIn("unidentified product", unidentified[0]["text"])
+        self.assertEqual(flags["occupied_destination"]["never_cleared"], [])
+        self.assertEqual(flags["counts"]["occupied_unidentified"], 1)
+
+        scan_only = plan_flags(raw[1:], shelf_products=shelf_products_from_scans([{"stage": "pre_photo", "section": "1", "items": [
+            {"upc": "", "label": "", "on_shelf_position": "1:1", "type": "unidentified"},
+        ]}]))
+        self.assertEqual(len(scan_only["occupied_destination"]["unidentified"]), 1)
+
+
+    def test_every_step_carries_the_upc_of_the_product_it_works_on(self):
+        raw = [
+            # An identify row is an unidentified product, so it gets no UPC even where the photo read one.
+            _row(1, "identify", current=_position("identify", "1", 1, 1), product_title="", upc=""),
+            _row(2, "remove", current=_position("remove", "1", 1, 2), product_title="Gone", upc="000000000000"),
+            _row(3, "fix_position_fix_in_bay", current=_position("fix_position_fix_in_bay", "1", 2, 1),
+                 expected=_position("fix_position_fix_in_bay", "1", 2, 3), product_title="Slid", upc="777"),
+            # Nothing names a UPC for this one.
+            _row(4, "identify", current=_position("identify", "1", 3, 1), product_title="", upc=""),
+        ]
+        shelf = shelf_products_from_scans([{"stage": "pre_photo", "section": "01", "items": [
+            {"upc": "111222333444", "label": "Soup", "on_shelf_position": "1:1", "type": "unknown"},
+            {"upc": "555666777888", "label": "Beans", "on_shelf_position": "1:2", "type": "ok"},
+        ]}])
+        steps = {item["id"]: item for item in present_backend_actions(raw, shelf)}
+        self.assertEqual((steps[1]["upc"], steps[1]["upc_source"]), ("", ""))
+        self.assertEqual((steps[2]["upc"], steps[2]["upc_source"]), ("555666777888", "before_photo"))
+        self.assertEqual((steps[3]["upc"], steps[3]["upc_source"]), ("777", "action"))
+        self.assertEqual((steps[4]["upc"], steps[4]["upc_source"]), ("", ""))
+        mobile = mobile_display_actions(raw, shelf)
+        self.assertEqual([item["upc"] for item in mobile["steps"] if item["id"] in (1, 2)], ["", "555666777888"])
+
+    def test_identify_says_whether_the_product_is_removed_moved_or_ok(self):
+        raw = [
+            _row(1, "identify", current=_position("identify", "1", 1, 1), product_title="A", upc=""),
+            _row(2, "identify", current=_position("identify", "1", 1, 2), product_title="B", upc=""),
+            _row(3, "identify", current=_position("identify", "1", 1, 3), product_title="C", upc=""),
+            _row(4, "remove", current=_position("remove", "1", 1, 1), product_title="A", upc="1"),
+            _row(5, "fix_position_move_to_bay", current=_position("set_aside", "1", 1, 2),
+                 expected=_position("fix_position_move_to_bay", "2", 3, 4), product_title="B", upc="2"),
+        ]
+        steps = {item["id"]: item for item in present_backend_actions(raw)}
+        self.assertEqual(steps[1]["identify_outcome"]["kind"], "remove")
+        self.assertEqual(steps[1]["identify_outcome"]["step"], 4)
+        self.assertEqual(steps[2]["identify_outcome"]["kind"], "move")
+        self.assertIn("Bay 2, Shelf 3, Position 4", steps[2]["identify_outcome"]["text"])
+        self.assertEqual(steps[3]["identify_outcome"]["kind"], "ok")
+        self.assertIsNone(steps[4]["identify_outcome"])
+
+    def test_identify_row_that_names_its_own_destination_is_read_too(self):
+        raw = [
+            _row(1, "identify", current=_position("identify", "1", 1, 1), expected=_position("remove", "1", 1, 1)),
+            _row(2, "identify", current=_position("identify", "1", 1, 2),
+                 expected=_position("fix_position_move_to_bay", "3", 1, 1)),
+            _row(3, "identify", current=_position("identify", "1", 1, 3),
+                 expected=_position("place_on_shelf", "1", 1, 3)),
+        ]
+        kinds = [item["identify_outcome"]["kind"] for item in present_backend_actions(raw)]
+        self.assertEqual(kinds, ["remove", "move", "ok"])
+
+    def test_steps_name_the_phase_of_the_associate_flow(self):
+        raw = [
+            _row(1, "identify", current=_position("identify", "1", 1, 1)),
+            _row(2, "remove", current=_position("remove", "2", 1, 1)),
+            _row(3, "place_on_shelf_add_to_bay", current=_position("set_aside", "1", 2, 1),
+                 expected=_position("place_on_shelf_add_to_bay", "3", 2, 1)),
+            _row(4, "place_on_shelf_restock", expected=_position("place_on_shelf_restock", "2", 4, 1)),
+        ]
+        labels = [item["flow_label"] for item in present_backend_actions(raw)]
+        self.assertEqual(labels, [
+            "① Identify · all bays", "② Remove · all bays", "③ Bay 1 · Set aside",
+            "③ Bay 3 · Add items", "③ Bay 2 · Add items",
+        ])
+
+    def test_plan_flags_count_a_blocked_place_once(self):
+        raw = [
+            _row(1, "place_on_shelf_restock", expected=_position("place_on_shelf_restock", "1", 1, 1),
+                 product_title="Incoming", upc="111"),
+            _row(2, "place_on_shelf_restock", expected=_position("place_on_shelf_restock", "1", 1, 1),
+                 product_title="Incoming", upc="111"),
+        ]
+        shelf = shelf_products_from_scans([{"stage": "pre_photo", "section": "1", "items": [
+            {"upc": "91", "label": "Seen only", "on_shelf_position": "1:1", "type": "unknown"},
+        ]}])
+        flags = plan_flags(raw, shelf_products=shelf)
+        self.assertEqual(flags["counts"]["occupied_never_cleared"], 1)
+        self.assertEqual(flags["occupied_destination"]["never_cleared"][0]["also_steps"], [2])
+
     def test_backend_named_swap_is_not_reported_as_a_deadlock(self):
         raw = [
             _row(1, "ACTION_SWAP", current=_position(None, "1", 1, 1),
@@ -872,7 +1059,8 @@ class ShelfResetBackendEndpointTests(unittest.TestCase):
         self.assertEqual([step["id"] for step in result["steps"]], [8, 3])
         self.assertEqual([step["id"] for step in result["mobile_steps"]], [3, 8])
         self.assertEqual(result["mobile_steps"][0]["sequence_label"], "All bays · Remove")
-        self.assertEqual(result["mobile_steps"][1]["sequence_label"], "Bay 1 · Restock")
+        self.assertEqual(result["mobile_steps"][1]["sequence_label"], "Bay 1 · Add items")
+        self.assertEqual(result["bay_photos"], {})
         self.assertEqual(result["steps"][0]["target_occupancy"]["status"], "occupied_cleared_later")
         self.assertEqual(result["sequence"]["order"], "backend")
         self.assertEqual(result["sequence"]["blocked_destinations"], 1)
@@ -901,6 +1089,8 @@ class ShelfResetBackendEndpointTests(unittest.TestCase):
         self.assertEqual([step["id"] for step in result["mobile_steps"]], [3, 8])
         self.assertEqual(result["mobile_hidden"], [])
         self.assertTrue(result["mobile_steps"][0]["already_handled"])
+        # Flags follow the phone order, where the remove comes first, so nothing is taken away too late.
+        self.assertEqual(result["plan_flags"]["counts"]["occupied_cleared_late"], 0)
         self.assertEqual(result["blocked_summary"]["backend"]["moves_later"], 1)
         self.assertEqual(result["blocked_summary"]["mobile"]["room_made"], 1)
         self.assertEqual(result["blocked_summary"]["mobile"]["total"], 0)
@@ -1006,10 +1196,137 @@ class ShelfResetMobileContractTests(unittest.TestCase):
         frame_tag = index[index.index('<iframe id="iframe-shelf-mobile"'):]
         frame_tag = frame_tag[:frame_tag.index(">")]
         self.assertNotIn(" src=", frame_tag)
-        self.assertIn("openShelfMobile(f, 'shelf_reset_mobile.html?v=20261130a', true)", index)
+        self.assertIn("openShelfMobile(f, 'shelf_reset_mobile.html?v=20261209i', true)", index)
         self.assertIn("Did the backend make room before each placement?", page)
         self.assertIn("never emptied", page)
         self.assertIn("IrTaskFlow.shelfMobileUrl('shelf_reset_mobile.html')", index)
+
+    def test_page_shows_three_panels_and_keeps_the_rest_under_advanced(self):
+        page = (ROOT / "shelf_reset_mobile.html").read_text(encoding="utf-8")
+        main = page[page.index('<main id="main-dashboard-grid"'):page.index("</main>")]
+        for title in ("Mobile Simulator", "Synthetic Realogram", "Rule Flags"):
+            self.assertIn(title, main)
+        self.assertNotIn("Action Details", main)
+        self.assertNotIn("sequence-section", main)
+        advanced = page[page.index('<details id="advanced-panel"'):page.index("</details>\n  </div>\n\n  <script>")]
+        self.assertIn("col-action-details", advanced)
+        self.assertIn('id="sequence-section"', advanced)
+        self.assertNotIn(" open", advanced.split(">", 1)[0])
+        # The simulator shows the list the way the phone displays it, with backend order one click away.
+        self.assertIn('state.orderMode = state.mobileSteps.length ? "mobile" : "backend";', page)
+        mobile_header = page[page.index('aria-label="Mobile Associate Experience"'):page.index('class="phone-frame"')]
+        self.assertIn("setOrderMode('mobile')", mobile_header)
+        self.assertIn("setOrderMode('backend')", mobile_header)
+        self.assertIn("As the phone shows it", mobile_header)
+        # Flags are numbered by the phone's steps and open the step where the simulator shows that action.
+        self.assertIn("function stepOnScreen(n)", page)
+        self.assertIn("function showFlagStep(n)", page)
+        self.assertIn('(state.planFlags || {}).order === "mobile"', page)
+        self.assertIn("Already done on the phone", page)
+        self.assertIn("state.planFlags = data.plan_flags || null;", page)
+
+    def test_phone_prints_the_upc_the_flow_phase_and_what_identify_leads_to(self):
+        page = (ROOT / "shelf_reset_mobile.html").read_text(encoding="utf-8")
+        self.assertIn("function upcChipHtml(step)", page)
+        self.assertIn('getElementById("product-upc-text").innerHTML = upcChipHtml(step);', page)
+        self.assertIn("read from the before photo", page)
+        self.assertIn("UPC not known yet. Scan the product", page)
+        self.assertIn("step.flow_label || step.sequence_label", page)
+        self.assertIn("step.identify_outcome", page)
+        self.assertIn("After you identify it:", page)
+        self.assertNotIn("Not in the associate flow", page)
+        self.assertNotIn("out_of_flow", page)
+        self.assertIn('group("Held by an unidentified product", "#ef4444", unidentified)', page)
+        self.assertIn('unidentified: { text: "Unidentified · stays"', page)
+
+    def test_realogram_is_compact_follows_played_steps_and_draws_the_move_arrow(self):
+        page = (ROOT / "shelf_reset_mobile.html").read_text(encoding="utf-8")
+        rack = page[page.index("function renderShelfRack()"):page.index("function inspectSlot(")]
+        self.assertIn('class="mini-rack', rack)
+        self.assertIn("grid-template-columns:repeat(${columns}, minmax(0, 1fr))", rack)
+        self.assertIn("drawGridArrow(activeStep)", rack)
+        self.assertIn("function arrowSvg(", page)
+        # A jump replays every earlier step, so the map and the photo show the shelf at that step.
+        jump = page[page.index("function jumpToStep("):page.index("// Master Render Method")]
+        self.assertIn("replayShelfTo(targetIndex);", jump)
+        self.assertIn("state.slots = clone(state.initialSlots);", page[page.index("function replayShelfTo("):page.index("function pushHistory(")])
+        self.assertIn("state.initialSlots = JSON.parse(JSON.stringify(state.slots));", page)
+        photo = page[page.index("function playedChanges()"):page.index("function renderShelfRack()")]
+        self.assertIn("done-${change.kind}", photo)
+        self.assertIn('class="photo-arrow"', photo)
+
+    def test_synthetic_realogram_builds_the_shelf_from_product_images_and_moves_them(self):
+        page = (ROOT / "shelf_reset_mobile.html").read_text(encoding="utf-8")
+        self.assertIn('state.realogramView = Object.keys(state.bayPhotos).length ? "synth" : "grid";', page)
+        self.assertIn("setRealogramView('synth')", page)
+        # Each place gets the product image cut from its bay photo, and the images follow the steps.
+        self.assertIn("function attachProductImages()", page)
+        self.assertIn("function synthRackHtml(", page)
+        synth = page[page.index("function synthRackHtml("):page.index("function setRealogramView(")]
+        self.assertIn("background-image:var(--bay-img-${crop.bay})", synth)
+        self.assertIn("Object.keys(photos).map((bay) =>", synth)
+        step = page[page.index("function applyStepToShelf("):page.index("function undoStep()")]
+        for role in ('"remove"', '"set_aside"', '"move_to_bay"', '"restock"', '"swap"', '"identify"'):
+            self.assertIn(role, step)
+        self.assertIn("state.heldCrops[step.id] = crop;", step)
+        self.assertIn("arrive(toS, name, crop, identified);", step)
+        self.assertIn("heldCrops: clone(state.heldCrops || {}),", page)
+        self.assertIn("drawGridArrow(activeStep, \"synth-rack\")", page)
+        # A product that leaves a place leaves a hole there; an unidentified product keeps its "?".
+        self.assertIn('leave(slotOf(fromId), "removed");', step)
+        self.assertIn('leave(s, "set_aside");', step)
+        self.assertIn('leave(fromS, "moved");', step)
+        self.assertIn('classes.push("hole", `hole-${slot.gap}`);', synth)
+        self.assertIn("if (s && upc) {", step)
+        self.assertIn("s.identified = true;", step)
+
+    def test_emulator_removes_moves_and_typed_upcs_replay_with_undo(self):
+        page = (ROOT / "shelf_reset_mobile.html").read_text(encoding="utf-8")
+        # A tile tap selects the place; Remove and Move act on the selected place only.
+        self.assertIn("onclick=\"synthTap('${id}')\"", page)
+        self.assertIn("function synthTap(id)", page)
+        self.assertIn("function manualRemove()", page)
+        self.assertIn("function manualMove(fromId, toId)", page)
+        # Manual actions are recorded with the step they were made before, so replay and undo keep them.
+        commit = page[page.index("function commitManual("):page.index("function setRealogramView(")]
+        self.assertIn("state.manual = [...(state.manual || []), m];", commit)
+        self.assertIn("pushHistory();", commit)
+        self.assertIn("manual: clone(state.manual || []),", page)
+        self.assertIn("state.manual = prev.manual || [];", page)
+        self.assertIn("if (m.kind === \"remove\")", page)
+        # A typed UPC at the identify step is used for that step and then the step runs.
+        self.assertIn("id=\"identify-upc-input\"", page)
+        self.assertIn("function identifyWithUpc(id)", page)
+        self.assertIn("const upc = (state.identifyUpc || {})[step.id] || step.upc;", page)
+
+    def test_realogram_shows_the_bay_photo_with_product_boxes(self):
+        page = (ROOT / "shelf_reset_mobile.html").read_text(encoding="utf-8")
+        self.assertIn("state.bayPhotos = data.bay_photos || {};", page)
+        self.assertIn("setRealogramView('photo')", page)
+        self.assertIn("setRealogramView('grid')", page)
+        photo = page[page.index("function bayPhotosHtml("):page.index("function renderShelfRack()")]
+        self.assertIn("photo.image", photo)
+        self.assertIn("item.box", photo)
+        # One FROM and one TO highlight per place, and a zoom on the step's area with a large arrow.
+        self.assertIn('spot(step.fromLocation, "from", "FROM")', photo)
+        self.assertIn('spot(step.toLocation, "to", "TO")', photo)
+        self.assertIn('class="bay-zoom"', photo)
+        self.assertIn("type-${item.type", photo)
+
+    def test_realogram_shows_only_the_bay_of_the_step_on_screen(self):
+        page = (ROOT / "shelf_reset_mobile.html").read_text(encoding="utf-8")
+        self.assertIn("function activeStepBays()", page)
+        rack = page[page.index("function renderShelfRack()"):page.index("function inspectSlot(")]
+        # By default the realogram follows the step on screen. The bay tabs and All bays stay available.
+        self.assertIn('state.activeBayFilter = "STEP";', page)
+        self.assertIn('const following = state.backendMode && state.activeBayFilter === "STEP";', rack)
+        self.assertIn("stepBays.includes(sBay)", rack)
+        self.assertIn('bayTab("STEP", "Follow step"', rack)
+        self.assertIn('bayTab("ALL", `All bays (', rack)
+        self.assertIn("Bay ${b}", rack)
+        # A step change must not pin the bay while the realogram is following.
+        jump = page[page.index("function jumpToStep("):page.index("// Master Render Method")]
+        self.assertIn('state.activeBayFilter !== "STEP"', jump)
 
     def test_page_marks_every_blocked_destination_and_reports_the_sequence(self):
         page = (ROOT / "shelf_reset_mobile.html").read_text(encoding="utf-8")
