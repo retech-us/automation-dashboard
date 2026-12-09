@@ -1,6 +1,6 @@
 {
   "status": "live",
-  "lastUpdated": "2026-12-09T15:34:29.938705+00:00",
+  "lastUpdated": "2026-12-09T15:47:43.711671+00:00",
   "jiraUrl": "https://retech.atlassian.net",
   "projectKey": "REB3",
   "projectName": "Rebotics 3",
@@ -22,11 +22,11 @@
     "Lowest": 0
   },
   "byComponent": {
-    "BE REBM": 223,
-    "ANDR": 256,
-    "FE Hawkeye": 25,
+    "ANDR": 257,
     "HAWKEYE": 28,
-    "General": 143,
+    "BE REBM": 223,
+    "FE Hawkeye": 25,
+    "General": 142,
     "IOS": 235,
     "PARENT-WORK-ITEM": 25,
     "FE REBM": 14,
@@ -40,11 +40,11 @@
     "SOLUTIONS": 1
   },
   "byStatus": {
+    "QA": 69,
+    "PRODUCTION READY": 51,
     "Staging": 48,
     "To  Do": 129,
     "Invalid": 58,
-    "PRODUCTION READY": 51,
-    "QA": 69,
     "In Progress": 39,
     "UAT": 184,
     "Dev Complete": 6,
@@ -94,6 +94,7 @@
       "SI 2026.03.51 IR HF ALBT_KRCS_HARR",
       "SI 2026.03.52 PRGM",
       "SI 2026.03.55 for WEIS",
+      "SI 2026.03.60 Hawkeye release for QKTP",
       "SI 2027.1",
       "SI 2027.2",
       "Temp Backlog",
@@ -227,6 +228,58 @@
     ]
   },
   "issues": [
+    {
+      "key": "REB3-21362",
+      "summary": "[ANDR] Global scan does not consider product facing, showing incorrect position",
+      "project": "Rebotics 3",
+      "projectKey": "REB3",
+      "fixVersion": "SI 2026.03.51 IR HF ALBT_KRCS_HARR",
+      "isReleased": false,
+      "releaseStatus": "Unreleased",
+      "type": "Sub-task",
+      "epic": "REB3-21234 - [IR] IR Task scan does not consider product facing, showing incorrect position",
+      "status": "QA",
+      "statusCategory": "indeterminate",
+      "priority": "Medium",
+      "component": "ANDR",
+      "assignee": "Gaurav Tripathi",
+      "assigneeAvatar": "https://secure.gravatar.com/avatar/990b4383c9588e551be49750a65e7215?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FGT-5.png",
+      "tester": "Nitish Kumar",
+      "reporter": "Nitish Kumar",
+      "created": "2026-12-03T22:20:41.779-0800",
+      "updated": "2026-12-09T07:45:43.290-0800",
+      "ageDays": 5,
+      "staleDays": 0,
+      "labels": [],
+      "url": "https://retech.atlassian.net/browse/REB3-21362"
+    },
+    {
+      "key": "REB3-21067",
+      "summary": "[QKTP] Hawkeye - Adding Filter to Capture and Heartbeat logs Api to Reduce Download Time",
+      "project": "Rebotics 3",
+      "projectKey": "REB3",
+      "fixVersion": "SI 2026.03.60 Hawkeye release for QKTP",
+      "isReleased": false,
+      "releaseStatus": "Unreleased",
+      "type": "Task",
+      "epic": "None",
+      "status": "PRODUCTION READY",
+      "statusCategory": "indeterminate",
+      "priority": "Medium",
+      "component": "HAWKEYE",
+      "assignee": "Shrey Jain",
+      "assigneeAvatar": "https://secure.gravatar.com/avatar/83d880286f8d109b470282b1040efbc9?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FSJ-4.png",
+      "tester": "Irbaz Khan",
+      "reporter": "Irbaz Khan",
+      "created": "2026-10-23T00:19:13.042-0700",
+      "updated": "2026-12-09T07:43:14.726-0800",
+      "ageDays": 47,
+      "staleDays": 0,
+      "labels": [
+        "QKTP"
+      ],
+      "url": "https://retech.atlassian.net/browse/REB3-21067"
+    },
     {
       "key": "REB3-21327",
       "summary": "[BE][IR] Generate Reduce and Increase Facings actions for positionally correct products",
@@ -634,33 +687,6 @@
       "url": "https://retech.atlassian.net/browse/REB3-20711"
     },
     {
-      "key": "REB3-21067",
-      "summary": "[QKTP] Hawkeye - Adding Filter to Capture and Heartbeat logs Api to Reduce Download Time",
-      "project": "Rebotics 3",
-      "projectKey": "REB3",
-      "fixVersion": "Unversioned",
-      "isReleased": false,
-      "releaseStatus": "Unreleased",
-      "type": "Task",
-      "epic": "None",
-      "status": "PRODUCTION READY",
-      "statusCategory": "indeterminate",
-      "priority": "Medium",
-      "component": "HAWKEYE",
-      "assignee": "Shrey Jain",
-      "assigneeAvatar": "https://secure.gravatar.com/avatar/83d880286f8d109b470282b1040efbc9?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FSJ-4.png",
-      "tester": "Irbaz Khan",
-      "reporter": "Irbaz Khan",
-      "created": "2026-10-23T00:19:13.042-0700",
-      "updated": "2026-12-09T04:45:40.809-0800",
-      "ageDays": 47,
-      "staleDays": 0,
-      "labels": [
-        "QKTP"
-      ],
-      "url": "https://retech.atlassian.net/browse/REB3-21067"
-    },
-    {
       "key": "REB3-20950",
       "summary": "[QKTP][Hawkeye FE] Add capture history and heartbeat history sections to the camera detail page",
       "project": "Rebotics 3",
@@ -763,31 +789,6 @@
       "staleDays": 0,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-21171"
-    },
-    {
-      "key": "REB3-21362",
-      "summary": "[ANDR] Global scan does not consider product facing, showing incorrect position",
-      "project": "Rebotics 3",
-      "projectKey": "REB3",
-      "fixVersion": "SI 2026.03.51 IR HF ALBT_KRCS_HARR",
-      "isReleased": false,
-      "releaseStatus": "Unreleased",
-      "type": "Sub-task",
-      "epic": "REB3-21234 - [IR] IR Task scan does not consider product facing, showing incorrect position",
-      "status": "QA",
-      "statusCategory": "indeterminate",
-      "priority": "Medium",
-      "component": "General",
-      "assignee": "Gaurav Tripathi",
-      "assigneeAvatar": "https://secure.gravatar.com/avatar/990b4383c9588e551be49750a65e7215?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FGT-5.png",
-      "tester": "Nitish Kumar",
-      "reporter": "Nitish Kumar",
-      "created": "2026-12-03T22:20:41.779-0800",
-      "updated": "2026-12-09T03:51:37.948-0800",
-      "ageDays": 5,
-      "staleDays": 0,
-      "labels": [],
-      "url": "https://retech.atlassian.net/browse/REB3-21362"
     },
     {
       "key": "REB3-21363",
@@ -1672,7 +1673,7 @@
       "reporter": "Gaurav Jain",
       "created": "2025-01-29T07:34:58.789-0800",
       "updated": "2026-12-08T00:00:33.670-0800",
-      "ageDays": 678,
+      "ageDays": 679,
       "staleDays": 1,
       "labels": [
         "Customer"
@@ -3538,7 +3539,7 @@
       "created": "2026-11-03T00:39:23.110-0800",
       "updated": "2026-12-02T07:45:30.968-0800",
       "ageDays": 36,
-      "staleDays": 6,
+      "staleDays": 7,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-21177"
     },
@@ -6274,7 +6275,7 @@
       "reporter": "Rohan Patil",
       "created": "2026-07-31T08:43:15.629-0700",
       "updated": "2026-11-26T21:28:38.245-0800",
-      "ageDays": 130,
+      "ageDays": 131,
       "staleDays": 12,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-20216"
@@ -7877,7 +7878,7 @@
       "reporter": "Rohan Patil",
       "created": "2026-01-30T07:44:29.841-0800",
       "updated": "2026-11-22T22:34:59.720-0800",
-      "ageDays": 312,
+      "ageDays": 313,
       "staleDays": 16,
       "labels": [
         "AD-HOC",
@@ -11013,7 +11014,7 @@
       "reporter": "Saharsh Solanki",
       "created": "2026-10-03T08:46:44.518-0700",
       "updated": "2026-11-15T20:13:47.950-0800",
-      "ageDays": 66,
+      "ageDays": 67,
       "staleDays": 23,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-20875"
@@ -12603,7 +12604,7 @@
       "reporter": "Rohan Patil",
       "created": "2026-11-05T07:37:00.310-0800",
       "updated": "2026-11-11T23:15:37.063-0800",
-      "ageDays": 33,
+      "ageDays": 34,
       "staleDays": 27,
       "labels": [
         "BE"
@@ -17149,7 +17150,7 @@
       "reporter": "vikas yadav",
       "created": "2026-10-07T08:37:24.825-0700",
       "updated": "2026-11-10T23:31:17.590-0800",
-      "ageDays": 62,
+      "ageDays": 63,
       "staleDays": 28,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-20910"
@@ -17781,7 +17782,7 @@
       "reporter": "Ayushi Maheshwari",
       "created": "2026-09-25T08:42:12.028-0700",
       "updated": "2026-11-10T02:48:02.443-0800",
-      "ageDays": 74,
+      "ageDays": 75,
       "staleDays": 29,
       "labels": [
         "Android",
@@ -23592,7 +23593,7 @@
       "reporter": "Akanksha Jangir",
       "created": "2026-05-26T08:36:41.112-0700",
       "updated": "2026-10-28T23:15:32.206-0700",
-      "ageDays": 196,
+      "ageDays": 197,
       "staleDays": 41,
       "labels": [
         "ALL",
