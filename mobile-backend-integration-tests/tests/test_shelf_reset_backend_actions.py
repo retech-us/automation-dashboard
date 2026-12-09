@@ -519,6 +519,59 @@ class BackendActionPresentationTests(unittest.TestCase):
         self.assertEqual(report["rule_check"]["same_bay_set_aside"], 0)
         self.assertEqual(report["rule_check"]["same_bay_hold_for_room"], 1)
 
+    def _target(self, raw, product):
+        steps = mobile_display_actions(raw)["steps"]
+        step = next(s for s in steps if s["item"] == product and s["type"] in ("fix_in_bay", "add_to_shelf"))
+        return step, step["target_occupancy"]
+
+    def test_fix_in_bay_target_is_free_only_when_its_product_left_before(self):
+        # A moves 1:1 -> 1:2 inside the bay. B stands at 1:2.
+        a_fix = _row(1, "fix_position_fix_in_bay",
+                     current=_position("fix_position_fix_in_bay", "1", 1, 1),
+                     expected=_position("fix_position_fix_in_bay", "1", 1, 2), product_title="A", upc="1")
+        b_removed = _row(2, "remove", current=_position("remove", "1", 1, 2), product_title="B", upc="2")
+        b_fix_away = _row(3, "fix_position_fix_in_bay",
+                          current=_position("fix_position_fix_in_bay", "1", 1, 2),
+                          expected=_position("fix_position_fix_in_bay", "1", 1, 3), product_title="B", upc="2")
+        b_shelf = shelf_products_from_scans([{"stage": "pre_photo", "section": "1", "items": [
+            {"upc": "2", "label": "B", "on_shelf_position": "1:2", "type": "unknown"},
+        ]}])
+        # B is removed first (the phone runs removes first): the target is free and says when B left.
+        _step, occ = self._target([a_fix, b_removed], "A")
+        self.assertEqual(occ["status"], "vacant")
+        self.assertEqual(occ["cleared_by_role"], "remove")
+        self.assertEqual(occ["cleared_product"], "B")
+        # Nothing takes B away: the target stays taken.
+        steps = mobile_display_actions([a_fix], shelf_products=b_shelf)["steps"]
+        occ = steps[0]["target_occupancy"]
+        self.assertEqual(occ["status"], "occupied")
+        self.assertTrue(occ["blocking"])
+        self.assertEqual(occ["occupant_product"], "B")
+        # B only moves away after A needs the place: still a flag, with the step that clears it.
+        steps = mobile_display_actions([a_fix, b_fix_away])["steps"]
+        occ = next(s for s in steps if s["item"] == "A")["target_occupancy"]
+        self.assertIn(occ["status"], ("occupied_cleared_later", "vacant"))
+
+    def test_cross_bay_set_aside_is_fine_when_the_product_there_was_set_aside_first(self):
+        # A is set aside in bay 1 and goes to 2:1, where B stands. B has its own set aside in bay 2.
+        a = _row(1, "ACTION_MOVE",
+                 current=_position("set_aside", "1", 1, 1),
+                 expected=_position("place_on_shelf_add_to_bay", "2", 1, 1), product_title="A", upc="1")
+        b = _row(2, "ACTION_MOVE",
+                 current=_position("set_aside", "2", 1, 1),
+                 expected=_position("place_on_shelf_add_to_bay", "3", 1, 1), product_title="B", upc="2")
+        _step, occ = self._target([a, b], "A")
+        self.assertEqual(occ["status"], "vacant")
+        self.assertEqual(occ["cleared_by_role"], "set_aside")
+        # Without B's own set aside, the place is taken and the step is flagged.
+        shelf = shelf_products_from_scans([{"stage": "pre_photo", "section": "2", "items": [
+            {"upc": "2", "label": "B", "on_shelf_position": "1:1", "type": "unknown"},
+        ]}])
+        steps = mobile_display_actions([a], shelf_products=shelf)["steps"]
+        occ = next(s for s in steps if s["type"] == "add_to_shelf")["target_occupancy"]
+        self.assertTrue(occ["blocking"])
+        self.assertEqual(occ["occupant_product"], "B")
+
     def test_same_bay_set_aside_that_makes_no_room_is_still_a_rule_break(self):
         raw = [
             # Its expected place is empty, so it can go there directly.
@@ -539,6 +592,7 @@ class BackendActionPresentationTests(unittest.TestCase):
         self.assertIsNone(first["hold"])
         self.assertEqual([flag["code"] for flag in first["rule_flags"]], ["SAME_BAY_SET_ASIDE"])
         self.assertIn("already empty", first["rule_flags"][0]["message"])
+        self.assertIn("move it with Fix in bay", first["rule_flags"][0]["why"])
         self.assertIn("already empty", second["rule_flags"][0]["message"])
         report = validate_backend_shelf_actions(raw)
         self.assertEqual(report["rule_check"]["same_bay_set_aside"], 2)
@@ -1196,20 +1250,38 @@ class ShelfResetMobileContractTests(unittest.TestCase):
         frame_tag = index[index.index('<iframe id="iframe-shelf-mobile"'):]
         frame_tag = frame_tag[:frame_tag.index(">")]
         self.assertNotIn(" src=", frame_tag)
-        self.assertIn("openShelfMobile(f, 'shelf_reset_mobile.html?v=20261209i', true)", index)
+        # The page runs inside the dashboard, in the layout of the Intelligent Reset tab: a header card,
+        # then a frame that grows to its content, so only the dashboard scrolls.
+        self.assertIn("'shelf_reset_mobile.html?v=20261209p&embed=1'", app)
+        self.assertIn('class="panel ir-control-center shelf-mobile-head"', index)
+        self.assertIn('scrolling="no"', frame_tag)
+        panel = index[index.index('id="panel-shelf-mobile"'):index.index('<iframe id="iframe-shelf-mobile"')]
+        self.assertNotIn("Pop Out", panel)
+        self.assertNotIn("Reload", panel)
+        self.assertIn("data.type === 'SHELF_MOBILE_HEIGHT'", app)
+        self.assertIn("type: 'DASHBOARD_THEME'", app)
+        self.assertIn("html.embedded", page)
+        self.assertIn("type: 'SHELF_MOBILE_HEIGHT'", page)
+        self.assertIn("event.data.type === 'DASHBOARD_THEME' && EMBEDDED", page)
+        # A frame as tall as its content has no fixed viewport, so nothing may size itself by vh there.
+        self.assertIn("html.embedded { --vh-unit: 8px; }", page)
+        self.assertIn("html.embedded .workspace > .dashboard-grid { height: auto; }", page)
         self.assertIn("Did the backend make room before each placement?", page)
         self.assertIn("never emptied", page)
-        self.assertIn("IrTaskFlow.shelfMobileUrl('shelf_reset_mobile.html')", index)
 
-    def test_page_shows_three_panels_and_keeps_the_rest_under_advanced(self):
+    def test_page_shows_two_panels_and_keeps_the_rest_under_more_details(self):
         page = (ROOT / "shelf_reset_mobile.html").read_text(encoding="utf-8")
         main = page[page.index('<main id="main-dashboard-grid"'):page.index("</main>")]
-        for title in ("Mobile Simulator", "Synthetic Realogram", "Rule Flags"):
+        for title in ("Mobile Simulator", "Synthetic Realogram"):
             self.assertIn(title, main)
+        self.assertNotIn("Rule Flags", main)
+        self.assertNotIn("col-flags", main)
         self.assertNotIn("Action Details", main)
         self.assertNotIn("sequence-section", main)
         advanced = page[page.index('<details id="advanced-panel"'):page.index("</details>\n  </div>\n\n  <script>")]
         self.assertIn("col-action-details", advanced)
+        self.assertIn("col-flags", advanced)
+        self.assertIn("Rule Flags", advanced)
         self.assertIn('id="sequence-section"', advanced)
         self.assertNotIn(" open", advanced.split(">", 1)[0])
         # The simulator shows the list the way the phone displays it, with backend order one click away.
@@ -1263,30 +1335,51 @@ class ShelfResetMobileContractTests(unittest.TestCase):
         self.assertIn("function attachProductImages()", page)
         self.assertIn("function synthRackHtml(", page)
         synth = page[page.index("function synthRackHtml("):page.index("function setRealogramView(")]
-        self.assertIn("background-image:var(--bay-img-${crop.bay})", synth)
+        crop = page[page.index("function cropImageHtml("):page.index("function synthRackHtml(")]
+        self.assertIn("background-image:var(--bay-img-${crop.bay})", crop)
+        self.assertIn("const tileImage = cropImageHtml;", synth)
         self.assertIn("Object.keys(photos).map((bay) =>", synth)
         step = page[page.index("function applyStepToShelf("):page.index("function undoStep()")]
         for role in ('"remove"', '"set_aside"', '"move_to_bay"', '"restock"', '"swap"', '"identify"'):
             self.assertIn(role, step)
-        self.assertIn("state.heldCrops[step.id] = crop;", step)
-        self.assertIn("arrive(toS, name, crop, identified);", step)
-        self.assertIn("heldCrops: clone(state.heldCrops || {}),", page)
+        self.assertIn("heldFacings: clone(state.heldFacings || {}),", page)
         self.assertIn("drawGridArrow(activeStep, \"synth-rack\")", page)
-        # A product that leaves a place leaves a hole there; an unidentified product keeps its "?".
-        self.assertIn('leave(slotOf(fromId), "removed");', step)
-        self.assertIn('leave(s, "set_aside");', step)
-        self.assertIn('leave(fromS, "moved");', step)
-        self.assertIn('classes.push("hole", `hole-${slot.gap}`);', synth)
-        self.assertIn("if (s && upc) {", step)
-        self.assertIn("s.identified = true;", step)
+        # A place holds one facing per product box the photo found there, each with its own image.
+        attach = page[page.index("function attachProductImages()"):page.index("function cropOfItem(")]
+        self.assertIn("slot.facings = here.length", attach)
+        self.assertIn("crop: cropOfItem(photoBay, item), box: item.box", attach)
+        # A step takes only the facings of its own product; several actions for one product share them.
+        self.assertIn("function facingsForStep(step, slot, at = state.stepIndex)", page)
+        self.assertIn("match.slice(0, Math.ceil(match.length / Math.max(1, step._leftHere || 1)))", page)
+        self.assertIn('if (key === "?identify") return isUnidentifiedFacing(f) && !f.identified && !f.identifyStep;', page)
+        self.assertIn("countStepsLeftHere(state.mobileSteps);", page)
+        # A facing that leaves stays as a gap with the step that took it; set-aside facings come back with their image.
+        self.assertIn('takeFacings(fromS, facingsForStep(step, fromS, at), "removed", by);', step)
+        self.assertIn('if (taken.length) state.heldFacings[step.id] = taken;', step)
+        self.assertIn("placeFacings(toS, heldFacingsOf(step) || [newFacing(step)]);", step)
+        self.assertIn('fc.push("hole", `hole-${f.gap}`);', synth)
+        # A product the before photo never showed is drawn as new stock, not as a lost image.
+        self.assertIn('<b>New stock</b>', synth)
+        # Identify marks only the facing it identifies, once a UPC is known.
+        self.assertIn("const upc = (state.identifyUpc || {})[step.id] || step.upc;", step)
+        self.assertIn("f.identified = true;", step)
+        # The facing the step works on is highlighted, so every Next visibly moves the highlight.
+        self.assertIn('if (marks.focusFacings.has(f.id)) fc.push("on");', synth)
 
     def test_emulator_removes_moves_and_typed_upcs_replay_with_undo(self):
         page = (ROOT / "shelf_reset_mobile.html").read_text(encoding="utf-8")
-        # A tile tap selects the place; Remove and Move act on the selected place only.
-        self.assertIn("onclick=\"synthTap('${id}')\"", page)
-        self.assertIn("function synthTap(id)", page)
+        # A tap selects one facing; Remove and Move act on that facing only.
+        self.assertIn("synthTap('${id}', '${escapeText(f.id)}')", page)
+        self.assertIn("function synthTap(id, facingId)", page)
         self.assertIn("function manualRemove()", page)
         self.assertIn("function manualMove(fromId, toId)", page)
+        self.assertIn("facingId: state.selectedFacing,", page)
+        # The bar opens on the facing of the step on screen after Next, Undo and a jump.
+        self.assertIn("function selectStepFacing()", page)
+        self.assertEqual(page.count("selectStepFacing();"), 4)
+        # A step whose product is already gone from its place says who took it.
+        self.assertIn("function alreadyGoneHtml(step)", page)
+        self.assertIn("${alreadyGoneHtml(step)}${done}", page)
         # Manual actions are recorded with the step they were made before, so replay and undo keep them.
         commit = page[page.index("function commitManual("):page.index("function setRealogramView(")]
         self.assertIn("state.manual = [...(state.manual || []), m];", commit)
@@ -1325,8 +1418,9 @@ class ShelfResetMobileContractTests(unittest.TestCase):
         self.assertIn('bayTab("ALL", `All bays (', rack)
         self.assertIn("Bay ${b}", rack)
         # A step change must not pin the bay while the realogram is following.
-        jump = page[page.index("function jumpToStep("):page.index("// Master Render Method")]
-        self.assertIn('state.activeBayFilter !== "STEP"', jump)
+        follow = page[page.index("function followStepBay()"):page.index("function selectStepFacing()")]
+        self.assertIn('state.activeBayFilter !== "STEP"', follow)
+        self.assertEqual(page.count("followStepBay();"), 3)
 
     def test_page_marks_every_blocked_destination_and_reports_the_sequence(self):
         page = (ROOT / "shelf_reset_mobile.html").read_text(encoding="utf-8")
@@ -1346,10 +1440,25 @@ class ShelfResetMobileContractTests(unittest.TestCase):
         page = (ROOT / "shelf_reset_mobile.html").read_text(encoding="utf-8")
         self.assertIn("Where the associate gets blocked", page)
         self.assertIn("Marked OK · kept", page)
-        # A hold says where and when the held product goes back, and the phone lists what is in hand.
-        self.assertIn("function holdNoteHtml", page)
+        # The phone lists three products in hand, soonest put-back first, and counts the rest.
         self.assertIn("function productsInHand", page)
+        self.assertIn("next put-back at step ${nextBack.placeAt + 1}", page)
+        self.assertIn("soon.slice(0, 3)", page)
+        # A hold that makes room stays allowed: it says who needs the spot and when the product goes back.
+        self.assertIn("function holdNoteHtml", page)
         self.assertIn("Hold to make room", page)
+        self.assertIn("needs this spot", page)
+        self.assertIn("held to make room)", page)
+        self.assertIn("same_bay_hold_for_room", page)
+        # A step that puts a product down says whether its place is free, and who left it, or is still taken.
+        # A set aside is judged by the step that puts its product back.
+        self.assertIn("function targetCheck(step)", page)
+        self.assertIn("is free: ${occ.cleared_product", page)
+        self.assertIn("It only leaves at step ${occ.cleared_at_step}, after this one.", page)
+        self.assertIn('Put back at step ${state.steps.indexOf(at) + 1}: ', page)
+        self.assertIn("${ruleFlagsHtml(step, false)}${targetCheckHtml(step)}", page)
+        # The TO tile on the realogram shows the same verdict.
+        self.assertIn('class="synth-chip to ${marks.toCheck ? marks.toCheck.kind : ""}"', page)
         self.assertIn("function blockerSentence", page)
         # A row under each blocked step puts the reason inside the sequence the associate follows.
         self.assertIn("blockerRowHtml(s)", page)

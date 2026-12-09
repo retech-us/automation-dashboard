@@ -4,6 +4,19 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Shelf Reset Mobile</title>
+  <script>
+    // Embedded in the dashboard (?embed=1): follow the dashboard's theme from the first paint.
+    (function () {
+      try {
+        if (new URLSearchParams(window.location.search).get('embed') !== '1') return;
+        var root = document.documentElement;
+        root.classList.add('embedded');
+        var light = true;
+        try { light = window.parent.document.documentElement.getAttribute('data-theme') === 'light'; } catch (e) {}
+        root.setAttribute('data-theme', light ? 'light' : 'dark');
+      } catch (e) {}
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -1383,6 +1396,58 @@
     .clean-search:focus { border-color: var(--accent-blue); }
 
     /* Legend */
+    .attention-box { margin-top: 4px; padding: 5px 7px; border-radius: 6px; background: rgba(248, 113, 113, 0.14); border: 1px solid rgba(248, 113, 113, 0.5); color: #fecaca; font-size: 10.5px; line-height: 1.35; white-space: normal; font-family: 'DM Sans', sans-serif; }
+    .attention-title { font-weight: 800; margin-bottom: 2px; }
+    .compliance-card { margin: 4px 0 8px; padding: 8px 10px; border: 1px solid rgba(148, 163, 184, 0.35); border-radius: 8px; font-size: 11.5px; color: var(--text-main); }
+    .compliance-card[hidden] { display: none; }
+    .compliance-card .cc-head { margin-bottom: 4px; }
+    .compliance-card .cc-task { margin: 4px 0 6px; line-height: 1.5; }
+    .compliance-card .cc-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+    .compliance-card .cc-chip { font: inherit; font-size: 10.5px; padding: 3px 8px; border-radius: 999px; border: 1px solid rgba(148, 163, 184, 0.4); background: rgba(148, 163, 184, 0.1); color: var(--text-muted); }
+    .compliance-card .cc-chip.done { cursor: pointer; color: var(--text-main); border-color: #22c55e; background: rgba(34, 197, 94, 0.12); }
+    .compliance-card .cc-chip.done.on { background: #22c55e; color: #04121f; font-weight: 700; }
+    .compliance-card .cc-bay-detail, .compliance-card .cc-time, .compliance-card .cc-note { color: var(--text-muted); font-size: 10.5px; margin-left: 6px; }
+    .compliance-card .cc-note { margin-left: 0; }
+    .compliance-card .cc-time { margin: 6px 0 0; }
+    .cmp-head { margin-bottom: 4px; }
+    .cmp-scroll { overflow-x: auto; padding-bottom: 4px; }
+    .cmp-body { display: grid; grid-template-columns: minmax(min-content, 1fr) 38px minmax(min-content, 1fr); min-width: 100%; }
+    .cmp-body.big { --cmp-min: 56px; }
+    .cmp-h { padding: 5px 8px; font-size: 11.5px; font-weight: 800; border: 2px solid; border-bottom: 0; border-radius: 6px 6px 0 0; }
+    .cmp-h small { font-weight: 500; opacity: 0.85; margin-left: 4px; }
+    .cmp-h.realo { color: #7dd3fc; border-color: #38bdf8; background: rgba(56, 189, 248, 0.2); }
+    .cmp-h.plano { color: #c4b5fd; border-color: #a78bfa; background: rgba(167, 139, 250, 0.2); }
+    .cmp-spine { display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px; background: linear-gradient(to right, transparent calc(50% - 1px), rgba(148, 163, 184, 0.35) calc(50% - 1px), rgba(148, 163, 184, 0.35) calc(50% + 1px), transparent calc(50% + 1px)); }
+    .cmp-spine b { font-size: 10px; font-family: 'JetBrains Mono', monospace; color: #e2e8f0; background: #334155; border-radius: 4px; padding: 1px 5px; }
+    .cmp-cell { display: grid; grid-template-columns: repeat(var(--n), minmax(var(--cmp-min, 26px), 70px)); justify-content: start; align-items: end; gap: 3px; padding: 5px 5px 4px; border: 2px solid transparent; border-top: 0; border-bottom: 3px solid #475569; }
+    .cmp-cell.realo { border-left-color: #38bdf8; border-right-color: #38bdf8; background: rgba(56, 189, 248, 0.06); }
+    .cmp-cell.plano { border-left-color: #a78bfa; border-right-color: #a78bfa; background: rgba(167, 139, 250, 0.07); }
+    .cmp-tile { position: relative; aspect-ratio: 3 / 4; box-sizing: border-box; border: 2px solid transparent; border-radius: 4px; overflow: hidden; }
+    .cmp-tile .synth-in { border-radius: 2px; }
+    .cmp-tile.right { border-color: #22c55e; }
+    .cmp-tile.wrong { border-color: #ef4444; }
+    .cmp-tile.unidentified { border-color: #f59e0b; }
+    .cmp-tile.empty { border: 2px dashed #94a3b8; }
+    .cmp-tile.extra { border: 2px dashed #60a5fa; }
+    .cmp-tile.none { border: 1px dashed rgba(148, 163, 184, 0.3); }
+    .cmp-tile.plan.right, .cmp-tile.plan.wrong, .cmp-tile.plan.unidentified, .cmp-tile.plan.empty { opacity: 0.95; }
+    .cmp-mark { position: absolute; top: 0; right: 0; min-width: 12px; height: 12px; border-radius: 0 0 0 4px; font-size: 9px; font-weight: 800; line-height: 12px; text-align: center; color: #fff; background: #64748b; }
+    .cmp-tile.right .cmp-mark { background: #22c55e; }
+    .cmp-tile.wrong .cmp-mark { background: #ef4444; }
+    .cmp-tile.unidentified .cmp-mark { background: #f59e0b; }
+    .cmp-tile.extra .cmp-mark { background: #60a5fa; }
+    .cmp-count { position: absolute; left: 0; top: 0; padding: 0 3px; font-size: 8px; font-weight: 800; color: #fff; background: rgba(2, 6, 23, 0.8); border-radius: 0 0 4px 0; }
+    .cmp-pos { position: absolute; left: 2px; bottom: 0; font-size: 7.5px; font-style: normal; font-family: 'JetBrains Mono', monospace; color: #e2e8f0; text-shadow: 0 0 2px #000, 0 0 2px #000; }
+    .cmp-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #fff; opacity: 0; }
+    .cmp-img.ok { opacity: 1; }
+    .cmp-legend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; font-size: 10px; color: var(--text-muted); }
+    .cmp-legend i { display: inline-block; width: 9px; height: 9px; margin-right: 4px; vertical-align: -1px; border-radius: 2px; border: 2px solid #64748b; box-sizing: border-box; }
+    .cmp-legend i.right { border-color: #22c55e; }
+    .cmp-legend i.wrong { border-color: #ef4444; }
+    .cmp-legend i.unidentified { border-color: #f59e0b; }
+    .cmp-legend i.empty { border-style: dashed; }
+    .cmp-legend i.extra { border-style: dashed; border-color: #60a5fa; }
+
     .clean-legend {
       display: flex;
       align-items: center;
@@ -1976,8 +2041,16 @@
       color: #fde68a; font-size: 10.5px; font-family: 'DM Sans', sans-serif;
     }
     .hold-note strong { color: #fbbf24; }
+    .target-check { margin: 4px 0; padding: 5px 8px; border-radius: 6px; font-size: 10.5px; line-height: 1.35; font-weight: 600; }
+    .target-check.free { border: 1px solid rgba(52, 211, 153, 0.5); background: rgba(6, 78, 59, 0.35); color: #a7f3d0; }
+    .target-check.taken { border: 1px solid rgba(248, 113, 113, 0.6); background: rgba(127, 29, 29, 0.4); color: #fecaca; }
+    .target-check.ok { border: 1px solid rgba(251, 191, 36, 0.5); background: rgba(120, 53, 15, 0.35); color: #fde68a; }
+    .synth-chip.to.free { background: #34d399; }
+    .synth-chip.to.taken { background: #ef4444; color: #fff; }
+    .gone-note { margin: 4px 0; padding: 6px 8px; border-radius: 6px; border: 1px solid rgba(248, 113, 113, 0.5); background: rgba(127, 29, 29, 0.35); color: #fecaca; font-size: 11px; line-height: 1.35; }
     .holding-item-name:has(.holding-list) { white-space: normal; max-width: none; font-weight: 500; }
-    .holding-list { display: flex; flex-direction: column; gap: 2px; max-height: 64px; overflow-y: auto; }
+    .holding-list { display: flex; flex-direction: column; gap: 2px; }
+    .holding-more { color: #fbbf24 !important; font-weight: 700; cursor: help; }
     .holding-list div { font-size: 10.5px; color: #fde68a; line-height: 1.3; overflow-wrap: anywhere; }
     .slot-tile.kept-ok { border-color: rgba(52, 211, 153, 0.8) !important; }
     .slot-tile.held-place { border: 1.5px dashed #fbbf24 !important; }
@@ -1997,8 +2070,8 @@
     .workspace > .dashboard-grid {
       display: grid;
       height: clamp(560px, calc(100vh - 150px), 900px);
-      grid-template-columns: minmax(290px, 320px) minmax(0, 1.25fr) minmax(300px, 1fr);
-      grid-template-areas: "mobile map flags";
+      grid-template-columns: minmax(290px, 320px) minmax(0, 1fr);
+      grid-template-areas: "mobile map";
       align-items: stretch;
       gap: 20px;
     }
@@ -2040,8 +2113,8 @@
 .manual-bar .manual-note { color: #fbbf24; }
 .synth-tile.selected .synth-in { outline: 2px solid #f8fafc; outline-offset: -2px; }
 .synth-tile.pending .synth-in { outline: 2px dashed #facc15; outline-offset: -2px; }
-.identify-entry { display: inline-flex; gap: 6px; align-items: center; margin-top: 6px; }
-.identify-entry input { width: 150px; background: #0b1220; color: #f8fafc; border: 1px solid #334155; border-radius: 4px; padding: 4px 6px; font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+.identify-entry { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.identify-entry input { flex: 1 1 110px; min-width: 0; width: 110px; background: #0b1220; color: #f8fafc; border: 1px solid #334155; border-radius: 4px; padding: 4px 6px; font-family: 'JetBrains Mono', monospace; font-size: 12px; }
 .identify-entry button { background: #0ea5e9; color: #04121f; border: 0; border-radius: 4px; padding: 5px 9px; font-size: 11px; font-weight: 800; cursor: pointer; }
 .synth-rack { position: relative; display: flex; flex-direction: column; gap: 10px; }
     .synth-rack.multi { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
@@ -2077,6 +2150,23 @@
     .synth-chip { position: absolute; left: 50%; transform: translateX(-50%); z-index: 3; font-size: 8.5px; font-weight: 800; line-height: 1; padding: 2px 4px; border-radius: 3px; color: #04121f; white-space: nowrap; pointer-events: none; }
     .synth-chip.from { bottom: 100%; background: #38bdf8; }
     .synth-chip.to { top: 100%; background: #e879f9; }
+    .synth-stack { position: absolute; inset: 0; }
+    .synth-stack.flow { display: flex; flex-direction: column; }
+    .synth-f { position: absolute; box-sizing: border-box; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 2px; cursor: pointer; }
+    .synth-stack.flow .synth-f { position: relative; flex: 1 1 0; min-height: 0; }
+    .synth-f.hole { border: 1px dashed #64748b; background: rgba(2, 6, 23, 0.85); }
+    .synth-f.hole-removed .synth-hole { color: #f87171; }
+    .synth-f.hole-set_aside .synth-hole { color: #fbbf24; }
+    .synth-f.hole-moved .synth-hole { color: #60a5fa; }
+    .synth-f.unid { box-shadow: inset 0 0 0 1.5px #ef4444; }
+    .synth-f.idf { box-shadow: inset 0 0 0 1.5px #0ea5e9; }
+    .synth-f.sel { box-shadow: inset 0 0 0 2px #f8fafc; z-index: 2; }
+    .synth-f.pending { box-shadow: inset 0 0 0 2px #facc15; z-index: 2; }
+    .synth-f.on { box-shadow: inset 0 0 0 2px #38bdf8, 0 0 8px rgba(56, 189, 248, 0.9); background: rgba(56, 189, 248, 0.2); z-index: 2; }
+    .synth-tile.focus .synth-f:not(.on):not(.hole) { opacity: 0.4; }
+    .synth-f .synth-badge { width: 9px; height: 9px; font-size: 7px; line-height: 9px; }
+    .synth-f.fresh .synth-name { background: rgba(56, 189, 248, 0.16); border: 1px dashed #38bdf8; }
+    .synth-name b { display: block; font-size: 6.5px; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.04em; }
     .mini-legend { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; font-size: 10px; color: #cbd5e1; }
     .mini-legend i { display: inline-block; width: 9px; height: 9px; margin-right: 3px; vertical-align: -1px; border-radius: 2px; border: 1px solid #334155; }
     .mini-legend i.f { background: rgba(56, 189, 248, 0.5); border-color: #38bdf8; }
@@ -2145,6 +2235,8 @@
     .advanced-panel { flex: 0 0 auto; border-top: 1px solid var(--border-subtle); padding-top: 6px; }
     .advanced-panel > summary { cursor: pointer; font-size: 11.5px; font-weight: 800; color: #94a3b8; padding: 4px 0; }
     .advanced-body { display: flex; flex-direction: column; gap: 20px; padding: 10px 0 24px; }
+    .advanced-panel .col-flags { display: block; overflow: visible; }
+    .advanced-panel .rule-flags-body { max-height: none; overflow: visible; }
     .advanced-panel .col-action-details { display: block; overflow: visible; }
     .advanced-panel .col-action-details .action-details-scroll-body { overflow: visible; }
     #advanced-panel .sequence-section { display: grid; margin-top: 0; }
@@ -2154,7 +2246,7 @@
       .workspace > .dashboard-grid {
         height: auto;
         grid-template-columns: minmax(290px, 320px) minmax(0, 1fr);
-        grid-template-areas: "mobile map" "mobile flags";
+        grid-template-areas: "mobile map";
       }
       .col-mobile { overflow: visible; }
       .col-planogram { overflow: visible; }
@@ -2163,12 +2255,83 @@
       .rule-flags-body { max-height: 60vh; }
     }
     @media (max-width: 760px) {
-      .workspace > .dashboard-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "mobile" "map" "flags"; }
+      .workspace > .dashboard-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "mobile" "map"; }
     }
 
     /* Custom Scrollbars */
     ::-webkit-scrollbar { width: 4px; height: 4px; }
     ::-webkit-scrollbar-thumb { background: #223252; border-radius: 4px; }
+  
+    /* ===== Embedded in the dashboard (?embed=1): the dashboard supplies the header and the scroll ===== */
+    html.embedded, html.embedded body { background: transparent; overflow: hidden; }
+    html.embedded body { min-height: 0; height: auto; padding: 0; }
+    html.embedded .brand-group, html.embedded #btn-theme-toggle { display: none; }
+    html.embedded .top-header {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 12px 16px;
+      margin-bottom: 14px;
+    }
+    html.embedded .dashboard-grid { gap: 16px; }
+    html.embedded .panel-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 14px 16px;
+    }
+    html.embedded .col-mobile { position: static; padding: 14px 10px; }
+    html.embedded .phone-frame { max-width: 100%; }
+
+    /* A frame as tall as its content has no fixed viewport, so nothing here may size itself by vh. */
+    html.embedded { --vh-unit: 8px; }
+    html.embedded .workspace > .dashboard-grid { height: auto; }
+    html.embedded .col-planogram #shelf-rack-container { max-height: none; }
+    html.embedded .rule-flags-body,
+    html.embedded .sequence-section .sequence-check,
+    html.embedded .sequence-section .trace-table-box,
+    html.embedded #advanced-panel .sequence-section .trace-wrapper { max-height: 560px; }
+
+    /* The inputs in the header refer to these two; without them they have no border. */
+    :root { --border-color: var(--border-strong); --text-primary: var(--text-main); }
+
+    /* ===== Light skin: white cards like the dashboard; the phone stays a dark device ===== */
+    [data-theme="light"] .panel-card { background: #ffffff; border-color: #e2e8f0; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05); }
+    [data-theme="light"] .panel-card-header { border-bottom-color: #e2e8f0; }
+    [data-theme="light"] .panel-title,
+    [data-theme="light"] .spec-item-val,
+    [data-theme="light"] .panel-card h4 { color: #0f172a; }
+    [data-theme="light"] .col-mobile {
+      --bg-deep: #070b12; --bg-surface: #0e1526; --bg-card: #141e34; --bg-card-hover: #1c2844; --bg-card-alt: #10192e;
+      --border-subtle: #1e2c4a; --border-active: #38bdf8; --border-strong: #2c3e66;
+      --text-main: #f8fafc; --text-muted: #94a3b8; --text-dim: #64748b;
+      background: radial-gradient(circle at top, #111a30 0%, #090e1c 100%);
+      border-color: #1e2c4a;
+      color: #f8fafc;
+    }
+    [data-theme="light"] .col-mobile .panel-title { color: #ffffff; }
+    [data-theme="light"] .engine-badge { color: #0369a1; background: #e0f2fe; border-color: #bae6fd; }
+    [data-theme="light"] .scanner-live-badge { color: #047857; }
+    [data-theme="light"] .bay-btn { color: #0369a1; background: #ffffff; border-color: #bae6fd; }
+    [data-theme="light"] .t-filter-chip { color: #c2410c; }
+    [data-theme="light"] .realogram-view-toggle button { color: #475569; }
+    [data-theme="light"] .manual-bar { color: #0f172a; }
+    [data-theme="light"] .manual-bar button { background: #e2e8f0; color: #0f172a; }
+    [data-theme="light"] .manual-bar .manual-hint,
+    [data-theme="light"] .manual-bar .manual-last { color: #64748b; }
+    [data-theme="light"] .mini-bay-title { color: #475569; }
+    [data-theme="light"] .synth-tile.empty .synth-pos,
+    [data-theme="light"] .synth-tile.hole .synth-pos { color: #64748b; }
+    [data-theme="light"] .flag-count { color: #b91c1c; }
+    [data-theme="light"] .flag-group-title { color: #b91c1c; }
+    [data-theme="light"] .flag-empty,
+    [data-theme="light"] .fix-pill-highlight { color: #047857; }
+    [data-theme="light"] .clearance-status-pill,
+    [data-theme="light"] .clearance-provenance-bar,
+    [data-theme="light"] summary { color: #64748b; }
+    [data-theme="light"] .clearance-qa-val { color: #0f172a; }
+    [data-theme="light"] .trace-loc { color: #0f172a; }
+    [data-theme="light"] td { color: #334155; }
   </style>
 </head>
 <body>
@@ -2317,7 +2480,7 @@
 
           <!-- Persistent In-Hands Banner -->
           <div id="holding-banner" class="holding-banner">
-            <div style="font-size:18px;">✋</div>
+            <div style="font-size:18px;">📦</div>
             <div style="flex:1; min-width:0;">
               <div id="holding-badge" class="holding-badge">Item In Hands</div>
               <div id="holding-item-name" class="holding-item-name">Tomato Soup</div>
@@ -2489,6 +2652,9 @@
         <span><strong class="leg-dot held"></strong> Held product goes back here</span>
       </div>
 
+      <!-- Planogram check: per bay and for the whole task, after the bay's actions are played -->
+      <div id="compliance-card" class="compliance-card" hidden></div>
+
       <!-- Scrollable Shelf Rack Layers (Shelf 7 down to Shelf 1) -->
       <div id="shelf-rack-container" class="shelf-rack-scroll">
         <!-- Rendered dynamically -->
@@ -2498,23 +2664,25 @@
     <!-- =======================================================================
          CARD 3: RULE FLAGS (three plain rules, checked on the backend list in its own order)
          ======================================================================= -->
+
+
+  </main>
+
+  <!-- Everything else lives here, closed by default. -->
+  <details id="advanced-panel" class="advanced-panel">
+    <summary>More details: all checks, step list and action details</summary>
+    <div class="advanced-body">
     <section class="panel-card col-flags" aria-label="Rule flags">
       <div class="panel-card-header">
         <div>
-          <div class="panel-title"><span>🚩</span> Rule Flags</div>
-          <div class="panel-subtitle">Checks on the backend plan, in the order the phone shows the steps.</div>
+          <div class="panel-title"><span>🚩</span> All checks (Rule Flags)</div>
+          <div class="panel-subtitle">The detailed checks behind the "Needs attention" notes.</div>
         </div>
         <span id="rule-flags-total" class="engine-badge">—</span>
       </div>
       <div id="rule-flags-body" class="rule-flags-body"></div>
     </section>
 
-  </main>
-
-  <!-- Everything else lives here, closed by default. -->
-  <details id="advanced-panel" class="advanced-panel">
-    <summary>Advanced details</summary>
-    <div class="advanced-body">
 
     <!-- =======================================================================
          ADVANCED: ACTION DETAILS & CLEAN EXPLAINER
@@ -2644,14 +2812,8 @@
         </div>
         <div class="trace-filter-bar" id="trace-filter-chips">
           <button class="t-filter-chip active" data-type="ALL">All</button>
-          <button class="t-filter-chip" data-type="BLOCKED" style="color:#fb923c;">⛔ Blocked destinations</button>
-          <button class="t-filter-chip" data-type="RULE_BREAK" style="color:#f87171;">🚩 Rule breaks</button>
-          <button class="t-filter-chip" data-type="pull">📤 Pull (Remove)</button>
-          <button class="t-filter-chip" data-type="set_aside">📦 Set-Aside (Cart)</button>
-          <button class="t-filter-chip" data-type="move">⚡ Move / Fix-in-Bay</button>
-          <button class="t-filter-chip" data-type="place_from_cart">📥 From Cart</button>
-          <button class="t-filter-chip" data-type="hold">✋ Hold</button>
-          <button class="t-filter-chip" data-type="restock">➕ Restock</button>
+          <button class="t-filter-chip" data-type="BLOCKED" style="color:#fb923c;">⛔ Place still taken</button>
+          <button class="t-filter-chip" data-type="RULE_BREAK" style="color:#f87171;">🚩 Needs attention</button>
         </div>
       </div>
 
@@ -2691,10 +2853,21 @@
       steps: [],
       history: [],
       heldItem: null,
-      heldCrops: {},
+      heldFacings: {},
       activeBayFilter: "ALL",
       activeTraceFilter: "ALL",
       planogramQuery: "",
+      planogram: null,
+      planogramStatus: "idle",
+      planogramMessage: "",
+      planogramSeq: 0,
+      planogramTook: null,
+      loadTimings: null,
+      compareBay: null,
+      bayDone: null,
+      bayDoneReady: false,
+      cropNorm: null,
+      cmpBig: false,
       backendMode: true,
       validation: null,
     };
@@ -3010,7 +3183,7 @@
       state.stepIndex = 0;
       state.history = [];
       if (state.initialSlots) state.slots = JSON.parse(JSON.stringify(state.initialSlots));
-      state.heldItem = null; state.heldCrops = {};
+      state.heldItem = null; state.heldFacings = {};
       state.manual = [];
       state.selectedSlot = null;
       state.pendingMove = null;
@@ -3022,7 +3195,7 @@
       state.dataset = String(datasetName || data.task_id || "8788767");
       state.stepIndex = 0;
       state.history = [];
-      state.heldItem = null; state.heldCrops = {};
+      state.heldItem = null; state.heldFacings = {};
       state.activeBayFilter = "STEP";
       state.slots = (data.slots || []).map(s => {
         s.bay = normalizeBay(s.bay);
@@ -3044,9 +3217,12 @@
       state.bayPhotos = data.bay_photos || {};
       state.realogramView = Object.keys(state.bayPhotos).length ? "synth" : "grid";
       attachProductImages();
+      countStepsLeftHere(state.backendSteps);
+      countStepsLeftHere(state.mobileSteps);
       // The simulator shows the list the way the associate app displays it; backend order is one click away.
       state.orderMode = state.mobileSteps.length ? "mobile" : "backend";
       state.steps = state.orderMode === "mobile" ? state.mobileSteps : state.backendSteps;
+      selectStepFacing();
       state.source = data.source || `Task #${state.dataset}`;
       if (data.instance) state.instance = data.instance;
 
@@ -3083,11 +3259,29 @@
         subTitle.textContent = data.message || `[${instBadge}] Task #${state.dataset} • ${state.steps.length} backend actions • Validation ${validationState}`;
       }
 
+      state.loadTimings = data.timings || null;
+      state.compareBay = null;
+      state.bayDone = null;
+      state.bayDoneReady = false;
+      loadPlanogram(data.planogram);
       saveSession();
       render();
     }
 
-    async function loadDataset(datasetName, instance) {
+    // Boot, the task list and the dashboard's sync message can each ask for the same task at once.
+    // Those calls share one load, so the bay fetch and the scans run once.
+    let datasetLoad = null;
+    function loadDataset(datasetName, instance) {
+      const key = `${instanceSlug(instance || state.instance)}|${String(datasetName || "").trim()}`;
+      if (datasetLoad && datasetLoad.key === key) return datasetLoad.promise;
+      const promise = loadDatasetOnce(datasetName, instance).finally(() => {
+        if (datasetLoad && datasetLoad.promise === promise) datasetLoad = null;
+      });
+      datasetLoad = { key, promise };
+      return promise;
+    }
+
+    async function loadDatasetOnce(datasetName, instance) {
       const taskId = String(datasetName || "").trim();
       if (!/^\d+$/.test(taskId)) {
         showBackendLoadError("Enter a numeric task id.");
@@ -3098,7 +3292,7 @@
       state.backendMode = true;
       state.stepIndex = 0;
       state.history = [];
-      state.heldItem = null; state.heldCrops = {};
+      state.heldItem = null; state.heldFacings = {};
       const creds = shelfCredentials();
       showShelfLoader(true, `Loading Task #${taskId}...`, `Fetching retailer action cards and shelf layout from ${(state.instance || 'backend').toUpperCase()}...`);
       setShelfStatus(`Loading backend actions for Task #${taskId}…`);
@@ -3363,42 +3557,158 @@
     function executeStep() {
       if (state.stepIndex >= state.steps.length) return;
       pushHistory();
-      applyStepToShelf(state.steps[state.stepIndex]);
+      applyStepToShelf(state.steps[state.stepIndex], state.stepIndex);
       state.stepIndex++;
+      followStepBay();
+      selectStepFacing();
       saveSession();
       render();
     }
 
-    function leaveSlot(slot, gap) {
-      if (!slot) return;
-      slot.current = null;
-      slot.crop = null;
-      slot.gap = gap;
+    // Each shelf place holds a stack of facings, one per product box the before photo found there.
+    // A facing keeps its own image and unidentified / identified state; a facing that leaves stays as a gap,
+    // with the step (or the hand action) that took it, until something is put in its place.
+    const GAP_WORDS = { removed: "removed", set_aside: "set aside", moved: "moved away" };
+    const PICK_ROLES = ["remove", "pull", "set_aside", "hold", "move", "fix_in_bay", "move_to_bay"];
+
+    function stepRole(step) {
+      return String((step && (step.type || step.step_role)) || "").toLowerCase();
     }
 
-    function arriveSlot(slot, name, crop, identified) {
-      slot.current = name;
-      slot.crop = crop;
-      slot.gap = null;
-      slot.identified = identified;
+    function isUnidentifiedFacing(f) {
+      return Boolean(f) && (f.type === "unidentified" || /unidentified/i.test(String(f.label || "")));
+    }
+
+    function presentFacings(slot) {
+      return slot ? (slot.facings || []).filter((f) => !f.gap) : [];
+    }
+
+    // The place-level fields the grid view, the blockers and the tooltips read follow the stack.
+    function syncSlot(slot) {
+      if (!slot) return;
+      const here = presentFacings(slot);
+      const labels = [...new Set(here.map((f) => f.label).filter(Boolean))];
+      slot.current = labels.length ? labels.join(" + ") : null;
+      slot.crop = (here.find((f) => f.crop) || {}).crop || null;
+      const gone = (slot.facings || []).filter((f) => f.gap);
+      slot.gap = here.length ? null : (gone.length ? gone[gone.length - 1].gap : null);
+      slot.identified = here.some((f) => f.identified);
+    }
+
+    // Which facings at its pick-from place a step can take.
+    function pickKey(step) {
+      if (stepRole(step) === "identify") return "?identify";
+      if (step.upc) return `upc:${step.upc}`;
+      if (/unidentified/i.test(String(step.item || step.productTitle || ""))) return "?unidentified";
+      return `name:${step.item || step.productTitle || ""}`;
+    }
+
+    // How many steps from this one on pick the same product at the same place. Several actions for one
+    // product share its facings; a single action takes them all.
+    function countStepsLeftHere(steps) {
+      const seen = new Map();
+      for (let i = steps.length - 1; i >= 0; i--) {
+        const step = steps[i];
+        if (!step || !step.slotId) continue;
+        const key = `${step.slotId}|${pickKey(step)}`;
+        seen.set(key, (seen.get(key) || 0) + 1);
+        step._leftHere = seen.get(key);
+      }
+    }
+
+    function facingMatches(step, f) {
+      const key = pickKey(step);
+      if (key === "?identify") return isUnidentifiedFacing(f) && !f.identified && !f.identifyStep;
+      if (key === "?unidentified") return isUnidentifiedFacing(f);
+      if (key.startsWith("upc:")) return String(f.upc || "") === key.slice(4) || String(f.identifiedUpc || "") === key.slice(4);
+      return f.label === key.slice(5);
+    }
+
+    // The facings at the step's pick-from place that the step works on, top of the stack first.
+    function facingsForStep(step, slot, at = state.stepIndex) {
+      const here = presentFacings(slot);
+      if (!step || !here.length) return [];
+      // An unidentified product removed or moved by hand during its identify step settles that step.
+      if (pickKey(step) === "?identify" && (slot.facings || []).some((f) => f.goneBy === "hand" && f.identifyStep === at + 1)) return [];
+      let match = here.filter((f) => facingMatches(step, f));
+      // A place the photo did not read holds one facing with no UPC; the step can only mean that one.
+      if (!match.length && here.length === 1 && !here[0].upc && !here[0].type) match = here;
+      return match.slice(0, Math.ceil(match.length / Math.max(1, step._leftHere || 1)));
+    }
+
+    // A facing of the step's product that already left its place, for a step that finds nothing left there.
+    function goneFacingForStep(step, slot) {
+      if (!step || !slot || facingsForStep(step, slot).length) return null;
+      const gone = (slot.facings || []).filter((f) => f.gap && facingMatches({ ...step, step_role: "", type: "remove" }, f));
+      return gone.length ? gone[gone.length - 1] : null;
+    }
+
+    // Take facings off a place. The place keeps a gap per facing; the copies go where the step puts them.
+    function takeFacings(slot, facings, gap, by) {
+      const copies = facings.map((f) => ({ ...f, id: `${f.id}>${by.tag}` }));
+      facings.forEach((f) => Object.assign(f, { gap, goneAt: by.at, goneBy: by.kind }));
+      syncSlot(slot);
+      return copies;
+    }
+
+    function splitBox(box, facings) {
+      if (!box) return facings.map((f) => ({ ...f, box: null }));
+      const [x0, y0, x1, y1] = box;
+      const h = (y1 - y0) / facings.length;
+      return facings.map((f, i) => ({ ...f, box: [x0, y0 + i * h, x1, y0 + (i + 1) * h] }));
+    }
+
+    // Put facings down: a fresh stack on an empty place, otherwise into the gaps the photo boxes left.
+    function placeFacings(slot, incoming) {
+      if (!slot || !incoming.length) return;
+      const fresh = incoming.map((f) => ({ ...f, gap: null, goneAt: null, goneBy: null, box: null }));
+      if (!presentFacings(slot).length) {
+        slot.facings = splitBox(slot.box, fresh);
+      } else {
+        const holes = (slot.facings || []).filter((f) => f.gap && f.box);
+        fresh.forEach((f) => {
+          const hole = holes.shift();
+          if (hole) slot.facings[slot.facings.indexOf(hole)] = { ...f, box: hole.box };
+          else slot.facings.push(f);
+        });
+      }
+      syncSlot(slot);
+    }
+
+    // A product that comes from no place on the before photo: new stock, with its image when another bay shows it.
+    function newFacing(step) {
+      const upc = String(step.upc || "");
+      return { id: `new${step.id}`, label: step.productTitle || step.item || (upc ? `UPC ${upc}` : "Product"),
+        upc, type: "new", crop: (state.cropByUpc || {})[upc] || null, fresh: true, identified: false };
+    }
+
+    function heldFacingsOf(step) {
+      const held = (state.heldFacings || {})[step.id];
+      if (!held) return null;
+      delete state.heldFacings[step.id];
+      return held;
     }
 
     function clone(value) {
       return JSON.parse(JSON.stringify(value));
     }
 
-    // The emulator's own removes and moves, applied in the order they were made.
-    function applyManual(m) {
+    // The emulator's own removes and moves, applied in the order they were made, one facing each.
+    function applyManual(m, n) {
       const from = state.slots.find((x) => x.id === m.slotId);
       if (!from) return;
+      const here = presentFacings(from);
+      const picked = m.facingId ? here.filter((f) => f.id === m.facingId) : here;
+      if (!picked.length) return;
+      const by = { at: m.at + 1, kind: "hand", tag: `m${n}` };
+      picked.forEach((f) => { if (isUnidentifiedFacing(f) && !f.identified && !f.identifyStep) f.identifyStep = m.at + 1; });
       if (m.kind === "remove") {
-        leaveSlot(from, "removed");
+        takeFacings(from, picked, "removed", by);
         return;
       }
       const to = state.slots.find((x) => x.id === m.toSlotId);
-      if (m.kind === "move" && to && !to.current) {
-        arriveSlot(to, from.current, from.crop, from.identified || false);
-        leaveSlot(from, "moved");
+      if (m.kind === "move" && to && !presentFacings(to).length) {
+        placeFacings(to, takeFacings(from, picked, "moved", by));
       }
     }
 
@@ -3406,10 +3716,11 @@
     function replayShelfTo(target) {
       state.slots = clone(state.initialSlots);
       state.heldItem = null;
-      state.heldCrops = {};
+      state.heldFacings = {};
+      const manual = state.manual || [];
       for (let i = 0; i <= target; i++) {
-        (state.manual || []).filter((m) => m.at === i).forEach(applyManual);
-        if (i < target) applyStepToShelf(state.steps[i]);
+        manual.forEach((m, n) => { if (m.at === i) applyManual(m, n); });
+        if (i < target) applyStepToShelf(state.steps[i], i);
       }
     }
 
@@ -3418,95 +3729,72 @@
         stepIndex: state.stepIndex,
         slots: clone(state.slots),
         heldItem: state.heldItem,
-        heldCrops: clone(state.heldCrops || {}),
+        heldFacings: clone(state.heldFacings || {}),
         manual: clone(state.manual || []),
       });
     }
 
-    // The product image a step works on: the one standing at its pick-from place, one set aside earlier
-    // in the same action, or the first image the bay photos show for that UPC.
-    function heldCropOf(step) {
-      const held = (state.heldCrops || {})[step.id];
-      if (held) {
-        delete state.heldCrops[step.id];
-        return held;
-      }
-      return (state.cropByUpc || {})[String(step.upc || "")] || null;
-    }
-
-    // What one step does to the shelf map and to the product images on it.
-    // A place a product leaves becomes a hole (gap): removed, set aside, or moved. A place a product
-    // arrives at is filled. An unidentified product keeps its image and its "?" until it is removed or
-    // moved, because those actions name the place; identify only marks a place once a UPC is known.
-    function applyStepToShelf(step) {
-      const sType = String(step.type || step.step_role || "").toLowerCase();
-      const fromId = step.slotId;
-      const toId = step.toSlotId || step.slotId;
-      const prodName = step.productTitle || step.item || "";
-      state.heldCrops = state.heldCrops || {};
+    // What step number `at` (0-based) does to the shelf: which facings leave, arrive, or get identified.
+    // An unidentified facing keeps its image and its "?" until it is removed or moved; identify only marks it
+    // once a UPC is known.
+    function applyStepToShelf(step, at) {
+      const sType = stepRole(step) || String(step.step_role || "").toLowerCase();
       const slotOf = (id) => state.slots.find(x => x.id === id);
-      const leave = leaveSlot;
-      const arrive = arriveSlot;
-
+      const fromS = slotOf(step.slotId);
+      const toS = slotOf(step.toSlotId || step.slotId);
+      const by = { at: at + 1, kind: "step", tag: `s${step.id != null ? step.id : at}` };
+      state.heldFacings = state.heldFacings || {};
       // A place marked OK keeps its product, so the map does not overwrite it.
       const keepTarget = isKeptOk(step);
+      const pickUp = (gap) => heldFacingsOf(step) || takeFacings(fromS, facingsForStep(step, fromS, at), gap, by);
+
       if (sType === "identify") {
-        const s = slotOf(fromId);
+        // Each identify step works on its own facing, so the next identify at this place gets the next one.
         const upc = (state.identifyUpc || {})[step.id] || step.upc;
-        if (s && upc) {
-          s.identified = true;
-          const known = (state.cropByUpc || {})[String(upc)];
-          s.current = known && known.label ? known.label : `UPC ${upc}`;
-        }
+        const known = upc ? (state.cropByUpc || {})[String(upc)] : null;
+        facingsForStep(step, fromS, at).forEach((f) => {
+          f.identifyStep = at + 1;
+          if (!upc) return;
+          f.identified = true;
+          f.identifiedUpc = String(upc);
+          f.label = known && known.label ? known.label : `UPC ${upc}`;
+        });
+        syncSlot(fromS);
       } else if (sType === "remove" || sType === "pull") {
-        leave(slotOf(fromId), "removed");
+        takeFacings(fromS, facingsForStep(step, fromS, at), "removed", by);
       } else if (sType === "set_aside" || sType === "hold") {
-        state.heldItem = prodName;
-        const s = slotOf(fromId);
-        const crop = (s && s.crop) || (state.cropByUpc || {})[String(step.upc || "")] || null;
-        if (crop) state.heldCrops[step.id] = crop;
-        leave(s, "set_aside");
+        state.heldItem = step.productTitle || step.item || "";
+        const taken = takeFacings(fromS, facingsForStep(step, fromS, at), "set_aside", by);
+        if (taken.length) state.heldFacings[step.id] = taken;
       } else if (sType === "place" || sType === "place_from_cart") {
-        const dest = slotOf(toId);
-        if (dest) arrive(dest, state.heldItem || prodName, heldCropOf(step), false);
+        placeFacings(toS, heldFacingsOf(step) || [newFacing(step)]);
         state.heldItem = null;
       } else if (sType === "move" || sType === "fix_in_bay" || sType === "move_to_bay") {
-        const fromS = slotOf(fromId);
-        const toS = slotOf(toId);
-        if (fromS && toS) {
-          const crop = fromS.crop || heldCropOf(step);
-          const name = fromS.current || prodName;
-          const identified = fromS.identified || false;
-          if (!keepTarget) arrive(toS, name, crop, identified);
-          leave(fromS, "moved");
-        } else if (toS && !keepTarget) {
-          arrive(toS, prodName, heldCropOf(step), false);
-        }
+        const moving = pickUp("moved");
+        if (toS && toS !== fromS && !keepTarget) placeFacings(toS, moving.length ? moving : [newFacing(step)]);
       } else if (sType === "swap") {
-        const s1 = slotOf(fromId);
-        const s2 = slotOf(toId);
+        const s1 = slotOf(step.slotId);
+        const s2 = slotOf(step.toSlotId);
         if (s1 && s2) {
-          [s1.current, s2.current] = [s2.current, s1.current];
-          [s1.crop, s2.crop] = [s2.crop, s1.crop];
-          [s1.identified, s2.identified] = [s2.identified, s1.identified];
+          const a = presentFacings(s1);
+          const b = presentFacings(s2);
+          s1.facings = splitBox(s1.box, b);
+          s2.facings = splitBox(s2.box, a);
+          syncSlot(s1);
+          syncSlot(s2);
         }
       } else if (sType === "slide" || sType === "backend_shelf_move") {
-        const slide = (fromS, toS) => {
-          if (!(fromS && toS)) return;
-          const name = fromS.current || prodName;
-          const crop = fromS.crop || null;
-          const identified = fromS.identified || false;
-          arrive(toS, name, crop, identified);
-          leave(fromS, "moved");
+        const slide = (a, b) => {
+          if (a && b) placeFacings(b, takeFacings(a, presentFacings(a), "moved", by));
         };
         if (step.subMoves && step.subMoves.length) {
           step.subMoves.forEach((sm) => slide(slotOf(sm.fromSlot), slotOf(sm.toSlot)));
         } else {
-          slide(slotOf(fromId), slotOf(toId));
+          slide(fromS, slotOf(step.toSlotId));
         }
       } else if (sType === "restock" || sType === "add_to_shelf") {
-        const s = slotOf(toId);
-        if (s && !keepTarget) arrive(s, prodName, heldCropOf(step), false);
+        if (toS && !keepTarget) placeFacings(toS, heldFacingsOf(step) || [newFacing(step)]);
+        else heldFacingsOf(step);
       }
     }
 
@@ -3517,11 +3805,34 @@
       if (prev.slots) {
         state.slots = prev.slots;
         state.heldItem = prev.heldItem;
-        state.heldCrops = prev.heldCrops || {};
+        state.heldFacings = prev.heldFacings || {};
         state.manual = prev.manual || [];
       }
+      followStepBay();
+      selectStepFacing();
       saveSession();
       render();
+    }
+
+    // A view pinned to one bay moves to the bay of the step on screen, so its highlight is always visible.
+    function followStepBay() {
+      const s = state.steps[state.stepIndex];
+      const stepBay = (s && (s.bay || (s.toLocation && s.toLocation.bay) || (s.fromLocation && s.fromLocation.bay))) || null;
+      if (stepBay && state.activeBayFilter !== "ALL" && state.activeBayFilter !== "STEP" && state.activeBayFilter !== stepBay) {
+        state.activeBayFilter = stepBay;
+      }
+    }
+
+    // The emulator's Remove / Move bar opens on the facing the step on screen works on.
+    function selectStepFacing() {
+      state.pendingMove = null;
+      state.pendingFacing = null;
+      state.manualNote = "";
+      const step = state.backendMode ? state.steps[state.stepIndex] : null;
+      const slot = step && step.slotId ? slotById(step.slotId) : null;
+      const f = slot ? facingsForStep(step, slot)[0] : null;
+      state.selectedSlot = f ? slot.id : null;
+      state.selectedFacing = f ? f.id : null;
     }
 
     function jumpToStep(targetIndex) {
@@ -3533,22 +3844,285 @@
         if (state.initialSlots) replayShelfTo(targetIndex);
         state.stepIndex = targetIndex;
         state.history = [];
-        const s = state.steps[targetIndex];
-        const stepBay = (s && (s.bay || (s.toLocation && s.toLocation.bay) || (s.fromLocation && s.fromLocation.bay))) || null;
-        if (stepBay && state.activeBayFilter !== "ALL" && state.activeBayFilter !== "STEP" && state.activeBayFilter !== stepBay) {
-          state.activeBayFilter = stepBay;
-        }
+        followStepBay();
+        selectStepFacing();
         render();
         return;
       }
       state.stepIndex = 0;
       state.history = [];
-      state.heldItem = null; state.heldCrops = {};
+      state.heldItem = null; state.heldFacings = {};
       loadDataset(state.dataset).then(() => {
         for (let i = 0; i < targetIndex; i++) {
           executeStep();
         }
       });
+    }
+
+    // Planogram check. The planogram says which product belongs at each place (bay | shelf | position);
+    // the realogram shows what is there now. Products are compared by UPC.
+    // A place is right when every product in it is the planogram product; a product is right when its own UPC matches.
+    function normUpc(value) {
+      return String(value || "").replace(/\D/g, "").replace(/^0+/, "");
+    }
+
+    function placeKeyOf(slot) {
+      return `${slot.bay}|${slot.shelf}|${slot.position}`;
+    }
+
+    function facingCheck(f, wantUpc) {
+      if (!f.identified && isUnidentifiedFacing(f)) return "unidentified";
+      const upc = normUpc(f.identifiedUpc || f.upc);
+      if (!upc) return "unidentified";
+      return wantUpc && upc === wantUpc ? "right" : "wrong";
+    }
+
+    function placeCheck(slot, wantUpc) {
+      const here = presentFacings(slot);
+      if (!here.length) return "empty";
+      const checks = here.map((f) => facingCheck(f, wantUpc));
+      if (checks.includes("unidentified")) return "unidentified";
+      return checks.every((c) => c === "right") ? "right" : "wrong";
+    }
+
+    // Counts for one bay, or for the whole task when bay is null.
+    function planogramCheck(bay) {
+      const plan = state.planogram;
+      if (!plan) return null;
+      const slots = (state.slots || []).filter((s) => !bay || String(s.bay) === String(bay));
+      const slotByKey = new Map(slots.map((s) => [placeKeyOf(s), s]));
+      const out = { places: 0, right: 0, wrong: 0, empty: 0, unidentified: 0, products: 0, productsRight: 0, unidentifiedProducts: 0 };
+      Object.entries(plan).forEach(([key, want]) => {
+        if (bay && key.split("|")[0] !== String(bay)) return;
+        const wantUpc = normUpc(want && want.upc);
+        if (!wantUpc) return;
+        out.places += 1;
+        const slot = slotByKey.get(key);
+        out[slot ? placeCheck(slot, wantUpc) : "empty"] += 1;
+      });
+      slots.forEach((slot) => {
+        const wantUpc = normUpc(((plan[placeKeyOf(slot)] || {}).upc));
+        presentFacings(slot).forEach((f) => {
+          const check = facingCheck(f, wantUpc);
+          out.products += 1;
+          if (check === "right") out.productsRight += 1;
+          if (check === "unidentified") out.unidentifiedProducts += 1;
+        });
+      });
+      return out;
+    }
+
+    // A bay is finished once every action that touches it has been played.
+    function bayProgress(bay) {
+      const touches = (step) => [step.bay, step.toLocation && step.toLocation.bay, step.fromLocation && step.fromLocation.bay]
+        .some((b) => b && normalizeBay(b) === String(bay));
+      let last = -1;
+      let left = 0;
+      state.steps.forEach((step, i) => {
+        if (!touches(step)) return;
+        last = i;
+        if (i >= state.stepIndex) left += 1;
+      });
+      return { done: state.stepIndex > last, left };
+    }
+
+    async function loadPlanogram(planogram) {
+      const planogramId = Number((planogram && planogram.id) || 0);
+      const seq = ++state.planogramSeq;
+      state.planogram = null;
+      state.planogramTook = null;
+      state.planogramMessage = "";
+      if (!planogramId) {
+        state.planogramStatus = "unavailable";
+        state.planogramMessage = "This task names no planogram, so there is nothing to compare against.";
+        renderComplianceCard();
+        return;
+      }
+      state.planogramStatus = "loading";
+      renderComplianceCard();
+      const creds = shelfCredentials();
+      try {
+        const res = await fetch(`${getApiBase()}/api/runner/shelf_reset/planogram`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            instance: state.instance,
+            planogram_id: planogramId,
+            username: creds.username.trim(),
+            password: creds.password,
+          }),
+        });
+        const data = await res.json();
+        if (seq !== state.planogramSeq) return;
+        if (data && data.status === "ready") {
+          state.planogram = data.places || {};
+          state.planogramTook = data.took_s || null;
+          state.planogramStatus = "ready";
+        } else {
+          state.planogramStatus = "unavailable";
+          state.planogramMessage = (data && data.message) || "The planogram could not be loaded.";
+        }
+      } catch (err) {
+        if (seq !== state.planogramSeq) return;
+        state.planogramStatus = "unavailable";
+        state.planogramMessage = "The planogram could not be loaded.";
+      }
+      renderComplianceCard();
+    }
+
+    function complianceTimingLine() {
+      const parts = [];
+      if (state.loadTimings && state.loadTimings.total_s) parts.push(`Task loaded in ${state.loadTimings.total_s}s`);
+      if (state.planogramTook) parts.push(`planogram read in ${state.planogramTook}s`);
+      return parts.length ? `<div class="cc-time">${parts.join(" · ")}</div>` : "";
+    }
+
+    function cropForUpc(upc) {
+      if (!state.cropNorm) {
+        state.cropNorm = {};
+        Object.entries(state.cropByUpc || {}).forEach(([raw, crop]) => {
+          const key = normUpc(raw);
+          if (key && !state.cropNorm[key]) state.cropNorm[key] = crop;
+        });
+      }
+      return state.cropNorm[upc] || null;
+    }
+
+    const CMP_MARK = { right: "✓", wrong: "✕", empty: "–", unidentified: "?", extra: "+" };
+
+    // A finished bay, place by place: the synthetic realogram after every action on the left, the planogram on the right.
+    function bayCompareHtml(bay) {
+      const plan = state.planogram || {};
+      const photos = state.bayPhotos || {};
+      const sheets = Object.keys(photos).map((b) =>
+        `--bay-img-${b}:url('${escapeText(String(photos[b].image).replace(/'/g, "%27"))}');`).join("");
+      const slotsHere = (state.slots || []).filter((s) => String(s.bay) === String(bay));
+      const slotByKey = new Map(slotsHere.map((s) => [placeKeyOf(s), s]));
+      const shelves = new Map();
+      const addPlace = (shelf, order) => {
+        const key = Number(shelf);
+        if (!shelves.has(key)) shelves.set(key, new Set());
+        shelves.get(key).add(Number(order));
+      };
+      slotsHere.forEach((s) => addPlace(s.shelf, s.position));
+      Object.keys(plan).forEach((key) => {
+        const [b, shelf, order] = key.split("|");
+        if (b === String(bay)) addPlace(shelf, order);
+      });
+      const rows = [...shelves.keys()].sort((a, b) => b - a).map((shelf) => {
+        const orders = [...shelves.get(shelf)].sort((a, b) => a - b);
+        const left = [];
+        const right = [];
+        orders.forEach((order) => {
+          const key = `${bay}|${shelf}|${order}`;
+          const want = plan[key];
+          const wantUpc = normUpc(want && want.upc);
+          const slot = slotByKey.get(key);
+          const here = slot ? presentFacings(slot) : [];
+          let status;
+          if (!wantUpc) status = here.length ? "extra" : "none";
+          else status = slot ? placeCheck(slot, wantUpc) : "empty";
+          const shown = here.find((f) => facingCheck(f, wantUpc) === "unidentified")
+            || here.find((f) => facingCheck(f, wantUpc) === "wrong") || here[0];
+          const inner = shown
+            ? (shown.crop ? cropImageHtml(shown.crop, 0.75, false) : `<span class="synth-name">${escapeText(shown.label || "")}</span>`)
+            : "";
+          const count = here.length > 1 ? `<span class="cmp-count">×${here.length}</span>` : "";
+          const place = `Bay ${bay} · Shelf ${shelf} · Position ${order}`;
+          const now = here.length ? [...new Set(here.map((f) => f.label || "Unidentified product"))].join(" + ") : "empty";
+          const tip = [place, `Realogram: ${now}`, wantUpc ? `Planogram: ${want.name || want.upc}` : "Not on the planogram"].join("\n");
+          left.push(`<div class="cmp-tile ${status}" title="${escapeText(tip)}"><div class="synth-in">${inner}</div>${count}<i class="cmp-pos">${order}</i><span class="cmp-mark">${CMP_MARK[status] || ""}</span></div>`);
+          let planned = "";
+          if (wantUpc) {
+            const crop = cropForUpc(wantUpc);
+            planned = crop
+              ? cropImageHtml(crop, 0.75, false)
+              : `<span class="synth-name">${escapeText(want.name || want.upc)}</span>${want.image
+                ? `<img class="cmp-img" loading="lazy" alt="" src="${escapeText(want.image)}" onload="this.classList.add('ok')" onerror="this.remove()">` : ""}`;
+          }
+          const planTip = wantUpc ? `${place}\n${want.name || ""} · UPC ${want.upc}` : `${place}\nNothing is planned here`;
+          right.push(`<div class="cmp-tile plan ${wantUpc ? status : "none"}" title="${escapeText(planTip)}"><div class="synth-in">${planned}</div><i class="cmp-pos">${order}</i></div>`);
+        });
+        return `<div class="cmp-cell realo" style="--n:${orders.length}">${left.join("")}</div>
+          <div class="cmp-spine"><b>S${shelf}</b></div>
+          <div class="cmp-cell plano" style="--n:${orders.length}">${right.join("")}</div>`;
+      }).join("");
+      return `<div class="cmp-scroll"><div class="cmp-body${state.cmpBig ? " big" : ""}" style="${sheets}">
+        <div class="cmp-h realo">Synthetic realogram <small>after all actions</small></div><div class="cmp-spine"></div>
+        <div class="cmp-h plano">Planogram <small>what should be there</small></div>${rows}</div></div>`;
+    }
+
+    function comparePanelHtml(bay) {
+      const c = planogramCheck(bay);
+      return `<div class="cmp">
+        <div class="cmp-head"><b>Bay ${escapeText(bay)}</b> · all actions played · <b>${c.right}</b> of ${c.places} places right
+          <span class="cc-bay-detail">${c.wrong} wrong · ${c.empty} empty · ${c.unidentified} unidentified</span>
+          <button type="button" class="cc-chip" onclick="toggleCompareSize()">${state.cmpBig ? "Smaller tiles" : "Larger tiles"}</button></div>
+        ${bayCompareHtml(bay)}
+        <div class="cmp-legend"><span><i class="right"></i>✓ same as planogram</span><span><i class="wrong"></i>✕ other product (planogram product on the right)</span>
+          <span><i class="empty"></i>– empty</span><span><i class="unidentified"></i>? unidentified</span><span><i class="extra"></i>+ not on the planogram</span></div>
+      </div>`;
+    }
+
+    function toggleCompareSize() {
+      state.cmpBig = !state.cmpBig;
+      renderComplianceCard();
+    }
+
+    function setCompareBay(bay) {
+      state.compareBay = String(bay);
+      renderComplianceCard();
+    }
+
+    function renderComplianceCard() {
+      const card = document.getElementById("compliance-card");
+      if (!card) return;
+      const bays = [...new Set((state.slots || []).map((s) => String(s.bay)))].sort((a, b) => Number(a) - Number(b));
+      if (!state.backendMode || !bays.length) {
+        card.hidden = true;
+        return;
+      }
+      card.hidden = false;
+      if (state.planogramStatus !== "ready") {
+        const note = state.planogramStatus === "loading"
+          ? "Loading the planogram to compare against…"
+          : (state.planogramMessage || "Planogram comparison is not available for this task.");
+        card.innerHTML = `<div class="cc-head"><strong>Planogram check</strong></div><div class="cc-note">${escapeText(note)}</div>${complianceTimingLine()}`;
+        return;
+      }
+      const progress = new Map(bays.map((bay) => [bay, bayProgress(bay)]));
+      // A bay whose last action has just been played opens its comparison; the first draw of a task only remembers.
+      if (!state.bayDone) state.bayDone = {};
+      bays.forEach((bay) => {
+        const done = progress.get(bay).done;
+        if (state.bayDoneReady && done && !state.bayDone[bay]) state.compareBay = bay;
+        state.bayDone[bay] = done;
+      });
+      state.bayDoneReady = true;
+      if (state.compareBay && !(progress.get(state.compareBay) || {}).done) state.compareBay = null;
+      const finished = state.steps.length > 0 && state.stepIndex >= state.steps.length;
+      const chips = bays.map((bay) => {
+        const p = progress.get(bay);
+        if (!p.done) return `<span class="cc-chip waiting" title="Compared with the planogram after this bay's last action">Bay ${escapeText(bay)} · ${p.left} left</span>`;
+        const c = planogramCheck(bay);
+        return `<button type="button" class="cc-chip done${state.compareBay === bay ? " on" : ""}" onclick="setCompareBay('${escapeText(bay)}')">Bay ${escapeText(bay)} · ${c.right} of ${c.places} right</button>`;
+      }).join("");
+      let final = "";
+      if (finished) {
+        const task = planogramCheck(null);
+        const pct = task.places ? Math.round((100 * task.right) / task.places) : 0;
+        final = `<div class="cc-task"><b>All bays done:</b> <b>${task.right}</b> of ${task.places} places right (${pct}%) · <b>${task.productsRight}</b> of ${task.products} products in the right place · <b>${task.unidentifiedProducts}</b> unidentified</div>`;
+      }
+      const anyDone = bays.some((bay) => progress.get(bay).done);
+      const panel = state.compareBay
+        ? comparePanelHtml(state.compareBay)
+        : `<div class="cc-note">${anyDone ? "Pick a finished bay to compare it with the planogram." : "A bay is compared with the planogram once its last action is played."}</div>`;
+      card.innerHTML = `
+        <div class="cc-head"><strong>Planogram check</strong></div>
+        ${final}
+        <div class="cc-chips">${chips}</div>
+        ${panel}
+        ${complianceTimingLine()}`;
     }
 
     // Master Render Method
@@ -3569,6 +4143,9 @@
 
       // 5. Rule flags, with the one for the step on screen marked
       renderRuleFlags();
+
+      // 6. Planogram check for each bay and the whole task
+      renderComplianceCard();
     }
 
     function updateExecutiveKPIsAndComparison() {
@@ -3730,8 +4307,13 @@
       if (compact) {
         return flags.map((flag) => `<div title="${flag.message.replace(/"/g, '&quot;')}" style="font-size:9.5px; color:#f87171; font-weight:800;">🚩 ${flag.title}</div>`).join("");
       }
-      // The phone shows the rule and why in one short line. The full message is in Action details.
-      return flags.map((flag) => `<div title="${escapeText(flag.message)}" style="margin-top:4px; padding:4px 6px; border-radius:6px; background:rgba(248,113,113,0.14); border:1px solid rgba(248,113,113,0.5); color:#fecaca; font-size:10.5px; font-weight:700; white-space:normal; font-family:'DM Sans',sans-serif; line-height:1.35;">🚩 ${escapeText(flag.title)}<div style="font-weight:500;">${escapeText(flag.why || flag.rule || flag.message)}</div></div>`).join("");
+      // One box, one short line per problem. The full message is in the tooltip and in "More details".
+      const lines = flags.map((flag) => {
+        const full = String(flag.why || flag.rule || flag.message || "");
+        const short = full.split(/(?<=[.!?])\s/)[0];
+        return `<div title="${escapeText(flag.message)}">• <b>${escapeText(flag.title)}</b>${short && short !== flag.title ? `: ${escapeText(short)}` : ""}</div>`;
+      }).join("");
+      return `<div class="attention-box"><div class="attention-title">🚩 Needs attention</div>${lines}</div>`;
     }
 
     function compactSlot(location) {
@@ -3829,13 +4411,17 @@
         const inHand = productsInHand();
         banner.classList.toggle("visible", inHand.length > 0);
         if (inHand.length) {
-          const holds = inHand.filter(({ step }) => step.hold).length;
-          badgeEl.textContent = holds === inHand.length
-            ? `Holding ${holds} to make room`
-            : (holds ? `${inHand.length} picked up · ${holds} held to make room` : `${inHand.length} set aside`);
-          nameEl.innerHTML = `<div class="holding-list">${inHand.map(({ step, placeAt }) =>
-            `<div>${step.hold ? "✋" : "📦"} <strong>${escapeText(step.item || "Product")}</strong> → ${escapeText(destinationText(step))}${placeAt >= 0 ? ` · step ${placeAt + 1}` : " · no put-back step"}</div>`
-          ).join("")}</div>`;
+          // Soonest put-back first; the banner lists three and counts the rest.
+          const soon = [...inHand].sort((x, y) => (x.placeAt < 0) - (y.placeAt < 0) || x.placeAt - y.placeAt);
+          const short = (text) => (text.length > 30 ? `${text.slice(0, 28)}…` : text);
+          const place = (step) => { const to = step.toLocation || {}; return to.bay != null && to.bay !== "" ? `B${to.bay} S${to.shelf} P${to.position}` : "?"; };
+          const line = ({ step, placeAt }) =>
+            `${step.hold ? "✋" : "📦"} ${short(step.item || "Product")} → ${place(step)}${placeAt >= 0 ? ` · step ${placeAt + 1}` : " · no put-back"}`;
+          const nextBack = soon.find((e) => e.placeAt >= 0);
+          const held = inHand.filter(({ step }) => step.hold).length;
+          badgeEl.textContent = `${inHand.length} set aside${held ? ` (${held} held to make room)` : ""}${nextBack ? ` · next put-back at step ${nextBack.placeAt + 1}` : ""}`;
+          nameEl.innerHTML = `<div class="holding-list">${soon.slice(0, 3).map((e) => `<div>${escapeText(line(e))}</div>`).join("")}${
+            soon.length > 3 ? `<div class="holding-more" title="${escapeText(soon.map(line).join("\n"))}">+${soon.length - 3} more (hover to list)</div>` : ""}</div>`;
           whenEl.textContent = "";
         }
       } else if (state.heldItem) {
@@ -4087,7 +4673,7 @@
             const done = step.already_handled
               ? `<div class="hold-note">Already done on the phone (${escapeText(step.state || "handled")}). The phone no longer lists it; it is kept here so the plan can be checked.</div>`
               : "";
-            const extra = `${done}${holdNoteHtml(step)}${movementBadge(step.movement)}${ruleFlagsHtml(step, false)}`;
+            const extra = `${alreadyGoneHtml(step)}${done}${holdNoteHtml(step)}${movementBadge(step.movement)}${ruleFlagsHtml(step, false)}${targetCheckHtml(step)}`;
             rawName.style.display = extra ? "block" : "none";
             rawName.innerHTML = extra;
           }
@@ -4191,13 +4777,13 @@
       return Array.from(new Set(bays)).slice(0, 2);
     }
 
-    // Give every slot the product image the bay photo shows at that place (the biggest box there),
-    // and remember one image per UPC for products that come from elsewhere.
+    // Give every place one facing per product box the bay photo shows there, top to bottom, each with its
+    // own image, and remember one image per UPC for products that come from elsewhere.
     function attachProductImages() {
       const photos = state.bayPhotos || {};
       state.cropByUpc = {};
-      state.heldCrops = {};
-      const area = (item) => (item.box[2] - item.box[0]) * (item.box[3] - item.box[1]);
+      state.cropNorm = null;
+      state.heldFacings = {};
       Object.keys(photos).forEach((bay) => {
         (photos[bay].items || []).forEach((item) => {
           if (item.upc && !state.cropByUpc[item.upc]) state.cropByUpc[item.upc] = cropOfItem(bay, item);
@@ -4206,19 +4792,27 @@
       state.slots.forEach((slot) => {
         const loc = parseLocation(slot, slot.id);
         const bay = normalizeBay(slot.bay || loc.bay || "1");
-        const photo = photos[bay] || photos[String(parseInt(bay, 10))];
-        const here = photo ? (photo.items || []).filter((item) => item.shelf === String(loc.shelf) && item.position === String(loc.position)) : [];
-        const best = here.reduce((m, item) => (!m || area(item) > area(m) ? item : m), null);
-        slot.crop = best ? cropOfItem(photo === photos[bay] ? bay : String(parseInt(bay, 10)), best) : null;
-        const box = best ? best.box : null;
-        slot.aspect = box ? Math.min(2.2, Math.max(0.3, (box[2] - box[0]) / (box[3] - box[1]))) : 0.75;
-        slot.identified = false;
+        const photoBay = photos[bay] ? bay : String(parseInt(bay, 10));
+        const photo = photos[photoBay];
+        const here = photo ? (photo.items || [])
+          .filter((item) => item.shelf === String(loc.shelf) && item.position === String(loc.position))
+          .sort((a, b) => a.box[1] - b.box[1] || a.box[0] - b.box[0]) : [];
+        slot.box = here.length ? [Math.min(...here.map((i) => i.box[0])), Math.min(...here.map((i) => i.box[1])),
+          Math.max(...here.map((i) => i.box[2])), Math.max(...here.map((i) => i.box[3]))] : null;
+        slot.aspect = slot.box ? Math.min(2.2, Math.max(0.3, (slot.box[2] - slot.box[0]) / (slot.box[3] - slot.box[1]))) : 0.75;
+        slot.facings = here.length
+          ? here.map((item, n) => ({ id: `${slot.id}#${n}`, label: item.label, upc: item.upc || "", type: item.type || "",
+              crop: cropOfItem(photoBay, item), box: item.box, identified: false }))
+          : (slot.current ? [{ id: `${slot.id}#0`, label: slot.current, upc: slot.upc || "", type: "", crop: null, box: null, identified: false }] : []);
+        syncSlot(slot);
       });
       state.initialSlots = JSON.parse(JSON.stringify(state.slots));
       state.manual = [];
       state.identifyUpc = {};
       state.selectedSlot = null;
+      state.selectedFacing = null;
       state.pendingMove = null;
+      state.pendingFacing = null;
     }
 
     function cropOfItem(bay, item) {
@@ -4233,24 +4827,27 @@
 
     // A synthetic shelf per bay: every place the scan found, in its shelf and position order, showing the
     // product image cut from the bay photo. Steps move, remove and add these images.
+    // A product cut from its bay photo, sized to fit a tile of the given width / height ratio.
+    function cropImageHtml(crop, aspect, faded) {
+      const photo = (state.bayPhotos || {})[crop.bay];
+      if (!photo) return "";
+      const [x0, y0, x1, y1] = crop.box;
+      const bw = x1 - x0;
+      const bh = y1 - y0;
+      const ratio = bw / bh;
+      const widthPct = ratio > aspect ? 100 : (ratio / aspect) * 100;
+      const heightPct = ratio > aspect ? (aspect / ratio) * 100 : 100;
+      const px = photo.width > bw ? (x0 / (photo.width - bw)) * 100 : 0;
+      const py = photo.height > bh ? (y0 / (photo.height - bh)) * 100 : 0;
+      return `<span class="synth-img${faded ? " faded" : ""}" style="width:${widthPct}%; height:${heightPct}%;
+        background-image:var(--bay-img-${crop.bay}); background-size:${(photo.width / bw) * 100}% ${(photo.height / bh) * 100}%;
+        background-position:${px}% ${py}%;"></span>`;
+    }
+
     function synthRackHtml(bays, marks, query) {
       const photos = state.bayPhotos || {};
-      const rowHeight = bays.length > 1 ? 46 : 66;
-      const tileImage = (crop, aspect, faded) => {
-        const photo = photos[crop.bay];
-        if (!photo) return "";
-        const [x0, y0, x1, y1] = crop.box;
-        const bw = x1 - x0;
-        const bh = y1 - y0;
-        const ratio = bw / bh;
-        const widthPct = ratio > aspect ? 100 : (ratio / aspect) * 100;
-        const heightPct = ratio > aspect ? (aspect / ratio) * 100 : 100;
-        const px = photo.width > bw ? (x0 / (photo.width - bw)) * 100 : 0;
-        const py = photo.height > bh ? (y0 / (photo.height - bh)) * 100 : 0;
-        return `<span class="synth-img${faded ? " faded" : ""}" style="width:${widthPct}%; height:${heightPct}%;
-          background-image:var(--bay-img-${crop.bay}); background-size:${(photo.width / bw) * 100}% ${(photo.height / bh) * 100}%;
-          background-position:${px}% ${py}%;"></span>`;
-      };
+      const rowHeight = bays.length > 1 ? 56 : 96;
+      const tileImage = cropImageHtml;
       // Every bay's photo, because a product moved here from another bay is cut from that bay's photo.
       const sheets = Object.keys(photos).map((bay) =>
         `--bay-img-${bay}:url('${escapeText(String(photos[bay].image).replace(/'/g, "%27"))}');`).join("");
@@ -4270,7 +4867,8 @@
             const aspect = slot.aspect || 0.75;
             const classes = ["synth-tile"];
             const id = slot.id;
-            if (state.selectedSlot === id) classes.push("selected");
+            const facings = slot.facings || [];
+            const here = presentFacings(slot);
             if (state.pendingMove === id) classes.push("pending");
             if (marks.sourceSlots.has(id)) classes.push("from");
             if (marks.targetSlots.has(id)) classes.push("to");
@@ -4278,29 +4876,64 @@
             else if (marks.blockedDestinations.has(id)) classes.push("blocked");
             if (marks.keptOkSlots.has(id)) classes.push("kept");
             if (marks.heldPlaces.has(id)) classes.push("held");
-            const unidentified = !slot.identified && ((slot.crop && slot.crop.type === "unidentified")
-              || /unidentified/i.test(String(slot.current || "")));
-            if (unidentified) classes.push("unidentified");
-            if (slot.identified) classes.push("identified");
-            if (query && ((slot.current || "").toLowerCase().includes(query) || (slot.crop && String(slot.crop.upc || "").includes(query)))) classes.push("hit");
-            let inner;
-            if (slot.current && slot.crop) inner = tileImage(slot.crop, aspect, false);
-            else if (slot.current) inner = `<span class="synth-name">${escapeText(slot.current)}</span>`;
-            else if (slot.gap) {
-              classes.push("hole", `hole-${slot.gap}`);
-              inner = `<span class="synth-hole">${{ removed: "✕", set_aside: "SA", moved: "→" }[slot.gap] || ""}</span>`;
-            } else classes.push("empty");
-            const chip = marks.sourceSlots.has(id) ? `<span class="synth-chip from">FROM</span>`
-              : (marks.targetSlots.has(id) ? `<span class="synth-chip to">TO</span>` : "");
-            const badge = unidentified ? `<span class="synth-badge bad">?</span>` : (slot.identified ? `<span class="synth-badge ok">✓</span>` : "");
-            const gapText = { removed: "Removed, the place is empty", set_aside: "Set aside, the place is empty", moved: "Moved away, the place is empty" }[slot.gap];
-            const tip = [`Bay ${bay} · Shelf ${shelf} · Position ${loc.position}`, `Now: ${slot.current || gapText || "Empty"}`,
-              `Should be: ${slot.target || "None"}`,
-              unidentified ? "Unidentified in the before photo" : "",
+            if (facings.some((f) => marks.focusFacings.has(f.id))) classes.push("focus");
+            if (query && here.some((f) => String(f.label || "").toLowerCase().includes(query) || String(f.upc || "").includes(query))) classes.push("hit");
+            if (!facings.length) classes.push("empty");
+            else if (!here.length) classes.push("hole");
+            const place = `Bay ${bay} · Shelf ${shelf} · Position ${loc.position}`;
+            // Facings sit where the photo boxes put them; a stack with a facing from elsewhere is split evenly.
+            const box = slot.box;
+            const boxed = box && facings.every((f) => f.box);
+            const [bx0, by0, bx1, by1] = box || [0, 0, 1, 1];
+            const facingHtml = (f) => {
+              const fc = ["synth-f"];
+              let style = "";
+              let rectAspect = aspect;
+              if (boxed) {
+                const [x0, y0, x1, y1] = f.box;
+                const w = (x1 - x0) / (bx1 - bx0);
+                const h = (y1 - y0) / (by1 - by0);
+                style = `left:${((x0 - bx0) / (bx1 - bx0)) * 100}%; top:${((y0 - by0) / (by1 - by0)) * 100}%; width:${w * 100}%; height:${h * 100}%;`;
+                rectAspect = (w / h) * aspect;
+              } else {
+                rectAspect = aspect * facings.length;
+              }
+              let inner;
+              if (f.gap) {
+                fc.push("hole", `hole-${f.gap}`);
+                inner = `<span class="synth-hole">${{ removed: "✕", set_aside: "SA", moved: "→" }[f.gap] || ""}</span>`;
+              } else if (f.crop) {
+                inner = tileImage(f.crop, rectAspect, false);
+              } else {
+                fc.push(f.fresh ? "fresh" : "named");
+                inner = `<span class="synth-name">${f.fresh ? "<b>New stock</b>" : ""}${escapeText(f.label || "")}</span>`;
+              }
+              const unidentified = !f.gap && isUnidentifiedFacing(f) && !f.identified;
+              if (unidentified) fc.push("unid");
+              if (!f.gap && f.identified) fc.push("idf");
+              if (marks.focusFacings.has(f.id)) fc.push("on");
+              if (state.selectedFacing === f.id && !marks.focusFacings.has(f.id)) fc.push("sel");
+              if (state.pendingFacing === f.id) fc.push("pending");
+              const badge = unidentified ? `<span class="synth-badge bad">?</span>` : (!f.gap && f.identified ? `<span class="synth-badge ok">✓</span>` : "");
+              const tip = [place,
+                f.gap ? `${f.label || "Product"}: ${GAP_WORDS[f.gap] || "gone"}${f.goneBy === "hand" ? " by hand" : ""} at step ${f.goneAt}, the place is empty`
+                  : `${f.label || "Product"}${f.upc ? ` · UPC ${f.upc}` : ""}`,
+                !f.gap && f.fresh ? "New stock: the before photo has no picture of it" : "",
+                unidentified ? "Unidentified in the before photo" : "",
+                !f.gap && f.identified ? `Identified${f.identifiedUpc ? ` as UPC ${f.identifiedUpc}` : ""}` : "",
+                `Should be: ${slot.target || "None"}`].filter(Boolean).join("\n");
+              return `<span class="${fc.join(" ")}" style="${style}" title="${escapeText(tip)}"
+                onclick="event.stopPropagation(); synthTap('${id}', '${escapeText(f.id)}')">${inner}${badge}</span>`;
+            };
+            const tip = [place, `Now: ${slot.current || "Empty"}`, `Should be: ${slot.target || "None"}`,
               marks.blockedDestinations.has(id) ? `Taken when step ${marks.blockedDestinations.get(id).join(", ")} needs it` : "",
-              marks.keptOkSlots.has(id) ? "Marked OK, kept" : ""].filter(Boolean).join("\n");
+              marks.keptOkSlots.has(id) ? "Marked OK, kept" : "",
+              marks.targetSlots.has(id) && marks.toCheck ? marks.toCheck.text : ""].filter(Boolean).join("\n");
+            const chip = marks.sourceSlots.has(id) ? `<span class="synth-chip from">FROM</span>`
+              : (marks.targetSlots.has(id)
+                ? `<span class="synth-chip to ${marks.toCheck ? marks.toCheck.kind : ""}">TO${marks.toCheck && marks.toCheck.kind !== "ok" ? ` · ${marks.toCheck.short}` : ""}</span>` : "");
             return `<div class="${classes.join(" ")}" data-slot="${escapeText(id)}" onclick="synthTap('${id}')" title="${escapeText(tip)}"
-              style="flex:0 0 ${(aspect / total) * 100}%; aspect-ratio:${aspect};"><div class="synth-in">${inner || ""}<i class="synth-pos">${escapeText(loc.position)}</i>${badge}</div>${chip}</div>`;
+              style="flex:0 0 ${(aspect / total) * 100}%; aspect-ratio:${aspect};"><div class="synth-in"><div class="synth-stack${boxed ? "" : " flow"}">${facings.map(facingHtml).join("")}</div><i class="synth-pos">${escapeText(loc.position)}</i></div>${chip}</div>`;
           }).join("");
           return `<div class="synth-shelf"><span class="synth-shelf-label">S${shelf}</span>
             <div class="synth-row" style="max-width:${Math.round(total * rowHeight)}px;">${tiles}</div></div>`;
@@ -4308,21 +4941,26 @@
         return `<div class="synth-bay"><div class="mini-bay-title">Bay ${escapeText(bay)}</div>${rows}</div>`;
       }).join("");
       const selected = state.selectedSlot && slotById(state.selectedSlot);
+      const selectedFacing = selected ? presentFacings(selected).find((f) => f.id === state.selectedFacing) : null;
       const pending = state.pendingMove && slotById(state.pendingMove);
+      const pendingFacing = pending ? presentFacings(pending).find((f) => f.id === state.pendingFacing) : null;
+      const activeStep = state.steps[state.stepIndex];
+      // The step's own name for the facing it works on, such as "Unidentified Product (Action #…)".
+      const facingName = (f) => (f && marks.focusFacings.has(f.id) && activeStep && activeStep.item) || (f && f.label) || "";
       const last = (state.manual || []).slice(-1)[0];
       const bar = `<div class="manual-bar">${pending
-          ? `<span>Move <b>${escapeText(pending.current || "")}</b> from ${escapeText(placeLabel(state.pendingMove))}: tap an empty place.</span>
+          ? `<span>Move <b>${escapeText(facingName(pendingFacing) || pending.current || "")}</b> from ${escapeText(placeLabel(state.pendingMove))}: tap an empty place.</span>
              <button type="button" onclick="cancelManual()">Cancel</button>`
           : (selected
-            ? `<span><b>${escapeText(selected.current || "Empty place")}</b> · ${escapeText(placeLabel(state.selectedSlot))}</span>
-               ${selected.current ? `<button type="button" onclick="manualRemove()">Remove</button><button type="button" onclick="manualMoveStart()">Move…</button>` : ""}
+            ? `<span><b>${escapeText(facingName(selectedFacing) || (presentFacings(selected).length ? "Tap a product in this place" : "Empty place"))}</b> · ${escapeText(placeLabel(state.selectedSlot))}</span>
+               ${selectedFacing ? `<button type="button" onclick="manualRemove()">Remove</button><button type="button" onclick="manualMoveStart()">Move…</button>` : ""}
                <button type="button" onclick="cancelManual()">Close</button>`
-            : `<span class="manual-hint">Tap a place to remove or move its product by hand.</span>`)}
+            : `<span class="manual-hint">Tap a product to remove or move it by hand.</span>`)}
         ${state.manualNote ? `<span class="manual-note">${escapeText(state.manualNote)}</span>` : ""}
         ${last && last.text ? `<span class="manual-last">Last: ${escapeText(last.text)}</span>` : ""}</div>`;
       return `${bar}<div class="synth-rack${bays.length > 1 ? " multi" : ""}" id="synth-rack" style="${sheets}">${bayHtml}<svg class="move-arrow-layer" aria-hidden="true"></svg></div>
         <div class="mini-legend"><span><i class="f"></i>FROM</span><span><i class="t"></i>TO</span><span>? unidentified</span><span>✓ identified</span>
-          <span>✕ removed hole</span><span>SA set aside hole</span><span>→ moved hole</span><span>⛔ taken when needed</span></div>`;
+          <span>✕ removed hole</span><span>SA set aside hole</span><span>→ moved hole</span><span>New stock: no photo</span><span>⛔ taken when needed</span></div>`;
     }
 
     function slotById(id) {
@@ -4335,63 +4973,82 @@
       return `Bay ${loc.bay ?? "?"} · Shelf ${loc.shelf ?? "?"} · Position ${loc.position ?? "?"}`;
     }
 
-    // Tap a place to select it. With a move pending, the next tap picks where the product goes.
-    function synthTap(id) {
+    // Tap a product to select it. With a move pending, the next tap picks the place it goes to.
+    function synthTap(id, facingId) {
       if (state.pendingMove) {
         manualMove(state.pendingMove, id);
         return;
       }
-      state.selectedSlot = state.selectedSlot === id ? null : id;
+      const same = state.selectedSlot === id && (state.selectedFacing || null) === (facingId || null);
+      state.selectedSlot = same ? null : id;
+      state.selectedFacing = same ? null : (facingId || null);
+      state.manualNote = "";
       render();
     }
 
     function cancelManual() {
       state.pendingMove = null;
+      state.pendingFacing = null;
       state.selectedSlot = null;
+      state.selectedFacing = null;
       state.manualNote = "";
       render();
     }
 
     function manualMoveStart() {
-      if (!state.selectedSlot) return;
+      if (!state.selectedSlot || !state.selectedFacing) return;
       state.pendingMove = state.selectedSlot;
+      state.pendingFacing = state.selectedFacing;
       state.selectedSlot = null;
+      state.selectedFacing = null;
       render();
+    }
+
+    function selectedFacingName(slot, facingId) {
+      const f = presentFacings(slot).find((x) => x.id === facingId);
+      const step = state.steps[state.stepIndex];
+      const own = f && step && step.slotId === slot.id && facingsForStep(step, slot).some((x) => x.id === f.id);
+      return (own && step.item) || (f && f.label) || "";
     }
 
     function manualRemove() {
       const id = state.selectedSlot;
       const slot = id && slotById(id);
-      if (!slot || !slot.current) return;
-      commitManual({ at: state.stepIndex, kind: "remove", slotId: id,
-        text: `Removed ${slot.current} at ${placeLabel(id)}` });
+      if (!slot || !presentFacings(slot).some((f) => f.id === state.selectedFacing)) return;
+      commitManual({ at: state.stepIndex, kind: "remove", slotId: id, facingId: state.selectedFacing,
+        text: `Removed ${selectedFacingName(slot, state.selectedFacing)} at ${placeLabel(id)}` });
     }
 
     function manualMove(fromId, toId) {
       const from = slotById(fromId);
       const to = slotById(toId);
+      const facingId = state.pendingFacing;
       state.pendingMove = null;
+      state.pendingFacing = null;
       state.selectedSlot = null;
-      if (!from || !from.current || !to || fromId === toId) {
+      state.selectedFacing = null;
+      if (!from || !presentFacings(from).some((f) => f.id === facingId) || !to || fromId === toId) {
         render();
         return;
       }
-      if (to.current) {
+      if (presentFacings(to).length) {
         state.manualNote = `${placeLabel(toId)} already holds a product. Pick an empty place.`;
         render();
         return;
       }
-      commitManual({ at: state.stepIndex, kind: "move", slotId: fromId, toSlotId: toId,
-        text: `Moved ${from.current} from ${placeLabel(fromId)} to ${placeLabel(toId)}` });
+      commitManual({ at: state.stepIndex, kind: "move", slotId: fromId, toSlotId: toId, facingId,
+        text: `Moved ${selectedFacingName(from, facingId)} from ${placeLabel(fromId)} to ${placeLabel(toId)}` });
     }
 
     function commitManual(m) {
       state.manualNote = "";
       pushHistory();
       state.manual = [...(state.manual || []), m];
-      applyManual(m);
+      applyManual(m, state.manual.length - 1);
       state.selectedSlot = null;
+      state.selectedFacing = null;
       state.pendingMove = null;
+      state.pendingFacing = null;
       saveSession();
       render();
     }
@@ -4521,7 +5178,7 @@
           <div class="bay-photo">
             <div class="bay-photo-title">Bay ${escapeText(bay)} · before photo${note ? ` <b class="bay-photo-note">${escapeText(note)}</b>` : ""}</div>
             ${zoom}
-            <div class="bay-photo-frame" style="aspect-ratio:${w} / ${h}; width:min(100%, calc(${zoom ? 38 : (bays.length > 1 ? 52 : 60)}vh * ${w / h}));">
+            <div class="bay-photo-frame" style="aspect-ratio:${w} / ${h}; width:min(100%, calc(${zoom ? 38 : (bays.length > 1 ? 52 : 60)} * var(--vh-unit, 1vh) * ${w / h}));">
               ${frame(w / 40, 3)}
             </div>
           </div>`;
@@ -4571,6 +5228,11 @@
         if (look) blockedBadges.set(step.toSlotId, look.text);
       });
 
+      const toCheck = activeStep ? targetCheck(activeStep) : null;
+      const focusFacings = new Set();
+      if (activeStep && activeStep.slotId) {
+        facingsForStep(activeStep, slotById(activeStep.slotId)).forEach((f) => focusFacings.add(f.id));
+      }
       if (activeStep) {
         if (activeStep.slotId) sourceSlots.add(activeStep.slotId);
         if (activeStep.toSlotId && activeStep.toSlotId !== activeStep.slotId) {
@@ -4688,7 +5350,7 @@
           ? stepBays
           : (state.activeBayFilter === "ALL" || state.activeBayFilter === "STEP" ? bays : [state.activeBayFilter]);
         rackContainer.innerHTML = blockerBannerForSynth(blockingDetails, state.stepIndex)
-          + synthRackHtml(synthBays, { sourceSlots, targetSlots, blockingSlots, blockedDestinations, keptOkSlots, heldPlaces }, q);
+          + synthRackHtml(synthBays, { sourceSlots, targetSlots, blockingSlots, blockedDestinations, keptOkSlots, heldPlaces, focusFacings, toCheck }, q);
         document.getElementById("planogram-stats-pill").textContent = `${synthBays.length} bay${synthBays.length === 1 ? "" : "s"}`;
         requestAnimationFrame(() => drawGridArrow(activeStep, "synth-rack"));
         return;
@@ -4883,7 +5545,7 @@
         const hold = step.hold;
         const holdText = !hold ? ""
           : hold.role === "pick"
-            ? `Hold to make room: keep it in hand and put it back at ${hold.place_at}${hold.place_step ? ` at step ${hold.place_step}` : ""}.${hold.makes_room_for ? ` Its spot goes to ${hold.makes_room_for}${hold.makes_room_step ? ` at step ${hold.makes_room_step}` : ""}.` : ""} `
+            ? `Hold in hand to make room${hold.makes_room_for ? ` for ${hold.makes_room_for}${hold.makes_room_step ? ` (step ${hold.makes_room_step})` : ""}` : ""}, then put it back at ${hold.place_at}${hold.place_step ? ` at step ${hold.place_step}` : ""}. `
             : `Put back the product held since ${hold.pick_step ? `step ${hold.pick_step}` : "an earlier step"} (picked from ${hold.pick_from}). `;
         document.getElementById("plain-rationale-text").textContent = `${holdText}${sequenceText}${meaning}${reason}${movementText}`;
         const fromLoc = step.fromLocation;
@@ -5087,6 +5749,55 @@
       return Boolean(step && step.target_occupancy && step.target_occupancy.blocking);
     }
 
+    // What the associate meets at the place a step puts a product down: free (and who left it), or still taken.
+    // A set aside is judged by the step that puts its product back.
+    const LEFT_BY = { remove: "removed", set_aside: "set aside", move_to_bay: "moved to another bay", fix_in_bay: "moved inside the bay" };
+    function targetCheck(step) {
+      if (!state.backendMode || !step) return null;
+      let at = step;
+      let lead = "";
+      const role = stepRole(step);
+      if (role === "set_aside") {
+        const from = state.steps.indexOf(step);
+        at = state.steps.find((o, i) => i > from && o.type === "add_to_shelf" && String(o.id) === String(step.id));
+        if (!at) return null;
+        lead = `Put back at step ${state.steps.indexOf(at) + 1}: `;
+      } else if (!["fix_in_bay", "move_to_bay", "add_to_shelf", "restock"].includes(role)) {
+        return null;
+      }
+      const occ = at.target_occupancy;
+      if (!occ || !at.toLocation) return null;
+      const place = destinationText(at);
+      const who = `${occ.occupant_product || "Another product"}${occ.occupant_upc ? ` (UPC ${occ.occupant_upc})` : ""}`;
+      if (occ.status === "kept_ok") return { kind: "ok", short: "OK", text: `${lead}${who} stays at ${place} (marked OK).` };
+      if (occ.status === "occupied_cleared_later") {
+        return { kind: "taken", short: "taken", text: `${lead}${who} still stands at ${place}. It only leaves at step ${occ.cleared_at_step}, after this one.` };
+      }
+      if (occ.blocking) {
+        return { kind: "taken", short: "taken", text: `${lead}${who} still stands at ${place}, and no step takes it away before this one.` };
+      }
+      if (occ.cleared_at_step) {
+        return { kind: "free", short: "free", text: `${lead}${place} is free: ${occ.cleared_product || "the product"} was ${LEFT_BY[occ.cleared_by_role] || "taken away"} at step ${occ.cleared_at_step}.` };
+      }
+      return { kind: "free", short: "free", text: `${lead}${place} is empty.` };
+    }
+
+    function targetCheckHtml(step) {
+      const check = targetCheck(step);
+      if (!check) return "";
+      return `<div class="target-check ${check.kind}">${{ free: "✓", taken: "✗", ok: "•" }[check.kind]} ${escapeText(check.text)}</div>`;
+    }
+
+    // A step that picks a product its place no longer holds says which step, or which hand action, took it.
+    function alreadyGoneHtml(step) {
+      if (!state.backendMode || !step || !PICK_ROLES.includes(stepRole(step)) || (state.heldFacings || {})[step.id]) return "";
+      const slot = step.slotId ? slotById(step.slotId) : null;
+      const gone = goneFacingForStep(step, slot);
+      if (!gone) return "";
+      const how = gone.goneBy === "hand" ? `by hand while step ${gone.goneAt} was on screen` : `at step ${gone.goneAt}`;
+      return `<div class="gone-note">⚠ Already ${GAP_WORDS[gone.gap] || "gone"} ${how}: ${escapeText(gone.label || "the product")}. Nothing is left at this place for this step.</div>`;
+    }
+
     function isKeptOk(step) {
       return Boolean(step && step.target_occupancy && step.target_occupancy.status === "kept_ok");
     }
@@ -5106,18 +5817,17 @@
       return out;
     }
 
-    // A same-bay set aside the check accepted: why it is held, and where and when it goes back.
+    // A same-bay set aside that is allowed because it makes room: when it goes back and who needs its spot.
     function holdNoteHtml(step) {
       const hold = step && step.hold;
       if (!hold) return "";
       if (hold.role === "pick") {
         const room = hold.makes_room_for
-          ? ` Its spot is needed by <strong>${escapeText(hold.makes_room_for)}</strong>${hold.makes_room_step ? ` at step ${hold.makes_room_step}` : ""}.`
+          ? `${escapeText(hold.makes_room_for)} needs this spot${hold.makes_room_step ? ` (step ${hold.makes_room_step})` : ""}. `
           : "";
-        const waits = hold.waits_for ? ` ${escapeText(hold.waits_for)} is still standing at the expected position.` : "";
-        return `<div class="hold-note">✋ <strong>Hold to make room.</strong> Keep it in hand, not in a cart. Put it back at <strong>${escapeText(hold.place_at)}</strong>${hold.place_step ? ` at <strong>step ${hold.place_step}</strong>` : ""}.${room}${waits}</div>`;
+        return `<div class="hold-note">✋ <strong>Hold in hand.</strong> ${room}Put it back at <strong>${escapeText(hold.place_at)}</strong>${hold.place_step ? ` at <strong>step ${hold.place_step}</strong>` : ""}.</div>`;
       }
-      return `<div class="hold-note">✋ <strong>Put back the held product.</strong> It was picked up at ${hold.pick_step ? `step ${hold.pick_step}` : "an earlier step"} from ${escapeText(hold.pick_from)}.</div>`;
+      return `<div class="hold-note">✋ <strong>Put it back.</strong> Held since ${hold.pick_step ? `step ${hold.pick_step}` : "an earlier step"}, picked up at ${escapeText(hold.pick_from)}.</div>`;
     }
 
     // Findings about blocked destinations are shown as steps below, so the "other findings" list leaves them out.
@@ -5355,14 +6065,14 @@
           </div>`
         : "";
 
-      // Same-bay set aside is allowed only as a hold that frees a spot for another product.
+      // A same-bay set aside is allowed only as a hold that makes room for another product.
       const rules = validation.rule_check || {};
       const holdCount = rules.same_bay_hold_for_room || 0;
       const needlessCount = rules.same_bay_set_aside || 0;
       const holdHtml = holdCount || needlessCount
         ? `<div style="margin:6px 0 2px; display:flex; flex-wrap:wrap; gap:12px;">
-            <span style="color:#fbbf24;">✋ ${holdCount} same-bay hold${holdCount === 1 ? "" : "s"} to make room (allowed)</span>
-            <span style="color:${needlessCount ? "#f87171" : "#6ee7b7"};">🚩 ${needlessCount} same-bay set aside${needlessCount === 1 ? "" : "s"} that make no room</span>
+            <span style="color:#fbbf24;">✋ ${holdCount} hold${holdCount === 1 ? "" : "s"} to make room (allowed)</span>
+            <span style="color:${needlessCount ? "#f87171" : "#6ee7b7"};">🚩 ${needlessCount} same-bay set aside${needlessCount === 1 ? "" : "s"} that make no room: should be Fix in bay</span>
           </div>`
         : "";
 
@@ -5463,16 +6173,16 @@
       if (legend) legend.innerHTML = state.backendMode ? kindLegendHtml() : "";
       renderSequenceCheck();
       const ruleBreakCount = state.steps.filter((s) => (s.rule_flags || []).length).length;
-      const blockedCount = state.steps.filter(isBlockedStep).length;
       const holdCount = state.steps.filter((s) => s.hold && s.hold.role === "pick").length;
+      const blockedCount = state.steps.filter(isBlockedStep).length;
       document.querySelectorAll(".t-filter-chip").forEach((chip) => {
         const type = chip.getAttribute("data-type");
         if (type === "RULE_BREAK") {
           chip.style.display = state.backendMode ? "" : "none";
-          chip.textContent = `🚩 Rule breaks (${ruleBreakCount})`;
+          chip.textContent = `🚩 Needs attention (${ruleBreakCount})`;
         } else if (type === "BLOCKED") {
           chip.style.display = state.backendMode ? "" : "none";
-          chip.textContent = `⛔ Blocked destinations (${blockedCount})`;
+          chip.textContent = `⛔ Place still taken (${blockedCount})`;
         } else if (type === "hold" && state.backendMode) {
           chip.style.display = holdCount ? "" : "none";
           chip.textContent = `✋ Holds to make room (${holdCount})`;
@@ -5654,14 +6364,14 @@
     document.getElementById("btn-reset-mobile").addEventListener("click", () => {
       state.stepIndex = 0;
       state.history = [];
-      state.heldItem = null; state.heldCrops = {};
+      state.heldItem = null; state.heldFacings = {};
       saveSession();
       loadDataset(state.dataset, state.instance);
     });
     document.getElementById("btn-top-reset").addEventListener("click", () => {
       state.stepIndex = 0;
       state.history = [];
-      state.heldItem = null; state.heldCrops = {};
+      state.heldItem = null; state.heldFacings = {};
       saveSession();
       loadDataset(state.dataset, state.instance);
     });
@@ -5904,7 +6614,10 @@
     }
 
     // Apply saved theme on load
-    const savedTheme = localStorage.getItem('shelf_reset_theme') || 'dark';
+    const EMBEDDED = document.documentElement.classList.contains('embedded');
+    const savedTheme = EMBEDDED
+      ? (document.documentElement.getAttribute('data-theme') || 'light')
+      : (localStorage.getItem('shelf_reset_theme') || 'dark');
     document.documentElement.setAttribute('data-theme', savedTheme);
     updateThemeButton(savedTheme);
 
@@ -5914,6 +6627,12 @@
     // Listen for parent dashboard task synchronization
     window.addEventListener('message', (event) => {
       if (!event.data) return;
+      if (event.data.type === 'DASHBOARD_THEME' && EMBEDDED) {
+        const theme = event.data.theme === 'light' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', theme);
+        updateThemeButton(theme);
+        return;
+      }
       if (event.data.type === 'IR_CREDENTIALS_SYNC') {
         const user = document.getElementById('shelf-username');
         const pass = document.getElementById('shelf-password');
@@ -5938,6 +6657,20 @@
         loadTasksForInstance(state.instance, taskId);
       }
     });
+
+    // Embedded: tell the dashboard how tall this page is, so its frame grows and only the dashboard scrolls.
+    if (EMBEDDED && window.parent !== window) {
+      let lastHeight = 0;
+      const reportHeight = () => {
+        const height = Math.ceil(document.body.getBoundingClientRect().height);
+        if (height && height !== lastHeight) {
+          lastHeight = height;
+          window.parent.postMessage({ type: 'SHELF_MOBILE_HEIGHT', height }, '*');
+        }
+      };
+      new ResizeObserver(reportHeight).observe(document.body);
+      window.addEventListener('load', reportHeight);
+    }
 
     const urlParams = new URLSearchParams(window.location.search);
     const paramTask = urlParams.get('task_id') || urlParams.get('task');

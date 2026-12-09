@@ -68,6 +68,7 @@ def planogram_slots(rows: Iterable[Dict[str, Any]], upc_by_product_id: Dict[str,
             slots[(section, f"{shelf}:{ordinal}")] = {
                 "upc": str(meta.get("upc") or ""),
                 "name": str(meta.get("title") or product.get("name") or ""),
+                "image": str(meta.get("image") or ""),
             }
     return slots
 
@@ -156,7 +157,7 @@ def compare_realogram_positions(scans: List[Dict[str, Any]], slots: Dict[SlotKey
             "detected_products": len(bucket["same"]) + len(bucket["different"]) + len(bucket["absent"]) + len(ok_wrong),
             # Marked OK (action to perform is OK) yet not the planogram product for that slot.
             "ok_wrong_position": len(ok_wrong),
-            "ok_wrong_position_items": ok_wrong[:300],
+            "ok_wrong_position_items": ok_wrong,  # the whole list, so the Excel export is complete
             # Older names for the same list; a marked-OK product never carries an action.
             "ok_wrong_position_no_action": len(ok_wrong),
             "ok_wrong_position_no_action_items": ok_wrong[:200],
@@ -776,7 +777,11 @@ def _product_upcs(opener, base_url, token, product_ids: List[str]) -> Dict[str, 
 
     def fetch(product_id: str):
         payload = _get_json(opener, base_url, token, f"/api/v4/products/{product_id}/")
-        return product_id, {"upc": payload.get("upc") or "", "title": payload.get("title") or ""}
+        return product_id, {
+            "upc": payload.get("upc") or "",
+            "title": payload.get("title") or "",
+            "image": payload.get("small_image") or "",
+        }
 
     with ThreadPoolExecutor(max_workers=8) as pool:
         for future in as_completed([pool.submit(fetch, product_id) for product_id in product_ids]):

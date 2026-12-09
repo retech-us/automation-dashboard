@@ -774,8 +774,10 @@ def _hold_plans(
 
 
 def _apply_holds(units: List[Dict[str, Any]], plans: Dict[int, Dict[str, Any]]) -> None:
-    """Drop the same-bay set aside flag from real holds, give the reason on the rest, and name both halves of a hold.
+    """A same-bay set aside is allowed only as a hold that makes room for another product.
 
+    A real hold loses the same-bay set aside flag and names both halves (pick up, put back).
+    Any other same-bay set aside keeps the flag, with a one-line reason and what to do instead.
     Step numbers come from `units`, so they match the order on screen.
     """
     index_of = {(unit["origin"], unit["half"]): unit["index"] for unit in units}
@@ -784,8 +786,9 @@ def _apply_holds(units: List[Dict[str, Any]], plans: Dict[int, Dict[str, Any]]) 
         if not plan:
             continue
         if not plan["justified"]:
+            why = f"It stays in this bay, so move it with Fix in bay. {plan['reason']}"
             unit["rule_flags"] = [
-                dict(flag, message=f"{flag['message']} {plan['reason']}", why=plan["reason"])
+                dict(flag, message=f"{flag['message']} {why}", why=why)
                 if flag["code"] == "SAME_BAY_SET_ASIDE" else flag
                 for flag in unit["rule_flags"]
             ]

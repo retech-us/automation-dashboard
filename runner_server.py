@@ -57,7 +57,9 @@ from core.backend_shelf_actions import (
     validate_backend_shelf_actions,
 )
 from core.product_identification import compare_identifications, download_scan_image, name_reader_name, package_model_name, read_package_label, read_package_name, reader_name, scan_image_url
-from core.scan_issue_investigator import fetch_scan_payloads, fetch_shelf_counts, investigate_scan_problem, parse_scan_url, placement_for_task_scans, product_catalog_for_scans
+from core import scan_issue_investigator as _scan_investigator
+from core.xlsx_export import XLSX_MIME, build_xlsx, safe_filename
+from core.scan_issue_investigator import fetch_scan_payloads, fetch_shelf_counts, investigate_scan_problem, parse_scan_url, placement_for_task_scans, planogram_slots, product_catalog_for_scans
 from core.html_report_generator import generate_html_validation_report
 from core.e2e_audit_engine import audit_task_execution, derive_why_user_performs_action
 from core.e2e_audit_report_generator import generate_e2e_audit_html_report
@@ -1644,6 +1646,17 @@ def _shelf_scan_products(
     return products, {"status": "used", "scans": len(payloads), "positions": len(products), "bay_photos": photos}
 
 
+def _planogram_info(raw_items: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """The planogram the action rows name, so the page can ask for its products afterwards."""
+    for row in raw_items:
+        for field in ("current_position", "expected_position"):
+            position = row.get(field) if isinstance(row.get(field), dict) else {}
+            info = position.get("planogram_info") if isinstance(position.get("planogram_info"), dict) else {}
+            if str(info.get("id") or "").isdigit():
+                return {"id": int(info["id"]), "name": str(info.get("name") or ""), "number": str(info.get("number") or "")}
+    return {}
+
+
 def _backend_actions_payload(
     base_url: str,
     task_id: int,
@@ -1680,6 +1693,7 @@ def _backend_actions_payload(
         "validation": validation,
         "sequence": validation["sequence_check"],
         "shelf_scan": scan_info,
+        "planogram": _planogram_info(raw_items),
         "bay_photos": bay_photos,
         "converted_same_bay_set_asides": converted_count,
         "message": message,
@@ -1714,9 +1728,27 @@ def run_shelf_reset_backend_actions(payload: Dict[str, Any]) -> Dict[str, Any]:
             "message": message,
         }
 
+    started = time.time()
+    timings: Dict[str, float] = {}
+    early_scans: Dict[str, Any] = {}
+    scan_pool = ThreadPoolExecutor(max_workers=1)
+
+    def start_scans(first_rows: List[Dict[str, Any]]) -> None:
+        timings["first_list_s"] = round(time.time() - started, 1)
+
+        def read() -> Any:
+            began = time.time()
+            found = _shelf_scan_products(base_url, token, first_rows)
+            timings["scans_s"] = round(time.time() - began, 1)
+            return found
+
+        early_scans["ids"] = set(_action_scan_ids(first_rows))
+        early_scans["future"] = scan_pool.submit(read)
+
     try:
-        raw_items, _url = fetch_shelf_reset_actions(base_url, task_id, token)
+        raw_items, _url = fetch_shelf_reset_actions(base_url, task_id, token, on_first_rows=start_scans)
     except LiveActionsAuthError as exc:
+        scan_pool.shutdown(wait=False)
         forget_instance_token(base_url, token)
         return {
             "status": "error",
@@ -1725,6 +1757,7 @@ def run_shelf_reset_backend_actions(payload: Dict[str, Any]) -> Dict[str, Any]:
             "message": str(exc),
         }
     except ValueError as exc:
+        scan_pool.shutdown(wait=False)
         if "has no actions yet" in str(exc):
             scan_status = _shelf_task_scan_status(base_url, task_id, token)
             return _backend_actions_payload(
@@ -1735,6 +1768,7 @@ def run_shelf_reset_backend_actions(payload: Dict[str, Any]) -> Dict[str, Any]:
             )
         return {"status": "error", "base_url": base_url, "message": str(exc)}
     except Exception as exc:
+        scan_pool.shutdown(wait=False)
         return {
             "status": "error",
             "base_url": base_url,
@@ -1749,8 +1783,15 @@ def run_shelf_reset_backend_actions(payload: Dict[str, Any]) -> Dict[str, Any]:
     if converted_count:
         msg += f" {converted_count} same-bay set-aside action(s) were converted to fix in bay because you asked for that."
 
-    shelf_products, shelf_scan = _shelf_scan_products(base_url, token, raw_items)
-    return _backend_actions_payload(
+    timings["actions_s"] = round(time.time() - started, 1)
+    # The scan photos were read while the bays loaded; read them again only if the bays named more scans.
+    if early_scans.get("future") is not None and early_scans["ids"] == set(_action_scan_ids(raw_items)):
+        shelf_products, shelf_scan = early_scans["future"].result()
+    else:
+        shelf_products, shelf_scan = _shelf_scan_products(base_url, token, raw_items)
+    scan_pool.shutdown(wait=False)
+    timings["loaded_s"] = round(time.time() - started, 1)
+    result = _backend_actions_payload(
         base_url,
         task_id,
         raw_items,
@@ -1759,6 +1800,92 @@ def run_shelf_reset_backend_actions(payload: Dict[str, Any]) -> Dict[str, Any]:
         shelf_products=shelf_products,
         shelf_scan=shelf_scan,
     )
+    timings["total_s"] = round(time.time() - started, 1)
+    result["timings"] = timings
+    return result
+
+
+_PLANOGRAM_CACHE: Dict[Tuple[str, int], Dict[str, Any]] = {}
+_PRODUCT_UPC_CACHE: Dict[Tuple[str, str], Dict[str, str]] = {}
+_PLANOGRAM_LOCK = threading.Lock()
+PLANOGRAM_PRODUCT_WORKERS = 16
+
+
+def planogram_places(rows: List[Dict[str, Any]], upc_by_product_id: Dict[str, Dict[str, str]]) -> Dict[str, Dict[str, str]]:
+    """One product per place, keyed `section|shelf|position order` (a place with several facings is one place).
+
+    `image` is the retailer's product picture; it is empty or may not load, so the page prefers a crop from the bay photo."""
+    places: Dict[str, Dict[str, str]] = {}
+    for (section, slot), product in planogram_slots(rows, upc_by_product_id).items():
+        shelf, order = slot.split(":", 1)
+        places[f"{section}|{shelf}|{order}"] = {
+            "upc": product.get("upc") or "",
+            "name": product.get("name") or "",
+            "image": product.get("image") or "",
+        }
+    return places
+
+
+def run_shelf_planogram(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """The products the planogram wants at each place, to compare the synthetic realogram against.
+
+    This is a separate call from the task load, because the product lookups take longer than the load itself.
+    Results are kept in memory by planogram, so only the first call for a planogram is slow.
+    """
+    payload = payload or {}
+    raw_instance = payload.get("base_url") or payload.get("instance") or ""
+    if not str(raw_instance).strip():
+        return {"status": "error", "message": "Choose an instance before loading the planogram."}
+    base_url = normalize_backend_url(str(raw_instance))
+    try:
+        planogram_id = int(payload.get("planogram_id") or 0)
+    except (TypeError, ValueError):
+        planogram_id = 0
+    if not planogram_id:
+        return {"status": "unavailable", "message": "The action rows name no planogram."}
+    with _PLANOGRAM_LOCK:
+        cached = _PLANOGRAM_CACHE.get((base_url, planogram_id))
+    if cached:
+        return dict(cached, cached=True)
+    username = str(payload.get("username") or "").strip()
+    password = str(payload.get("password") or "")
+    supplied_token = "" if username and password else str(payload.get("token") or "").strip()
+    try:
+        token, _source = investigation_access(base_url, base_url, username, password, supplied_token)
+    except Exception as exc:
+        return {"status": "error", "error_code": "AUTH_REQUIRED", "base_url": base_url, "message": str(exc)}
+    started = time.time()
+    try:
+        opener = _scan_investigator._default_opener
+        rows = _scan_investigator._planogram_rows(opener, base_url, token, str(planogram_id))
+        product_ids = sorted({
+            str((row.get("product") or {}).get("id"))
+            for row in rows if (row.get("product") or {}).get("id") is not None
+        })
+        missing = [pid for pid in product_ids if (base_url, pid) not in _PRODUCT_UPC_CACHE]
+
+        def lookup(product_id: str) -> None:
+            found = _scan_investigator._product_upcs(opener, base_url, token, [product_id])
+            _PRODUCT_UPC_CACHE[(base_url, product_id)] = found.get(product_id, {"upc": "", "title": ""})
+
+        with ThreadPoolExecutor(max_workers=PLANOGRAM_PRODUCT_WORKERS) as pool:
+            for future in [pool.submit(lookup, pid) for pid in missing]:
+                future.result()
+        upcs = {pid: _PRODUCT_UPC_CACHE[(base_url, pid)] for pid in product_ids}
+    except Exception as exc:
+        return {"status": "unavailable", "base_url": base_url, "message": f"The planogram could not be read ({exc})."}
+    places = planogram_places(rows, upcs)
+    result = {
+        "status": "ready",
+        "planogram_id": planogram_id,
+        "places": places,
+        "products": len(product_ids),
+        "without_upc": sum(1 for place in places.values() if not place["upc"]),
+        "took_s": round(time.time() - started, 1),
+    }
+    with _PLANOGRAM_LOCK:
+        _PLANOGRAM_CACHE[(base_url, planogram_id)] = result
+    return result
 
 
 def empty_action_list_message(task_id: int, base_url: str, scan_status: str = "") -> str:
@@ -1907,24 +2034,50 @@ def fetch_live_task_actions(
     raise ValueError(f"{base_url} does not provide a task action list.")
 
 
+SHELF_SECTION_WORKERS = 8
+# A bay list took 6-12 s on the retailer and sometimes more; 12 s failed the whole load on a slow response.
+SHELF_ACTION_TIMEOUT_S = 30
+
+
 def fetch_shelf_reset_actions(
     base_url: str,
     task_id: int,
     token: str,
-    timeout: int = 12,
+    timeout: int = SHELF_ACTION_TIMEOUT_S,
+    on_first_rows: Optional[Any] = None,
 ) -> Tuple[List[Dict[str, Any]], str]:
-    """Load the full list, then each bay with its own section name."""
+    """Load the full list, then each bay with its own section name, all bays at the same time.
+
+    The bays do not depend on each other, and each request takes several seconds, so asking one after
+    another made a task with eight bays take about a minute longer. `on_first_rows` receives the first
+    list as soon as it arrives, so other work (the scan photos) can start while the bays load.
+    """
     rows, url = fetch_live_task_actions(base_url, task_id, token, timeout=timeout)
-    for section in _section_names(rows):
-        section_rows, url = fetch_live_task_actions(
-            base_url,
-            task_id,
-            token,
-            timeout=timeout,
-            section=section,
-        )
+    if on_first_rows is not None:
+        try:
+            on_first_rows(rows)
+        except Exception:
+            pass
+    sections = _section_names(rows)
+    if not sections:
+        return rows, url
+    with ThreadPoolExecutor(max_workers=min(SHELF_SECTION_WORKERS, len(sections))) as pool:
+        futures = [
+            pool.submit(fetch_live_task_actions, base_url, task_id, token, timeout=timeout, section=section)
+            for section in sections
+        ]
+        results = [future.result() for future in futures]
+    for section_rows, section_url in results:
         rows = _merge_action_rows(rows, section_rows)
+        url = section_url
     return rows, url
+
+
+def shelf_response(result: Dict[str, Any]) -> Dict[str, Any]:
+    """The page reads `steps`; `actions` is the same list again, so it is not sent twice."""
+    if isinstance(result, dict) and result.get("actions") is result.get("steps"):
+        return {key: value for key, value in result.items() if key != "actions"}
+    return result
 
 
 class _EndpointMissing(Exception):
@@ -3141,8 +3294,9 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
         super().end_headers()
 
-    def _send_json(self, data: Dict[str, Any], status: int = 200) -> None:
-        body = json.dumps(data, indent=2).encode("utf-8")
+    def _send_json(self, data: Dict[str, Any], status: int = 200, compact: bool = False) -> None:
+        # The shelf reset task is megabytes of rows; indentation alone adds about a third.
+        body = (json.dumps(data, separators=(",", ":")) if compact else json.dumps(data, indent=2)).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
@@ -5659,6 +5813,22 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
                     AGENT_RUN_RESULTS.pop(next(iter(AGENT_RUN_RESULTS)))
         return result
 
+    def _send_xlsx(self, payload: Dict[str, Any]) -> None:
+        """Build an Excel file from the sheets the page sends and return it as a download."""
+        try:
+            body = build_xlsx(payload.get("sheets"))
+        except ValueError as exc:
+            self._send_json({"status": "error", "error": str(exc)}, status=400)
+            return
+        filename = safe_filename(payload.get("filename"))
+        self.send_response(200)
+        self.send_header("Content-Type", XLSX_MIME)
+        self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
     def _handle_agent_export(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         export_format = str(payload.get("format") or "").strip().lower()
         run_id = str(payload.get("run_id") or "").strip()
@@ -5947,7 +6117,7 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
                 "base_url": qs.get("base_url", [None])[0],
                 "auto_convert_same_bay": auto_conv,
             })
-            self._send_json(res)
+            self._send_json(shelf_response(res), compact=True)
             return
 
         elif self.path.startswith("/api/runner/shelf_reset/sequence"):
@@ -6341,6 +6511,10 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
         except Exception:
             payload = {}
 
+        if self.path.startswith("/api/runner/export_xlsx"):
+            self._send_xlsx(payload)
+            return
+
         if self.path.startswith("/api/runner/agents/export"):
             self._send_json(self._handle_agent_export(payload))
             return
@@ -6457,7 +6631,11 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
 
         elif self.path.startswith("/api/runner/shelf_reset/backend_actions"):
             resp_data = run_shelf_reset_backend_actions(payload)
-            self._send_json(resp_data)
+            self._send_json(shelf_response(resp_data), compact=True)
+            return
+
+        elif self.path.startswith("/api/runner/shelf_reset/planogram"):
+            self._send_json(run_shelf_planogram(payload), compact=True)
             return
 
         elif self.path.startswith("/api/runner/shelf_reset/sequence"):

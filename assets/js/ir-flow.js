@@ -138,6 +138,192 @@
     return url;
   }
 
+  // ---- Export to Excel ------------------------------------------------------
+  // The page sends plain sheets (title row plus rows of values) and the server returns the .xlsx.
+  function titleCaseKey(key) {
+    const text = String(key).replace(/_/g, ' ').trim();
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  }
+
+  // One sheet from row objects. `preferred` is [[key, title], ...] and always comes first. Every other
+  // field on the rows follows (skipped only when it is empty on every row) so no detail is left out.
+  function sheetFromObjects(name, rows, preferred) {
+    const keys = preferred.map(([key]) => key);
+    const titles = preferred.map(([, title]) => title);
+    const seen = new Set(keys);
+    rows.forEach((row) => {
+      Object.keys(row).forEach((key) => {
+        if (seen.has(key)) return;
+        seen.add(key);
+        if (rows.some((other) => other[key] != null && other[key] !== '')) {
+          keys.push(key);
+          titles.push(titleCaseKey(key));
+        }
+      });
+    });
+    return {
+      name,
+      columns: titles,
+      rows: rows.map((row) => keys.map((key) => (row[key] == null ? '' : row[key]))),
+    };
+  }
+
+  function exportFileName(prefix, taskId, instance) {
+    const day = new Date().toISOString().slice(0, 10);
+    return `${prefix}_${instance || 'instance'}_task_${taskId || 'unknown'}_${day}.xlsx`;
+  }
+
+  async function downloadExcel(filename, sheets, button) {
+    const label = button ? button.textContent : '';
+    if (button) {
+      button.disabled = true;
+      button.textContent = 'Preparing…';
+    }
+    let failed = '';
+    try {
+      const resp = await fetch('/api/runner/export_xlsx', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ filename, sheets }),
+      });
+      if (!resp.ok) {
+        let reason = `HTTP ${resp.status}`;
+        try {
+          const body = await resp.json();
+          if (body && body.error) reason = body.error;
+        } catch (_) { /* keep the HTTP status */ }
+        throw new Error(reason);
+      }
+      const url = URL.createObjectURL(await resp.blob());
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    } catch (err) {
+      failed = String((err && err.message) || err);
+    } finally {
+      if (button) {
+        button.disabled = false;
+        button.textContent = failed ? 'Export failed, try again' : label;
+        button.title = failed ? `The Excel file could not be created: ${failed}` : button.title;
+        if (failed) setTimeout(() => { button.textContent = label; }, 6000);
+      }
+    }
+  }
+
+  function exportGeneratedActions(meta, generated, button) {
+    const info = meta || {};
+    const instance = info.instance || getSelectedInstance();
+    const seenActionIds = new Set();
+    const rows = [];
+    generated.forEach((group) => (group.items || []).forEach((item) => {
+      const hasId = item.ledger_id != null && item.ledger_id !== '';
+      const repeated = hasId && seenActionIds.has(String(item.ledger_id));
+      if (hasId) seenActionIds.add(String(item.ledger_id));
+      const scanId = resolveItemScanId(item);
+      rows.push({
+        task_id: info.task_id || '',
+        retailer: instance,
+        action_group: group.type,
+        ...item,
+        repeated_row: hasId ? (repeated ? 'Yes' : 'No') : '',
+        scan_id: item.scan_id || scanId || '',
+        digital_shelf_url: buildDigitalShelfScanUrl(scanId, item, info) || '',
+      });
+    }));
+    const actions = sheetFromObjects('Pre-photo actions', rows, [
+      ['task_id', 'Task ID'],
+      ['retailer', 'Retailer'],
+      ['action_group', 'Action group'],
+      ['action_type', 'Action type'],
+      ['state', 'State'],
+      ['product_name', 'Product'],
+      ['upc', 'UPC'],
+      ['from_bay', 'From bay'],
+      ['from_shelf', 'From shelf'],
+      ['from_pos', 'From position'],
+      ['to_bay', 'To bay'],
+      ['to_shelf', 'To shelf'],
+      ['to_pos', 'To position'],
+      ['reason', 'Reason'],
+      ['ledger_id', 'Action ID'],
+      ['repeated_row', 'Repeated row (no extra mobile action)'],
+      ['planogram_facings', 'Planogram facings'],
+      ['scan_id', 'Scan ID'],
+      ['digital_shelf_url', 'Digital Shelf link'],
+    ]);
+    const perType = new Map();
+    rows.forEach((row) => perType.set(row.action_group, (perType.get(row.action_group) || 0) + 1));
+    const summary = {
+      name: 'Summary',
+      columns: ['Item', 'Value'],
+      rows: [
+        ['Task ID', info.task_id || ''],
+        ['Task', info.task_title || ''],
+        ['Retailer', instance],
+        ['Exported at', new Date().toLocaleString()],
+        ['Pre-photo action rows', rows.length],
+        ['Repeated rows (no extra mobile action)', rows.filter((row) => row.repeated_row === 'Yes').length],
+        ...[...perType.entries()].sort((a, b) => b[1] - a[1]).map(([type, count]) => [`Rows: ${type}`, count]),
+      ],
+    };
+    return downloadExcel(exportFileName('pre_photo_actions', info.task_id, instance), [actions, summary], button);
+  }
+
+  function exportPlacementReport(report, args, button) {
+    const stages = (report && report.by_stage) || {};
+    const instance = (args && args.inst) || getSelectedInstance();
+    const taskId = (args && args.taskId) || '';
+    const labels = { pre_photo: 'Pre-photo', post_photo: 'Post-photo' };
+    const rows = [];
+    Object.keys(labels).forEach((key) => {
+      const stage = stages[key];
+      if (!stage) return;
+      const items = stage.ok_wrong_position_items || stage.ok_wrong_position_no_action_items || [];
+      items.forEach((item) => rows.push({
+        stage: labels[key],
+        task_id: taskId,
+        retailer: instance,
+        ...item,
+        digital_shelf_url: item.scan_id ? (buildDigitalShelfScanUrl(item.scan_id, null) || '') : '',
+      }));
+    });
+    const products = sheetFromObjects('Marked OK, wrong slot', rows, [
+      ['stage', 'Stage'],
+      ['task_id', 'Task ID'],
+      ['retailer', 'Retailer'],
+      ['section', 'Section (bay)'],
+      ['slot', 'Found in slot'],
+      ['product', 'Product marked OK'],
+      ['upc', 'UPC'],
+      ['expected_product', 'Planogram product for this slot'],
+      ['expected_upc', 'Planogram UPC'],
+      ['belongs_at', 'Product belongs at'],
+      ['scan_id', 'Scan ID'],
+      ['digital_shelf_url', 'Digital Shelf link'],
+    ]);
+    const summary = {
+      name: 'Summary',
+      columns: ['Stage', 'Products marked OK in the wrong slot', 'Green with an action to perform', 'Match the planogram slot', 'Other products in a different position', 'Not on the planogram', 'Products detected'],
+      rows: Object.keys(labels).filter((key) => stages[key]).map((key) => {
+        const stage = stages[key];
+        return [
+          labels[key],
+          Number(stage.ok_wrong_position || 0),
+          Number(stage.scan_ok_with_action || 0),
+          Number(stage.same_position || 0),
+          Number(stage.different_position || 0),
+          Number(stage.not_on_planogram || 0),
+          Number(stage.detected_products || 0),
+        ];
+      }),
+    };
+    return downloadExcel(exportFileName('marked_ok_wrong_slot', taskId, instance), [products, summary], button);
+  }
+
   async function checkAuthStatus(instance) {
     const inst = instance || getSelectedInstance() || 'harr';
     const baseUrl = normalizeInstanceUrl(inst);
@@ -1391,12 +1577,30 @@
   let placementRequestSeq = 0;
   let lastPlacementArgs = null;
 
+  function placementExportItemCount(report) {
+    const stages = (report && report.by_stage) || {};
+    return Object.values(stages).reduce((sum, stage) => sum
+      + ((stage && (stage.ok_wrong_position_items || stage.ok_wrong_position_no_action_items)) || []).length, 0);
+  }
+
+  function setPlacementExport(report) {
+    const button = byId('ir-export-placement');
+    if (!button) return;
+    const count = report && report.status === 'ready' ? placementExportItemCount(report) : 0;
+    button.disabled = count === 0;
+    button.title = count
+      ? `Download the ${count} product${count === 1 ? '' : 's'} marked OK in the wrong slot, pre-photo and post-photo, as an Excel file`
+      : 'No product is marked OK in the wrong slot, so there is nothing to export';
+    button.onclick = () => exportPlacementReport(report, lastPlacementArgs, button);
+  }
+
   function resetPlacementCheck(message) {
     placementRequestSeq += 1;
     const card = byId('ir-placement-check');
     if (!card) return;
     card.hidden = !message;
     setText('ir-placement-sub', message || '');
+    setPlacementExport(null);
     resetIdentificationCheck('Reading the brand and flavor on a sample from each bay. This takes about half a minute.');
     const stages = byId('ir-placement-stages');
     if (stages) stages.innerHTML = '';
@@ -1481,6 +1685,7 @@
     card.hidden = false;
     if (!report || report.status !== 'ready') {
       setText('ir-placement-sub', (report && report.error) || 'The scans could not be compared with the planogram.');
+      setPlacementExport(null);
       stagesEl.innerHTML = '';
       if (lastPlacementArgs) {
         const retry = document.createElement('button');
@@ -1496,6 +1701,7 @@
     const stages = report.by_stage || {};
     setText('ir-placement-sub', 'Pre-photo and post-photo are counted separately. The number is products marked OK (the action to perform is OK) that are not the planogram product for their slot. A product with a move or any other action is not marked OK.');
     stagesEl.innerHTML = ['pre_photo', 'post_photo'].map((key) => placementStageCard(key, stages[key])).join('');
+    setPlacementExport(report);
   }
 
   let identificationRequestSeq = 0;
@@ -2605,6 +2811,11 @@
         : (unconfirmedShelf > 0 ? `${unconfirmedShelf} not performed` : 'Recorded by the associate'),
     );
     setText('ir-generated-action-total', generatedCount);
+    const exportGeneratedButton = byId('ir-export-generated');
+    if (exportGeneratedButton) {
+      exportGeneratedButton.disabled = generatedCount === 0;
+      exportGeneratedButton.onclick = () => exportGeneratedActions(meta, generated, exportGeneratedButton);
+    }
     setText('ir-post-action-total', postGeneratedCount);
     setText('ir-performed-action-total', performedCount);
     const activeDurMin = (typeof meta.wall_duration_min === 'number' && meta.wall_duration_min > 0)
@@ -3312,6 +3523,11 @@
     setText('ir-overview-duration-help', 'Recorded task timing');
     setText('ir-overview-challenges', '—');
     setText('ir-generated-action-total', '0');
+    const exportGeneratedReset = byId('ir-export-generated');
+    if (exportGeneratedReset) {
+      exportGeneratedReset.disabled = true;
+      exportGeneratedReset.onclick = null;
+    }
     setText('ir-post-action-total', '0');
     setText('ir-post-generated-total', '0');
     setText('ir-post-performed-total', '0');
