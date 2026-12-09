@@ -597,56 +597,22 @@ h1 {
   display: none !important;
 }
 
-#panel-shelf-mobile {
-  height: calc(100vh - 120px);
-  min-height: 600px;
-  margin-top: -12px;
-  margin-bottom: 0;
-  display: flex;
-  flex-direction: column;
-}
-
 #panel-shelf-mobile[hidden] {
   display: none !important;
 }
 
-#panel-shelf-mobile .panel {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  margin-bottom: 0;
-  border-radius: 12px;
-  background: #070b12 !important;
-  border: 1px solid #1e2c4a !important;
-  overflow: hidden;
+.shelf-mobile-head {
+  padding-bottom: 20px;
+  margin-bottom: 16px;
 }
 
-#panel-shelf-mobile .panel__header {
-  padding: 6px 16px !important;
-  min-height: 38px;
-  flex-shrink: 0;
-  background: #0e1526 !important;
-  border-bottom: 1px solid #1e2c4a !important;
-  color: #f8fafc !important;
-}
-
-#panel-shelf-mobile iframe {
-  flex: 1;
-  height: 100% !important;
-  min-height: 0 !important;
+.shelf-mobile-frame {
+  display: block;
   width: 100%;
-  border: none;
-  background: #070b12 !important;
-}
-
-body.shelf-mobile-active .footer {
-  display: none !important;
-}
-
-body.shelf-mobile-active .container {
-  padding-top: 10px;
-  padding-bottom: 0;
-  max-width: 100%;
+  min-height: 480px;
+  border: 0;
+  background: transparent;
+  color-scheme: normal;
 }
 
 .empty-state {
@@ -9609,3 +9575,21 @@ button.ir-review-row {
   50% { transform: scale(1.25); opacity: 0.85; }
 }
 
+
+/* Export to Excel buttons on the Intelligent Reset widgets */
+.ir-review-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.ir-export-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ir-export-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

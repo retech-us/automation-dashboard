@@ -68,6 +68,7 @@ def planogram_slots(rows: Iterable[Dict[str, Any]], upc_by_product_id: Dict[str,
             slots[(section, f"{shelf}:{ordinal}")] = {
                 "upc": str(meta.get("upc") or ""),
                 "name": str(meta.get("title") or product.get("name") or ""),
+                "image": str(meta.get("image") or ""),
             }
     return slots
 
@@ -156,7 +157,7 @@ def compare_realogram_positions(scans: List[Dict[str, Any]], slots: Dict[SlotKey
             "detected_products": len(bucket["same"]) + len(bucket["different"]) + len(bucket["absent"]) + len(ok_wrong),
             # Marked OK (action to perform is OK) yet not the planogram product for that slot.
             "ok_wrong_position": len(ok_wrong),
-            "ok_wrong_position_items": ok_wrong[:300],
+            "ok_wrong_position_items": ok_wrong,  # the whole list, so the Excel export is complete
             # Older names for the same list; a marked-OK product never carries an action.
             "ok_wrong_position_no_action": len(ok_wrong),
             "ok_wrong_position_no_action_items": ok_wrong[:200],
@@ -634,11 +635,59 @@ def fetch_shelf_counts(
     return shelf_counts_by_section(payloads, rows)
 
 
+def product_catalog_for_scans(
+    base_url: str,
+    token: str,
+    payloads: List[Dict[str, Any]],
+    opener: Optional[Callable[..., Any]] = None,
+) -> List[Dict[str, str]]:
+    """Names and UPCs the printed package can be matched against.
+
+    Planogram products for the scanned sections come first. Products the scan already
+    labeled are added when the planogram list does not include them.
+    """
+    catalog: List[Dict[str, str]] = []
+    seen = set()
+
+    def add(upc: Any, name: Any) -> None:
+        code = str(upc or "").strip()
+        title = str(name or "").strip()
+        if not code or not title or code in seen:
+            return
+        seen.add(code)
+        catalog.append({"upc": code, "name": title})
+
+    planogram = ((payloads[0].get("store_planogram") or {}).get("planogram") or {}) if payloads else {}
+    planogram_id = str(planogram.get("id") or "")
+    if planogram_id:
+        open_request = opener or _default_opener
+        try:
+            rows = _planogram_rows(open_request, base_url, token, planogram_id)
+            sections = {str(payload.get("section")) for payload in payloads if payload.get("section")}
+            if sections:
+                rows = [row for row in rows if str(row.get("section") or "") in sections]
+            product_ids = sorted({
+                str((row.get("product") or {}).get("id"))
+                for row in rows
+                if (row.get("product") or {}).get("id") is not None
+            })
+            titled = _product_upcs(open_request, base_url, token, product_ids[:80]) if product_ids else {}
+            for meta in titled.values():
+                add(meta.get("upc"), meta.get("title"))
+        except Exception:
+            pass
+    for payload in payloads or []:
+        for item in payload.get("items") or []:
+            add(item.get("upc"), item.get("label"))
+    return catalog
+
+
 def fetch_scan_payloads(
     base_url: str,
     token: str,
     scan_ids: List[int],
     opener: Optional[Callable[..., Any]] = None,
+    limit: int = 20,
 ) -> List[Dict[str, Any]]:
     """Fetch each scan's detected items. Raises only when every scan failed."""
     open_request = opener or _default_opener
@@ -647,7 +696,7 @@ def fetch_scan_payloads(
     with ThreadPoolExecutor(max_workers=5) as pool:
         futures = [
             pool.submit(_get_json, open_request, base_url, token, f"/api/v4/processing/actions/{scan_id}/")
-            for scan_id in scan_ids[:20]
+            for scan_id in list(scan_ids)[:limit]
         ]
         for future in futures:
             try:
@@ -728,7 +777,11 @@ def _product_upcs(opener, base_url, token, product_ids: List[str]) -> Dict[str, 
 
     def fetch(product_id: str):
         payload = _get_json(opener, base_url, token, f"/api/v4/products/{product_id}/")
-        return product_id, {"upc": payload.get("upc") or "", "title": payload.get("title") or ""}
+        return product_id, {
+            "upc": payload.get("upc") or "",
+            "title": payload.get("title") or "",
+            "image": payload.get("small_image") or "",
+        }
 
     with ThreadPoolExecutor(max_workers=8) as pool:
         for future in as_completed([pool.submit(fetch, product_id) for product_id in product_ids]):

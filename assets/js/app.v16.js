@@ -3162,7 +3162,7 @@ function setActiveTab(tab, { persist = true, updateUrl = true } = {}) {
   }
   if (tab === 'shelf-mobile') {
     const frame = document.getElementById('iframe-shelf-mobile');
-    const mobileSrc = 'shelf_reset_mobile.html?v=20261130a';
+    const mobileSrc = 'shelf_reset_mobile.html?v=20261209p&embed=1';
     if (window.IrTaskFlow && typeof window.IrTaskFlow.openShelfMobile === 'function') {
       window.IrTaskFlow.openShelfMobile(frame, mobileSrc);
     } else if (frame && !frame.getAttribute('src')) {
@@ -3175,7 +3175,6 @@ function setActiveTab(tab, { persist = true, updateUrl = true } = {}) {
       frame.src = 'test_runner.html?v=20261007a';
     }
   }
-  document.body.classList.toggle('shelf-mobile-active', tab === 'shelf-mobile');
 
   if (persist) {
     try { localStorage.setItem('dashboard.activeTab', tab); } catch { /* ignore */ }
@@ -3737,7 +3736,22 @@ function applyTheme(theme) {
   if (icon) icon.textContent = isLight ? '🌙' : '☀️';
   if (label) label.textContent = isLight ? 'Dark' : 'Light';
   try { localStorage.setItem('dashboard.theme', isLight ? 'light' : 'dark'); } catch {}
+  // The Shelf Reset Mobile page runs inside this one, so it follows the theme.
+  const shelfFrame = document.getElementById('iframe-shelf-mobile');
+  if (shelfFrame && shelfFrame.contentWindow) {
+    shelfFrame.contentWindow.postMessage({ type: 'DASHBOARD_THEME', theme: isLight ? 'light' : 'dark' }, '*');
+  }
 }
+
+// The Shelf Reset Mobile page reports its height, so its frame grows with it and only the dashboard scrolls.
+window.addEventListener('message', (event) => {
+  const frame = document.getElementById('iframe-shelf-mobile');
+  if (!frame || event.source !== frame.contentWindow) return;
+  const data = event.data || {};
+  if (data.type === 'SHELF_MOBILE_HEIGHT' && data.height > 0) {
+    frame.style.height = `${Math.max(Math.ceil(data.height), 480)}px`;
+  }
+});
 
 function toggleTheme() {
   const current = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';

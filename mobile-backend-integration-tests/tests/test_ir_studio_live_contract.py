@@ -100,7 +100,9 @@ class IrStudioLiveContractTests(unittest.TestCase):
         with patch.object(runner_server, "fetch_live_task_actions", side_effect=fake):
             rows, _url = runner_server.fetch_shelf_reset_actions("https://example.rebotics.net", 42, "token")
 
-        self.assertEqual(calls, [None, "1", "2"])
+        # The full list comes first; the bays are then requested together, so their order is not fixed.
+        self.assertIsNone(calls[0])
+        self.assertEqual(sorted(calls[1:]), ["1", "2"])
         self.assertEqual([row["id"] for row in rows], [1, 2, 3, 4])
 
     def test_fetch_live_actions_requires_auth(self):

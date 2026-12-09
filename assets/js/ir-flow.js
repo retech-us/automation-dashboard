@@ -138,6 +138,192 @@
     return url;
   }
 
+  // ---- Export to Excel ------------------------------------------------------
+  // The page sends plain sheets (title row plus rows of values) and the server returns the .xlsx.
+  function titleCaseKey(key) {
+    const text = String(key).replace(/_/g, ' ').trim();
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  }
+
+  // One sheet from row objects. `preferred` is [[key, title], ...] and always comes first. Every other
+  // field on the rows follows (skipped only when it is empty on every row) so no detail is left out.
+  function sheetFromObjects(name, rows, preferred) {
+    const keys = preferred.map(([key]) => key);
+    const titles = preferred.map(([, title]) => title);
+    const seen = new Set(keys);
+    rows.forEach((row) => {
+      Object.keys(row).forEach((key) => {
+        if (seen.has(key)) return;
+        seen.add(key);
+        if (rows.some((other) => other[key] != null && other[key] !== '')) {
+          keys.push(key);
+          titles.push(titleCaseKey(key));
+        }
+      });
+    });
+    return {
+      name,
+      columns: titles,
+      rows: rows.map((row) => keys.map((key) => (row[key] == null ? '' : row[key]))),
+    };
+  }
+
+  function exportFileName(prefix, taskId, instance) {
+    const day = new Date().toISOString().slice(0, 10);
+    return `${prefix}_${instance || 'instance'}_task_${taskId || 'unknown'}_${day}.xlsx`;
+  }
+
+  async function downloadExcel(filename, sheets, button) {
+    const label = button ? button.textContent : '';
+    if (button) {
+      button.disabled = true;
+      button.textContent = 'Preparing…';
+    }
+    let failed = '';
+    try {
+      const resp = await fetch('/api/runner/export_xlsx', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ filename, sheets }),
+      });
+      if (!resp.ok) {
+        let reason = `HTTP ${resp.status}`;
+        try {
+          const body = await resp.json();
+          if (body && body.error) reason = body.error;
+        } catch (_) { /* keep the HTTP status */ }
+        throw new Error(reason);
+      }
+      const url = URL.createObjectURL(await resp.blob());
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    } catch (err) {
+      failed = String((err && err.message) || err);
+    } finally {
+      if (button) {
+        button.disabled = false;
+        button.textContent = failed ? 'Export failed, try again' : label;
+        button.title = failed ? `The Excel file could not be created: ${failed}` : button.title;
+        if (failed) setTimeout(() => { button.textContent = label; }, 6000);
+      }
+    }
+  }
+
+  function exportGeneratedActions(meta, generated, button) {
+    const info = meta || {};
+    const instance = info.instance || getSelectedInstance();
+    const seenActionIds = new Set();
+    const rows = [];
+    generated.forEach((group) => (group.items || []).forEach((item) => {
+      const hasId = item.ledger_id != null && item.ledger_id !== '';
+      const repeated = hasId && seenActionIds.has(String(item.ledger_id));
+      if (hasId) seenActionIds.add(String(item.ledger_id));
+      const scanId = resolveItemScanId(item);
+      rows.push({
+        task_id: info.task_id || '',
+        retailer: instance,
+        action_group: group.type,
+        ...item,
+        repeated_row: hasId ? (repeated ? 'Yes' : 'No') : '',
+        scan_id: item.scan_id || scanId || '',
+        digital_shelf_url: buildDigitalShelfScanUrl(scanId, item, info) || '',
+      });
+    }));
+    const actions = sheetFromObjects('Pre-photo actions', rows, [
+      ['task_id', 'Task ID'],
+      ['retailer', 'Retailer'],
+      ['action_group', 'Action group'],
+      ['action_type', 'Action type'],
+      ['state', 'State'],
+      ['product_name', 'Product'],
+      ['upc', 'UPC'],
+      ['from_bay', 'From bay'],
+      ['from_shelf', 'From shelf'],
+      ['from_pos', 'From position'],
+      ['to_bay', 'To bay'],
+      ['to_shelf', 'To shelf'],
+      ['to_pos', 'To position'],
+      ['reason', 'Reason'],
+      ['ledger_id', 'Action ID'],
+      ['repeated_row', 'Repeated row (no extra mobile action)'],
+      ['planogram_facings', 'Planogram facings'],
+      ['scan_id', 'Scan ID'],
+      ['digital_shelf_url', 'Digital Shelf link'],
+    ]);
+    const perType = new Map();
+    rows.forEach((row) => perType.set(row.action_group, (perType.get(row.action_group) || 0) + 1));
+    const summary = {
+      name: 'Summary',
+      columns: ['Item', 'Value'],
+      rows: [
+        ['Task ID', info.task_id || ''],
+        ['Task', info.task_title || ''],
+        ['Retailer', instance],
+        ['Exported at', new Date().toLocaleString()],
+        ['Pre-photo action rows', rows.length],
+        ['Repeated rows (no extra mobile action)', rows.filter((row) => row.repeated_row === 'Yes').length],
+        ...[...perType.entries()].sort((a, b) => b[1] - a[1]).map(([type, count]) => [`Rows: ${type}`, count]),
+      ],
+    };
+    return downloadExcel(exportFileName('pre_photo_actions', info.task_id, instance), [actions, summary], button);
+  }
+
+  function exportPlacementReport(report, args, button) {
+    const stages = (report && report.by_stage) || {};
+    const instance = (args && args.inst) || getSelectedInstance();
+    const taskId = (args && args.taskId) || '';
+    const labels = { pre_photo: 'Pre-photo', post_photo: 'Post-photo' };
+    const rows = [];
+    Object.keys(labels).forEach((key) => {
+      const stage = stages[key];
+      if (!stage) return;
+      const items = stage.ok_wrong_position_items || stage.ok_wrong_position_no_action_items || [];
+      items.forEach((item) => rows.push({
+        stage: labels[key],
+        task_id: taskId,
+        retailer: instance,
+        ...item,
+        digital_shelf_url: item.scan_id ? (buildDigitalShelfScanUrl(item.scan_id, null) || '') : '',
+      }));
+    });
+    const products = sheetFromObjects('Marked OK, wrong slot', rows, [
+      ['stage', 'Stage'],
+      ['task_id', 'Task ID'],
+      ['retailer', 'Retailer'],
+      ['section', 'Section (bay)'],
+      ['slot', 'Found in slot'],
+      ['product', 'Product marked OK'],
+      ['upc', 'UPC'],
+      ['expected_product', 'Planogram product for this slot'],
+      ['expected_upc', 'Planogram UPC'],
+      ['belongs_at', 'Product belongs at'],
+      ['scan_id', 'Scan ID'],
+      ['digital_shelf_url', 'Digital Shelf link'],
+    ]);
+    const summary = {
+      name: 'Summary',
+      columns: ['Stage', 'Products marked OK in the wrong slot', 'Green with an action to perform', 'Match the planogram slot', 'Other products in a different position', 'Not on the planogram', 'Products detected'],
+      rows: Object.keys(labels).filter((key) => stages[key]).map((key) => {
+        const stage = stages[key];
+        return [
+          labels[key],
+          Number(stage.ok_wrong_position || 0),
+          Number(stage.scan_ok_with_action || 0),
+          Number(stage.same_position || 0),
+          Number(stage.different_position || 0),
+          Number(stage.not_on_planogram || 0),
+          Number(stage.detected_products || 0),
+        ];
+      }),
+    };
+    return downloadExcel(exportFileName('marked_ok_wrong_slot', taskId, instance), [products, summary], button);
+  }
+
   async function checkAuthStatus(instance) {
     const inst = instance || getSelectedInstance() || 'harr';
     const baseUrl = normalizeInstanceUrl(inst);
@@ -1342,6 +1528,7 @@
       renderSimplifiedView(data);
       const liveTaskId = data.metadata ? data.metadata.task_id : targetId;
       loadPlacementCheck(liveTaskId, inst);
+      loadIdentificationCheck(liveTaskId, inst);
       const taskStatus = classifyTaskStatus(data.metadata && data.metadata.status);
       if (statusBadge) {
         const retailLabel = data.metadata ? (data.metadata.retailer || inst.toUpperCase()) : inst.toUpperCase();
@@ -1390,12 +1577,31 @@
   let placementRequestSeq = 0;
   let lastPlacementArgs = null;
 
+  function placementExportItemCount(report) {
+    const stages = (report && report.by_stage) || {};
+    return Object.values(stages).reduce((sum, stage) => sum
+      + ((stage && (stage.ok_wrong_position_items || stage.ok_wrong_position_no_action_items)) || []).length, 0);
+  }
+
+  function setPlacementExport(report) {
+    const button = byId('ir-export-placement');
+    if (!button) return;
+    const count = report && report.status === 'ready' ? placementExportItemCount(report) : 0;
+    button.disabled = count === 0;
+    button.title = count
+      ? `Download the ${count} product${count === 1 ? '' : 's'} marked OK in the wrong slot, pre-photo and post-photo, as an Excel file`
+      : 'No product is marked OK in the wrong slot, so there is nothing to export';
+    button.onclick = () => exportPlacementReport(report, lastPlacementArgs, button);
+  }
+
   function resetPlacementCheck(message) {
     placementRequestSeq += 1;
     const card = byId('ir-placement-check');
     if (!card) return;
     card.hidden = !message;
     setText('ir-placement-sub', message || '');
+    setPlacementExport(null);
+    resetIdentificationCheck('Reading the brand and flavor on a sample from each bay. This takes about half a minute.');
     const stages = byId('ir-placement-stages');
     if (stages) stages.innerHTML = '';
   }
@@ -1479,6 +1685,7 @@
     card.hidden = false;
     if (!report || report.status !== 'ready') {
       setText('ir-placement-sub', (report && report.error) || 'The scans could not be compared with the planogram.');
+      setPlacementExport(null);
       stagesEl.innerHTML = '';
       if (lastPlacementArgs) {
         const retry = document.createElement('button');
@@ -1494,6 +1701,141 @@
     const stages = report.by_stage || {};
     setText('ir-placement-sub', 'Pre-photo and post-photo are counted separately. The number is products marked OK (the action to perform is OK) that are not the planogram product for their slot. A product with a move or any other action is not marked OK.');
     stagesEl.innerHTML = ['pre_photo', 'post_photo'].map((key) => placementStageCard(key, stages[key])).join('');
+    setPlacementExport(report);
+  }
+
+  let identificationRequestSeq = 0;
+
+  function resetIdentificationCheck(message) {
+    identificationRequestSeq += 1;
+    const card = byId('ir-identification-check');
+    if (!card) return;
+    card.hidden = !message;
+    setText('ir-identification-sub', message || '');
+    const stages = byId('ir-identification-stages');
+    if (stages) stages.innerHTML = '';
+  }
+
+  function identificationStageCard(key, stage, inst) {
+    const labels = { pre_photo: 'Pre-photo', post_photo: 'Post-photo' };
+    const label = labels[key] || key;
+    if (!stage) {
+      return `<article class="ir-placement-stage ir-placement-stage--${escapeHtml(key)}">
+        <header><h4>${escapeHtml(label)}</h4><strong>—</strong></header>
+        <p>This task has no ${escapeHtml(label.toLowerCase())} scan photo to read.</p>
+      </article>`;
+    }
+    const wrong = Number(stage.backend_misidentified || 0);
+    const matched = Number(stage.matched || 0);
+    const unread = Number(stage.not_read || 0);
+    const partial = Number(stage.partial || 0);
+    const skipped = Number(stage.not_scanned || 0);
+    const skippedText = skipped ? ` ${skipped} were not scanned.` : '';
+    const summary = wrong === 0
+      ? `No package could be named as one different product. ${matched} matched. ${partial} show a printed name that still fits more than one product. ${unread} had nothing readable.${skippedText}`
+      : `${wrong} package${wrong === 1 ? '' : 's'} on the stored photo ${wrong === 1 ? 'does' : 'do'} not match the backend. ${matched} matched. ${partial} still fit more than one product. ${unread} had nothing readable.${skippedText}`;
+    const onPackage = (item) => item.printed_name || item.barcode || '—';
+    const packagePhoto = (item) => {
+      if (!item.scan_id || !item.item_id) return '—';
+      const crop = `/api/runner/scan_crop?scan_id=${encodeURIComponent(item.scan_id)}&item_id=${encodeURIComponent(item.item_id)}&instance=${encodeURIComponent(inst || '')}`;
+      return `<img src="${crop}" alt="Package at ${escapeHtml(item.slot)}" style="width:92px;height:auto;background:#fff;">`;
+    };
+    const rows = (stage.mismatch_items || []).map((item) => `<tr>
+        <td>${packagePhoto(item)}</td>
+        <td>${escapeHtml(item.section)}</td>
+        <td>${escapeHtml(item.slot)}</td>
+        <td>${escapeHtml(item.product || '—')}</td>
+        <td>${escapeHtml(item.backend_upc)}</td>
+        <td>${escapeHtml(onPackage(item))}</td>
+      </tr>`).join('');
+    const list = rows
+      ? `<details class="ir-placement-details" open>
+          <summary>Show the ${wrong} product${wrong === 1 ? '' : 's'} the photo identified differently from the backend</summary>
+          <div class="ir-placement-table-wrap">
+            <table class="ir-placement-table">
+              <thead><tr><th>Photo</th><th>Section</th><th>Slot</th><th>Backend product</th><th>Backend UPC</th><th>On the package</th></tr></thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        </details>`
+      : '';
+    const partialRows = (stage.partial_items || []).map((item) => {
+      const crop = item.scan_id && item.item_id
+        ? `/api/runner/scan_crop?scan_id=${encodeURIComponent(item.scan_id)}&item_id=${encodeURIComponent(item.item_id)}&instance=${encodeURIComponent(inst || '')}`
+        : '';
+      const photo = crop ? `<img src="${crop}" alt="Package at ${escapeHtml(item.slot)}" style="width:92px;height:auto;background:#fff;">` : '—';
+      const choices = (item.candidates || []).map((name) => escapeHtml(name)).join('<br>');
+      return `<tr>
+        <td>${photo}</td>
+        <td>${escapeHtml(item.section)} ${escapeHtml(item.slot)}</td>
+        <td>${escapeHtml(item.product || '—')}</td>
+        <td>${escapeHtml(item.printed_text || '—')}</td>
+        <td>${choices || '—'}</td>
+      </tr>`;
+    }).join('');
+    const partialList = partialRows
+      ? `<details class="ir-placement-details" open>
+          <summary>Show the ${partial} package${partial === 1 ? '' : 's'} whose printed name fits more than one product</summary>
+          <div class="ir-placement-table-wrap">
+            <table class="ir-placement-table">
+              <thead><tr><th>Photo</th><th>Slot</th><th>Backend product</th><th>Printed on the package</th><th>Still could be</th></tr></thead>
+              <tbody>${partialRows}</tbody>
+            </table>
+          </div>
+        </details>`
+      : '';
+    const labeledRows = (stage.labeled_items || []).map((item) => `<tr>
+        <td>${escapeHtml(item.section)} ${escapeHtml(item.slot)}</td>
+        <td>${escapeHtml(item.product || '—')}</td>
+        <td>${escapeHtml(item.read || '—')}</td>
+      </tr>`).join('');
+    const labeledList = labeledRows
+      ? `<details class="ir-placement-details" open>
+          <summary>Each package on this photo (${(stage.labeled_items || []).length})</summary>
+          <div class="ir-placement-table-wrap">
+            <table class="ir-placement-table">
+              <thead><tr><th>Slot</th><th>Backend product</th><th>Read from the package photo</th></tr></thead>
+              <tbody>${labeledRows}</tbody>
+            </table>
+          </div>
+        </details>`
+      : '';
+    return `<article class="ir-placement-stage ir-placement-stage--${escapeHtml(key)}">
+      <header><h4>${escapeHtml(label)}</h4><strong>${wrong}</strong></header>
+      <p>${summary}</p>
+      ${list}
+      ${partialList}
+      ${labeledList}
+    </article>`;
+  }
+
+  function renderIdentificationCheck(report, inst) {
+    const card = byId('ir-identification-check');
+    const stagesEl = byId('ir-identification-stages');
+    if (!card || !stagesEl) return;
+    card.hidden = false;
+    if (!report || report.status !== 'ready') {
+      setText('ir-identification-sub', (report && report.error) || 'The barcodes on the stored scan photos could not be read.');
+      stagesEl.innerHTML = '';
+      return;
+    }
+    setText('ir-identification-sub', 'A sample from each bay is read from the color photo. A flavor that fits one planogram product is that product. Lines that are only symbols are left out. The other facings are not scanned.');
+    const stages = report.by_stage || {};
+    stagesEl.innerHTML = ['pre_photo', 'post_photo'].map((key) => identificationStageCard(key, stages[key], inst)).join('');
+  }
+
+  async function loadIdentificationCheck(taskId, inst) {
+    if (!taskId || taskId === 'latest') return;
+    const seq = identificationRequestSeq;
+    try {
+      const resp = await fetch(`/api/runner/ir_identification?task_id=${encodeURIComponent(taskId)}&instance=${encodeURIComponent(inst)}&_t=${Date.now()}`, { cache: 'no-store' });
+      const report = resp.ok ? await resp.json() : { status: 'unavailable', error: `The barcode check returned HTTP ${resp.status}.` };
+      if (seq !== identificationRequestSeq) return;
+      renderIdentificationCheck(report, inst);
+    } catch (err) {
+      if (seq !== identificationRequestSeq) return;
+      renderIdentificationCheck({ status: 'unavailable', error: `The barcode check could not be loaded: ${err.message || err}` });
+    }
   }
 
   async function loadPlacementCheck(taskId, inst) {
@@ -2469,6 +2811,11 @@
         : (unconfirmedShelf > 0 ? `${unconfirmedShelf} not performed` : 'Recorded by the associate'),
     );
     setText('ir-generated-action-total', generatedCount);
+    const exportGeneratedButton = byId('ir-export-generated');
+    if (exportGeneratedButton) {
+      exportGeneratedButton.disabled = generatedCount === 0;
+      exportGeneratedButton.onclick = () => exportGeneratedActions(meta, generated, exportGeneratedButton);
+    }
     setText('ir-post-action-total', postGeneratedCount);
     setText('ir-performed-action-total', performedCount);
     const activeDurMin = (typeof meta.wall_duration_min === 'number' && meta.wall_duration_min > 0)
@@ -3176,6 +3523,11 @@
     setText('ir-overview-duration-help', 'Recorded task timing');
     setText('ir-overview-challenges', '—');
     setText('ir-generated-action-total', '0');
+    const exportGeneratedReset = byId('ir-export-generated');
+    if (exportGeneratedReset) {
+      exportGeneratedReset.disabled = true;
+      exportGeneratedReset.onclick = null;
+    }
     setText('ir-post-action-total', '0');
     setText('ir-post-generated-total', '0');
     setText('ir-post-performed-total', '0');

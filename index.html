@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;0,9..40,700;0,9..40,800;1,9..40,400&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/css/dashboard.v16.css?v=20261130a" />
+  <link rel="stylesheet" href="assets/css/dashboard.v16.css?v=20261209p" />
   <script>
     (function() {
       try {
@@ -426,11 +426,23 @@
 
           <section id="ir-placement-check" class="ir-placement-check" aria-label="Products marked OK in a different position" hidden>
             <div class="ir-placement-head">
-              <span class="ir-review-kicker">REALOGRAM VS PLANOGRAM</span>
-              <h3 id="ir-placement-headline">Marked OK in a different position</h3>
-              <p id="ir-placement-sub" class="ir-placement-sub"></p>
+              <div>
+                <span class="ir-review-kicker">REALOGRAM VS PLANOGRAM</span>
+                <h3 id="ir-placement-headline">Marked OK in a different position</h3>
+                <p id="ir-placement-sub" class="ir-placement-sub"></p>
+              </div>
+              <button type="button" id="ir-export-placement" class="btn btn--outline btn--sm ir-export-btn" disabled title="Download every product marked OK in the wrong slot, pre-photo and post-photo, as an Excel file">⬇ Export to Excel</button>
             </div>
             <div id="ir-placement-stages" class="ir-placement-stages"></div>
+          </section>
+
+          <section id="ir-identification-check" class="ir-placement-check" aria-label="Package on the scan versus the backend" hidden>
+            <div class="ir-placement-head">
+              <span class="ir-review-kicker">PRODUCT IDENTIFICATION</span>
+              <h3>Package on the scan vs backend</h3>
+              <p id="ir-identification-sub" class="ir-placement-sub">Reading the barcode or the printed name on the stored scan photo…</p>
+            </div>
+            <div id="ir-identification-stages" class="ir-placement-stages"></div>
           </section>
 
           <!-- Store Reset Execution & Record Reconciliation Panel -->
@@ -505,7 +517,10 @@
                   <span class="ir-review-kicker">Pre-photo · system request</span>
                   <h3>Pre-photo actions</h3>
                 </div>
-                <span id="ir-generated-action-total" class="meta-pill">0</span>
+                <div class="ir-review-tools">
+                  <button type="button" id="ir-export-generated" class="btn btn--outline btn--sm ir-export-btn" disabled title="Download every pre-photo action with all its details as an Excel file">⬇ Export to Excel</button>
+                  <span id="ir-generated-action-total" class="meta-pill">0</span>
+                </div>
               </header>
               <div id="ir-generated-action-list" class="ir-review-list">
                 <p class="data-note">Select a task to see generated actions.</p>
@@ -1623,25 +1638,16 @@
       </section>
     </div>
 
-    <!-- Embedded Shelf Reset Mobile Tab Panel (In Same Tab) -->
+    <!-- Shelf Reset Mobile runs inside the dashboard, laid out like the Intelligent Reset tab. -->
     <div id="panel-shelf-mobile" class="tab-panel" role="tabpanel" aria-labelledby="tab-shelf-mobile" hidden>
-      <section class="panel" style="padding:0; overflow:hidden; border-radius:16px;">
-        <div class="panel__header" style="padding:12px 20px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border);">
-          <div style="display:flex; align-items:center; gap:10px;">
-            <h2 style="font-size:16px; margin:0;">📱 Shelf-Reset Sequencing Mobile Simulator</h2>
-            <span class="meta-pill" style="color:#34d399; border-color:rgba(16,185,129,0.3);">Handheld Assistant</span>
-          </div>
-          <div style="display:flex; align-items:center; gap:8px;">
-            <button type="button" class="btn btn--ghost" onclick="var f = document.getElementById('iframe-shelf-mobile'); if (f &amp;&amp; window.IrTaskFlow) window.IrTaskFlow.openShelfMobile(f, 'shelf_reset_mobile.html?v=20261130a', true);" style="font-size:12px; padding:4px 10px;">
-              🔄 Reload
-            </button>
-            <a href="shelf_reset_mobile.html" onclick="if (window.IrTaskFlow) this.href = window.IrTaskFlow.shelfMobileUrl('shelf_reset_mobile.html');" target="_blank" rel="noopener noreferrer" class="btn btn--ghost" style="font-size:12px; padding:4px 10px; text-decoration:none;">
-              ↗ Pop Out
-            </a>
-          </div>
+      <header class="panel ir-control-center shelf-mobile-head">
+        <div class="ir-control-copy">
+          <span class="ir-control-eyebrow">Shelf Reset Mobile</span>
+          <h2>Replay a reset the way the associate's phone shows it</h2>
+          <p>Pick a task and step through its backend actions on the simulated phone. The synthetic shelf follows every step, and the rule flags show where the order breaks.</p>
         </div>
-        <iframe id="iframe-shelf-mobile" title="Shelf Reset Mobile Assistant" style="width:100%; height:calc(100vh - 170px); border:none; display:block; background:var(--surface);"></iframe>
-      </section>
+      </header>
+      <iframe id="iframe-shelf-mobile" class="shelf-mobile-frame" title="Shelf Reset Mobile" scrolling="no"></iframe>
     </div>
 
 
@@ -1871,9 +1877,9 @@
   <script src="assets/js/issue-bridge.js?v=20261007e"></script>
   <script src="assets/js/ir-live-dashboard.js?v=20261007a"></script>
   <script src="assets/js/ir-history.js?v=20260923c"></script>
-  <script src="assets/js/ir-flow.js?v=20261130e"></script>
+  <script src="assets/js/ir-flow.js?v=20261209p"></script>
   <script src="assets/js/agent-center.js?v=20261012f"></script>
   <script src="assets/js/sentry-usage.js?v=20261012c"></script>
-  <script src="assets/js/app.v16.js?v=20261130a"></script>
+  <script src="assets/js/app.v16.js?v=20261209p"></script>
 </body>
 </html>
