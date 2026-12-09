@@ -1,6 +1,6 @@
 {
   "status": "live",
-  "lastUpdated": "2026-12-09T07:47:56.263228+00:00",
+  "lastUpdated": "2026-12-09T08:04:44.173600+00:00",
   "jiraUrl": "https://retech.atlassian.net",
   "projectKey": "REB3",
   "projectName": "Rebotics 3",
@@ -9,8 +9,8 @@
     "totalDefects": 1000,
     "openDefects": 173,
     "blockers": 122,
-    "inProgress": 343,
-    "inQa": 73,
+    "inProgress": 340,
+    "inQa": 76,
     "resolvedThisWeek": 18,
     "resolvedTotal": 411
   },
@@ -22,11 +22,11 @@
     "Lowest": 0
   },
   "byComponent": {
-    "BE REBM": 223,
-    "General": 142,
-    "HAWKEYE": 28,
     "FE Hawkeye": 25,
+    "General": 142,
     "IOS": 237,
+    "BE REBM": 223,
+    "HAWKEYE": 28,
     "ANDR": 255,
     "PARENT-WORK-ITEM": 25,
     "FE REBM": 14,
@@ -40,15 +40,15 @@
     "SOLUTIONS": 1
   },
   "byStatus": {
+    "UAT": 193,
+    "Dev Complete": 10,
+    "QA": 76,
     "In Progress": 40,
-    "Dev Complete": 13,
-    "QA": 73,
-    "UAT": 192,
-    "Code Review": 22,
     "To  Do": 129,
     "Staging": 32,
     "PRODUCTION READY": 44,
     "Waiting for clarification": 44,
+    "Code Review": 21,
     "Invalid": 57,
     "Done": 354
   },
@@ -228,6 +228,164 @@
   },
   "issues": [
     {
+      "key": "REB3-20711",
+      "summary": "[QKTP] Hawkeye FE - Store Address from MGMT at Camera Level",
+      "project": "Rebotics 3",
+      "projectKey": "REB3",
+      "fixVersion": "SI 2027.1",
+      "isReleased": false,
+      "releaseStatus": "Unreleased",
+      "type": "Task",
+      "epic": "None",
+      "status": "UAT",
+      "statusCategory": "indeterminate",
+      "priority": "Medium",
+      "component": "FE Hawkeye",
+      "assignee": "Anil Melinmani",
+      "assigneeAvatar": "https://secure.gravatar.com/avatar/4ab641520a75f9d3f1c973b4addb43c5?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FAM-6.png",
+      "tester": "Shrey Jain",
+      "reporter": "Shrey Jain",
+      "created": "2026-09-22T03:55:19.652-0700",
+      "updated": "2026-12-08T23:59:55.116-0800",
+      "ageDays": 77,
+      "staleDays": 0,
+      "labels": [
+        "QKTP"
+      ],
+      "url": "https://retech.atlassian.net/browse/REB3-20711"
+    },
+    {
+      "key": "REB3-21362",
+      "summary": "[ANDR] Global scan does not consider product facing, showing incorrect position",
+      "project": "Rebotics 3",
+      "projectKey": "REB3",
+      "fixVersion": "SI 2026.03.51 IR HF ALBT_KRCS_HARR",
+      "isReleased": false,
+      "releaseStatus": "Unreleased",
+      "type": "Sub-task",
+      "epic": "REB3-21234 - [IR] IR Task scan does not consider product facing, showing incorrect position",
+      "status": "Dev Complete",
+      "statusCategory": "indeterminate",
+      "priority": "Medium",
+      "component": "General",
+      "assignee": "Gaurav Tripathi",
+      "assigneeAvatar": "https://secure.gravatar.com/avatar/990b4383c9588e551be49750a65e7215?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FGT-5.png",
+      "tester": "Nitish Kumar",
+      "reporter": "Nitish Kumar",
+      "created": "2026-12-03T22:20:41.779-0800",
+      "updated": "2026-12-08T23:56:42.691-0800",
+      "ageDays": 5,
+      "staleDays": 0,
+      "labels": [],
+      "url": "https://retech.atlassian.net/browse/REB3-21362"
+    },
+    {
+      "key": "REB3-21382",
+      "summary": "[iOS] Prevent Multiple Concurrent Refresh Token API Calls",
+      "project": "Rebotics 3",
+      "projectKey": "REB3",
+      "fixVersion": "SI 2026.03.51 IR HF ALBT_KRCS_HARR",
+      "isReleased": false,
+      "releaseStatus": "Unreleased",
+      "type": "Bug",
+      "epic": "None",
+      "status": "QA",
+      "statusCategory": "indeterminate",
+      "priority": "Medium",
+      "component": "IOS",
+      "assignee": "vikas yadav",
+      "assigneeAvatar": "https://secure.gravatar.com/avatar/0fe631501a8c824e099eeb70ff875240?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FVY-2.png",
+      "tester": "vikas yadav",
+      "reporter": "vikas yadav",
+      "created": "2026-12-08T02:57:24.914-0800",
+      "updated": "2026-12-08T23:49:38.922-0800",
+      "ageDays": 0,
+      "staleDays": 0,
+      "labels": [
+        "iOS"
+      ],
+      "url": "https://retech.atlassian.net/browse/REB3-21382"
+    },
+    {
+      "key": "REB3-21369",
+      "summary": "[iOS] Update UPC digit emphasis and spacing across IR task views",
+      "project": "Rebotics 3",
+      "projectKey": "REB3",
+      "fixVersion": "SI 2026.03.51 IR HF ALBT_KRCS_HARR",
+      "isReleased": false,
+      "releaseStatus": "Unreleased",
+      "type": "Sub-task",
+      "epic": "REB3-21305 - [iOS][IR]  Generate width-facing corrections in Intelligent Reset",
+      "status": "QA",
+      "statusCategory": "indeterminate",
+      "priority": "Medium",
+      "component": "General",
+      "assignee": "Nitish Kumar",
+      "assigneeAvatar": "https://secure.gravatar.com/avatar/a3487e7962e852c0234528a9180db51a?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FNK-5.png",
+      "tester": "Nitish Kumar",
+      "reporter": "Nitish Kumar",
+      "created": "2026-12-06T22:18:16.461-0800",
+      "updated": "2026-12-08T23:49:31.986-0800",
+      "ageDays": 2,
+      "staleDays": 0,
+      "labels": [],
+      "url": "https://retech.atlassian.net/browse/REB3-21369"
+    },
+    {
+      "key": "REB3-21304",
+      "summary": "[iOS] Client data state sync, local caching, and action dispatch for facing adjustments",
+      "project": "Rebotics 3",
+      "projectKey": "REB3",
+      "fixVersion": "SI 2026.03.51 IR HF ALBT_KRCS_HARR",
+      "isReleased": false,
+      "releaseStatus": "Unreleased",
+      "type": "Sub-task",
+      "epic": "REB3-21305 - [iOS][IR]  Generate width-facing corrections in Intelligent Reset",
+      "status": "QA",
+      "statusCategory": "indeterminate",
+      "priority": "Medium",
+      "component": "IOS",
+      "assignee": "vikas yadav",
+      "assigneeAvatar": "https://secure.gravatar.com/avatar/0fe631501a8c824e099eeb70ff875240?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FVY-2.png",
+      "tester": "vikas yadav",
+      "reporter": "vikas yadav",
+      "created": "2026-11-26T02:50:15.379-0800",
+      "updated": "2026-12-08T23:49:21.240-0800",
+      "ageDays": 12,
+      "staleDays": 0,
+      "labels": [
+        "IOS"
+      ],
+      "url": "https://retech.atlassian.net/browse/REB3-21304"
+    },
+    {
+      "key": "REB3-21303",
+      "summary": "[iOS] Implement API integration and data parsing for Width-Facing reset actions",
+      "project": "Rebotics 3",
+      "projectKey": "REB3",
+      "fixVersion": "SI 2026.03.51 IR HF ALBT_KRCS_HARR",
+      "isReleased": false,
+      "releaseStatus": "Unreleased",
+      "type": "Sub-task",
+      "epic": "REB3-21305 - [iOS][IR]  Generate width-facing corrections in Intelligent Reset",
+      "status": "QA",
+      "statusCategory": "indeterminate",
+      "priority": "Medium",
+      "component": "IOS",
+      "assignee": "vikas yadav",
+      "assigneeAvatar": "https://secure.gravatar.com/avatar/0fe631501a8c824e099eeb70ff875240?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FVY-2.png",
+      "tester": "vikas yadav",
+      "reporter": "vikas yadav",
+      "created": "2026-11-26T02:50:14.481-0800",
+      "updated": "2026-12-08T23:49:15.267-0800",
+      "ageDays": 12,
+      "staleDays": 0,
+      "labels": [
+        "iOS"
+      ],
+      "url": "https://retech.atlassian.net/browse/REB3-21303"
+    },
+    {
       "key": "REB3-21260",
       "summary": "[BE] Pre-populate OOS/OSA responses from previous visit",
       "project": "Rebotics 3",
@@ -251,31 +409,6 @@
       "staleDays": 0,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-21260"
-    },
-    {
-      "key": "REB3-21369",
-      "summary": "[iOS] Update UPC digit emphasis and spacing across IR task views",
-      "project": "Rebotics 3",
-      "projectKey": "REB3",
-      "fixVersion": "SI 2026.03.51 IR HF ALBT_KRCS_HARR",
-      "isReleased": false,
-      "releaseStatus": "Unreleased",
-      "type": "Sub-task",
-      "epic": "REB3-21305 - [iOS][IR]  Generate width-facing corrections in Intelligent Reset",
-      "status": "Dev Complete",
-      "statusCategory": "indeterminate",
-      "priority": "Medium",
-      "component": "General",
-      "assignee": "Nitish Kumar",
-      "assigneeAvatar": "https://secure.gravatar.com/avatar/a3487e7962e852c0234528a9180db51a?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FNK-5.png",
-      "tester": "Nitish Kumar",
-      "reporter": "Nitish Kumar",
-      "created": "2026-12-06T22:18:16.461-0800",
-      "updated": "2026-12-08T23:24:46.316-0800",
-      "ageDays": 2,
-      "staleDays": 0,
-      "labels": [],
-      "url": "https://retech.atlassian.net/browse/REB3-21369"
     },
     {
       "key": "REB3-21350",
@@ -330,60 +463,6 @@
       "url": "https://retech.atlassian.net/browse/REB3-19636"
     },
     {
-      "key": "REB3-20711",
-      "summary": "[QKTP] Hawkeye FE - Store Address from MGMT at Camera Level",
-      "project": "Rebotics 3",
-      "projectKey": "REB3",
-      "fixVersion": "SI 2027.1",
-      "isReleased": false,
-      "releaseStatus": "Unreleased",
-      "type": "Task",
-      "epic": "None",
-      "status": "QA",
-      "statusCategory": "indeterminate",
-      "priority": "Medium",
-      "component": "FE Hawkeye",
-      "assignee": "Anil Melinmani",
-      "assigneeAvatar": "https://secure.gravatar.com/avatar/4ab641520a75f9d3f1c973b4addb43c5?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FAM-6.png",
-      "tester": "Shrey Jain",
-      "reporter": "Shrey Jain",
-      "created": "2026-09-22T03:55:19.652-0700",
-      "updated": "2026-12-08T23:16:36.812-0800",
-      "ageDays": 77,
-      "staleDays": 0,
-      "labels": [
-        "QKTP"
-      ],
-      "url": "https://retech.atlassian.net/browse/REB3-20711"
-    },
-    {
-      "key": "REB3-21382",
-      "summary": "[iOS] Prevent Multiple Concurrent Refresh Token API Calls",
-      "project": "Rebotics 3",
-      "projectKey": "REB3",
-      "fixVersion": "SI 2026.03.51 IR HF ALBT_KRCS_HARR",
-      "isReleased": false,
-      "releaseStatus": "Unreleased",
-      "type": "Bug",
-      "epic": "None",
-      "status": "Dev Complete",
-      "statusCategory": "indeterminate",
-      "priority": "Medium",
-      "component": "IOS",
-      "assignee": "vikas yadav",
-      "assigneeAvatar": "https://secure.gravatar.com/avatar/0fe631501a8c824e099eeb70ff875240?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FVY-2.png",
-      "tester": "vikas yadav",
-      "reporter": "vikas yadav",
-      "created": "2026-12-08T02:57:24.914-0800",
-      "updated": "2026-12-08T23:12:29.186-0800",
-      "ageDays": 0,
-      "staleDays": 0,
-      "labels": [
-        "iOS"
-      ],
-      "url": "https://retech.atlassian.net/browse/REB3-21382"
-    },
-    {
       "key": "REB3-20501",
       "summary": "[BE] Implement session-correlated API logging for CloudWatch",
       "project": "Rebotics 3",
@@ -407,85 +486,6 @@
       "staleDays": 0,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-20501"
-    },
-    {
-      "key": "REB3-21304",
-      "summary": "[iOS] Client data state sync, local caching, and action dispatch for facing adjustments",
-      "project": "Rebotics 3",
-      "projectKey": "REB3",
-      "fixVersion": "SI 2026.03.51 IR HF ALBT_KRCS_HARR",
-      "isReleased": false,
-      "releaseStatus": "Unreleased",
-      "type": "Sub-task",
-      "epic": "REB3-21305 - [iOS][IR]  Generate width-facing corrections in Intelligent Reset",
-      "status": "Dev Complete",
-      "statusCategory": "indeterminate",
-      "priority": "Medium",
-      "component": "IOS",
-      "assignee": "vikas yadav",
-      "assigneeAvatar": "https://secure.gravatar.com/avatar/0fe631501a8c824e099eeb70ff875240?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FVY-2.png",
-      "tester": "vikas yadav",
-      "reporter": "vikas yadav",
-      "created": "2026-11-26T02:50:15.379-0800",
-      "updated": "2026-12-08T22:55:22.423-0800",
-      "ageDays": 12,
-      "staleDays": 0,
-      "labels": [
-        "IOS"
-      ],
-      "url": "https://retech.atlassian.net/browse/REB3-21304"
-    },
-    {
-      "key": "REB3-21303",
-      "summary": "[iOS] Implement API integration and data parsing for Width-Facing reset actions",
-      "project": "Rebotics 3",
-      "projectKey": "REB3",
-      "fixVersion": "SI 2026.03.51 IR HF ALBT_KRCS_HARR",
-      "isReleased": false,
-      "releaseStatus": "Unreleased",
-      "type": "Sub-task",
-      "epic": "REB3-21305 - [iOS][IR]  Generate width-facing corrections in Intelligent Reset",
-      "status": "Dev Complete",
-      "statusCategory": "indeterminate",
-      "priority": "Medium",
-      "component": "IOS",
-      "assignee": "vikas yadav",
-      "assigneeAvatar": "https://secure.gravatar.com/avatar/0fe631501a8c824e099eeb70ff875240?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FVY-2.png",
-      "tester": "vikas yadav",
-      "reporter": "vikas yadav",
-      "created": "2026-11-26T02:50:14.481-0800",
-      "updated": "2026-12-08T22:55:14.840-0800",
-      "ageDays": 12,
-      "staleDays": 0,
-      "labels": [
-        "iOS"
-      ],
-      "url": "https://retech.atlassian.net/browse/REB3-21303"
-    },
-    {
-      "key": "REB3-21362",
-      "summary": "[ANDR] Global scan does not consider product facing, showing incorrect position",
-      "project": "Rebotics 3",
-      "projectKey": "REB3",
-      "fixVersion": "SI 2026.03.51 IR HF ALBT_KRCS_HARR",
-      "isReleased": false,
-      "releaseStatus": "Unreleased",
-      "type": "Sub-task",
-      "epic": "REB3-21234 - [IR] IR Task scan does not consider product facing, showing incorrect position",
-      "status": "Code Review",
-      "statusCategory": "indeterminate",
-      "priority": "Medium",
-      "component": "General",
-      "assignee": "Gaurav Tripathi",
-      "assigneeAvatar": "https://secure.gravatar.com/avatar/990b4383c9588e551be49750a65e7215?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FGT-5.png",
-      "tester": "Nitish Kumar",
-      "reporter": "Nitish Kumar",
-      "created": "2026-12-03T22:20:41.779-0800",
-      "updated": "2026-12-08T21:34:08.546-0800",
-      "ageDays": 5,
-      "staleDays": 0,
-      "labels": [],
-      "url": "https://retech.atlassian.net/browse/REB3-21362"
     },
     {
       "key": "REB3-21371",
@@ -740,7 +740,7 @@
       "reporter": "vikas yadav",
       "created": "2026-12-03T23:50:30.510-0800",
       "updated": "2026-12-08T03:00:52.674-0800",
-      "ageDays": 4,
+      "ageDays": 5,
       "staleDays": 0,
       "labels": [
         "iOS"
@@ -792,7 +792,7 @@
       "reporter": "Ayushi Maheshwari",
       "created": "2026-11-29T23:51:09.750-0800",
       "updated": "2026-12-08T02:16:39.301-0800",
-      "ageDays": 8,
+      "ageDays": 9,
       "staleDays": 0,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-21325"
@@ -918,7 +918,7 @@
       "created": "2025-01-29T07:34:58.789-0800",
       "updated": "2026-12-08T00:00:33.670-0800",
       "ageDays": 678,
-      "staleDays": 0,
+      "staleDays": 1,
       "labels": [
         "Customer"
       ],
@@ -945,7 +945,7 @@
       "created": "2025-11-21T01:36:39.561-0800",
       "updated": "2026-12-08T00:00:27.571-0800",
       "ageDays": 382,
-      "staleDays": 0,
+      "staleDays": 1,
       "labels": [
         "Customer"
       ],
@@ -2411,7 +2411,7 @@
       "reporter": "Sourabh Yadav",
       "created": "2026-07-01T00:48:39.530-0700",
       "updated": "2026-12-03T22:58:30.233-0800",
-      "ageDays": 160,
+      "ageDays": 161,
       "staleDays": 5,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-19955"
@@ -3918,7 +3918,7 @@
       "reporter": "Rohan Patil",
       "created": "2026-11-10T23:56:10.330-0800",
       "updated": "2026-12-02T01:12:39.949-0800",
-      "ageDays": 27,
+      "ageDays": 28,
       "staleDays": 6,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-21219"
@@ -4262,7 +4262,7 @@
       "reporter": "Raghav Galhotra",
       "created": "2026-09-25T00:56:46.703-0700",
       "updated": "2026-11-30T21:35:08.947-0800",
-      "ageDays": 74,
+      "ageDays": 75,
       "staleDays": 8,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-20753"
@@ -4908,7 +4908,7 @@
       "reporter": "Vishal Kohli",
       "created": "2026-11-30T00:02:58.537-0800",
       "updated": "2026-11-30T00:04:46.787-0800",
-      "ageDays": 8,
+      "ageDays": 9,
       "staleDays": 8,
       "labels": [
         "AD-HOC",
@@ -5975,7 +5975,7 @@
       "reporter": "Saharsh Solanki",
       "created": "2026-04-30T00:56:06.340-0700",
       "updated": "2026-11-26T21:50:29.540-0800",
-      "ageDays": 222,
+      "ageDays": 223,
       "staleDays": 12,
       "labels": [
         "Backend",
@@ -7007,7 +7007,7 @@
       "reporter": "Ayushi Maheshwari",
       "created": "2026-11-23T23:52:11.417-0800",
       "updated": "2026-11-26T02:03:25.038-0800",
-      "ageDays": 14,
+      "ageDays": 15,
       "staleDays": 12,
       "labels": [
         "IOS",
@@ -7091,7 +7091,7 @@
       "created": "2026-11-03T04:40:52.972-0800",
       "updated": "2026-11-26T00:00:19.129-0800",
       "ageDays": 35,
-      "staleDays": 12,
+      "staleDays": 13,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-21185"
     },
@@ -7116,7 +7116,7 @@
       "created": "2026-11-19T03:45:55.825-0800",
       "updated": "2026-11-25T23:50:23.771-0800",
       "ageDays": 19,
-      "staleDays": 12,
+      "staleDays": 13,
       "labels": [
         "ios"
       ],
@@ -7485,7 +7485,7 @@
       "reporter": "Pratiksha Raut",
       "created": "2026-11-15T23:56:31.728-0800",
       "updated": "2026-11-23T07:54:13.562-0800",
-      "ageDays": 22,
+      "ageDays": 23,
       "staleDays": 15,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-21242"
@@ -7585,7 +7585,7 @@
       "reporter": "Pratiksha Raut",
       "created": "2026-11-15T23:59:41.902-0800",
       "updated": "2026-11-23T07:54:00.803-0800",
-      "ageDays": 22,
+      "ageDays": 23,
       "staleDays": 15,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-21243"
@@ -7828,7 +7828,7 @@
       "reporter": "Saharsh Solanki",
       "created": "2026-11-15T23:48:11.278-0800",
       "updated": "2026-11-20T07:50:28.301-0800",
-      "ageDays": 22,
+      "ageDays": 23,
       "staleDays": 18,
       "labels": [
         "AD-HOC",
@@ -7942,7 +7942,7 @@
       "reporter": "Raghav Galhotra",
       "created": "2026-08-10T00:50:28.841-0700",
       "updated": "2026-11-19T06:53:12.472-0800",
-      "ageDays": 120,
+      "ageDays": 121,
       "staleDays": 19,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-20293"
@@ -8134,7 +8134,7 @@
       "created": "2026-09-10T22:35:11.062-0700",
       "updated": "2026-11-18T23:50:45.474-0800",
       "ageDays": 89,
-      "staleDays": 19,
+      "staleDays": 20,
       "labels": [
         "AD-HOC",
         "SHIELD"
@@ -8162,7 +8162,7 @@
       "created": "2026-07-16T10:52:57.602-0700",
       "updated": "2026-11-18T23:50:45.414-0800",
       "ageDays": 145,
-      "staleDays": 19,
+      "staleDays": 20,
       "labels": [
         "SHIELD"
       ],
@@ -8189,7 +8189,7 @@
       "created": "2026-07-16T11:22:59.834-0700",
       "updated": "2026-11-18T23:50:43.663-0800",
       "ageDays": 145,
-      "staleDays": 19,
+      "staleDays": 20,
       "labels": [
         "SHIELD"
       ],
@@ -8216,7 +8216,7 @@
       "created": "2026-07-16T11:22:44.828-0700",
       "updated": "2026-11-18T23:50:41.470-0800",
       "ageDays": 145,
-      "staleDays": 19,
+      "staleDays": 20,
       "labels": [
         "SHIELD"
       ],
@@ -8243,7 +8243,7 @@
       "created": "2026-07-16T11:19:07.454-0700",
       "updated": "2026-11-18T23:50:39.239-0800",
       "ageDays": 145,
-      "staleDays": 19,
+      "staleDays": 20,
       "labels": [
         "SHIELD"
       ],
@@ -8270,7 +8270,7 @@
       "created": "2026-07-16T11:16:39.421-0700",
       "updated": "2026-11-18T23:50:37.178-0800",
       "ageDays": 145,
-      "staleDays": 19,
+      "staleDays": 20,
       "labels": [
         "SHIELD"
       ],
@@ -8297,7 +8297,7 @@
       "created": "2026-07-16T10:55:03.107-0700",
       "updated": "2026-11-18T23:50:33.076-0800",
       "ageDays": 145,
-      "staleDays": 19,
+      "staleDays": 20,
       "labels": [
         "SHIELD"
       ],
@@ -8566,7 +8566,7 @@
       "created": "2026-10-13T06:40:45.405-0700",
       "updated": "2026-11-17T23:54:36.467-0800",
       "ageDays": 56,
-      "staleDays": 20,
+      "staleDays": 21,
       "labels": [
         "IOS"
       ],
@@ -8617,7 +8617,7 @@
       "reporter": "Aiganysh Orozbakova",
       "created": "2024-01-28T23:51:17.487-0800",
       "updated": "2026-11-17T22:21:02.483-0800",
-      "ageDays": 1044,
+      "ageDays": 1045,
       "staleDays": 21,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-13812"
@@ -10190,7 +10190,7 @@
       "reporter": "Swati Goel",
       "created": "2026-09-26T01:01:49.647-0700",
       "updated": "2026-11-15T20:16:21.272-0800",
-      "ageDays": 73,
+      "ageDays": 74,
       "staleDays": 23,
       "labels": [
         "IOS"
@@ -11212,7 +11212,7 @@
       "created": "2026-08-19T05:28:31.047-0700",
       "updated": "2026-11-12T23:48:18.309-0800",
       "ageDays": 111,
-      "staleDays": 25,
+      "staleDays": 26,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-20431"
     },
@@ -11598,7 +11598,7 @@
       "reporter": "Gautam Chakraborty",
       "created": "2026-08-25T00:48:19.545-0700",
       "updated": "2026-11-12T20:46:40.654-0800",
-      "ageDays": 105,
+      "ageDays": 106,
       "staleDays": 26,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-20456"
@@ -12708,7 +12708,7 @@
       "reporter": "Swati Goel",
       "created": "2026-11-04T00:03:30.633-0800",
       "updated": "2026-11-11T01:36:28.324-0800",
-      "ageDays": 34,
+      "ageDays": 35,
       "staleDays": 27,
       "labels": [
         "ios"
@@ -13575,7 +13575,7 @@
       "reporter": "Raghav Galhotra",
       "created": "2026-10-13T00:51:30.449-0700",
       "updated": "2026-11-10T23:33:15.452-0800",
-      "ageDays": 56,
+      "ageDays": 57,
       "staleDays": 28,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-20967"
@@ -15563,7 +15563,7 @@
       "reporter": "Gaurav Jain",
       "created": "2026-10-23T00:56:45.482-0700",
       "updated": "2026-11-10T23:31:51.644-0800",
-      "ageDays": 46,
+      "ageDays": 47,
       "staleDays": 28,
       "labels": [
         "Customer"
@@ -15886,7 +15886,7 @@
       "reporter": "Rohan Patil",
       "created": "2026-10-16T00:51:12.313-0700",
       "updated": "2026-11-10T23:31:44.745-0800",
-      "ageDays": 53,
+      "ageDays": 54,
       "staleDays": 28,
       "labels": [
         "IOS"
@@ -18503,7 +18503,7 @@
       "reporter": "Ayushi Maheshwari",
       "created": "2026-08-13T00:54:29.801-0700",
       "updated": "2026-10-28T23:28:52.283-0700",
-      "ageDays": 117,
+      "ageDays": 118,
       "staleDays": 41,
       "labels": [
         "IOS",
@@ -20316,7 +20316,7 @@
       "reporter": "Ulan Sarymsakov",
       "created": "2026-06-23T00:50:06.604-0700",
       "updated": "2026-10-28T23:28:46.943-0700",
-      "ageDays": 168,
+      "ageDays": 169,
       "staleDays": 41,
       "labels": [
         "Customer"
@@ -20456,7 +20456,7 @@
       "reporter": "Dev Singh Rathore",
       "created": "2026-02-12T23:50:24.128-0800",
       "updated": "2026-10-28T23:28:46.720-0700",
-      "ageDays": 298,
+      "ageDays": 299,
       "staleDays": 41,
       "labels": [
         "ANDR",
@@ -21957,7 +21957,7 @@
       "reporter": "Vishal Kohli",
       "created": "2026-07-08T00:53:26.738-0700",
       "updated": "2026-10-28T23:15:40.728-0700",
-      "ageDays": 153,
+      "ageDays": 154,
       "staleDays": 41,
       "labels": [
         "AD-HOC",
@@ -24567,7 +24567,7 @@
       "reporter": "Ulan Sarymsakov",
       "created": "2026-02-16T23:50:41.729-0800",
       "updated": "2026-10-28T23:15:28.612-0700",
-      "ageDays": 294,
+      "ageDays": 295,
       "staleDays": 41,
       "labels": [
         "Customer",
