@@ -12,6 +12,7 @@ import shutil
 import ssl
 import subprocess
 import tempfile
+import threading
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -151,6 +152,8 @@ def name_reader_name() -> str:
     """Which printed-name reader this machine can run. Empty when none is installed."""
     if _vision_binary():
         return "vision"
+    if _rapidocr_available():
+        return "rapidocr"
     return "tesseract" if shutil.which("tesseract") else ""
 
 
@@ -163,6 +166,8 @@ def reader_name() -> str:
         pass
     if shutil.which("zbarimg"):
         return "zbarimg"
+    if _zxing_available():
+        return "zxing"
     return ""
 
 
@@ -186,6 +191,8 @@ def read_barcode(image_bytes: bytes, box: Box) -> Optional[str]:
         return _read_pyzbar(crop)
     if name == "zbarimg":
         return _read_zbarimg(crop)
+    if name == "zxing":
+        return _read_zxing(crop)
     return None
 
 
@@ -256,7 +263,7 @@ def read_package_name(image_bytes: bytes, box: Box, hints: Optional[List[str]] =
     if crop is None:
         return None
     prepared = _for_reading_text(crop)
-    return _read_vision(prepared, hints) or _read_tesseract(prepared)
+    return _read_vision(prepared, hints) or _read_rapidocr(prepared) or _read_tesseract(prepared)
 
 
 def _across_bays(groups: List[List[Any]], limit: int) -> Tuple[List[Any], List[Any]]:
@@ -545,6 +552,54 @@ def _read_pyzbar(crop) -> Optional[str]:
         if digits(text):
             return text
     return None
+
+
+def _zxing_available() -> bool:
+    """zxing-cpp ships its own native code, so it runs on servers where zbar is not installed."""
+    try:
+        import zxingcpp  # noqa: F401
+        return True
+    except Exception:
+        return False
+
+
+def _rapidocr_available() -> bool:
+    """RapidOCR ships its own models and runtime, so it runs where tesseract is not installed."""
+    try:
+        import rapidocr_onnxruntime  # noqa: F401
+        return True
+    except Exception:
+        return False
+
+
+def _read_zxing(crop) -> Optional[str]:
+    import zxingcpp
+
+    for symbol in zxingcpp.read_barcodes(crop.convert("RGB")) or []:
+        text = str(getattr(symbol, "text", "") or "").strip()
+        if digits(text):
+            return text
+    return None
+
+
+_RAPIDOCR_ENGINE = None
+_RAPIDOCR_LOCK = threading.Lock()
+
+
+def _read_rapidocr(image) -> Optional[str]:
+    global _RAPIDOCR_ENGINE
+    if not _rapidocr_available():
+        return None
+    import numpy as np
+    from rapidocr_onnxruntime import RapidOCR
+
+    with _RAPIDOCR_LOCK:
+        if _RAPIDOCR_ENGINE is None:
+            _RAPIDOCR_ENGINE = RapidOCR()
+    result, _ = _RAPIDOCR_ENGINE(np.array(image.convert("RGB")))
+    lines = [str(item[1]) for item in (result or []) if len(item) > 1 and item[1]]
+    text = " ".join(lines).strip()
+    return text or None
 
 
 def _read_zbarimg(crop) -> Optional[str]:

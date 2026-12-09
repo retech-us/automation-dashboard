@@ -1,14 +1,17 @@
 """Barcode on a stored scan photo compared with the UPC the backend saved."""
 
+import importlib.util
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 TESTS_DIR = Path(__file__).resolve().parent
 ROOT = TESTS_DIR.parents[0]
 sys.path.insert(0, str(ROOT.parent))
 sys.path.insert(0, str(ROOT))
 
+from core import product_identification as pid  # noqa: E402
 from core.product_identification import (  # noqa: E402
     box_of,
     candidate_printed_names,
@@ -16,8 +19,13 @@ from core.product_identification import (  # noqa: E402
     codes_match,
     compare_identifications,
     match_printed_name,
+    read_barcode,
+    read_package_name,
     scan_image_url,
 )
+
+HAS_ZXING = importlib.util.find_spec("zxingcpp") is not None
+HAS_RAPIDOCR = importlib.util.find_spec("rapidocr_onnxruntime") is not None
 
 
 def _item(upc, slot, box, label="Yogurt"):
@@ -239,6 +247,81 @@ class CompareTests(unittest.TestCase):
         report = compare_identifications([payload], {9: None}, lambda image, box: "111111111111")
         self.assertEqual(report["by_stage"]["pre_photo"]["not_read"], 1)
         self.assertEqual(report["reads"], 0)
+
+
+def _png_bytes(image):
+    import io
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+class PackageReaderTests(unittest.TestCase):
+    """Readers that work on a server without zbar or tesseract (zxing-cpp and RapidOCR)."""
+
+    @unittest.skipUnless(HAS_ZXING, "zxing-cpp is not installed")
+    def test_zxing_reads_a_barcode_from_the_product_area(self):
+        import zxingcpp
+        from PIL import Image
+
+        import numpy as np
+
+        barcode = zxingcpp.write_barcode(zxingcpp.BarcodeFormat.EAN13, "0123456789012", 300, 120)
+        code = Image.fromarray(np.asarray(barcode).astype("uint8")).convert("RGB")
+        canvas = Image.new("RGB", (480, 260), "white")
+        canvas.paste(code, (90, 70))
+        with patch.object(pid, "_crop", return_value=canvas):
+            # zxing may return the UPC-A form (leading zero dropped); codes_match treats both as the same product.
+            self.assertTrue(codes_match(pid._read_zxing(canvas), "0123456789012"))
+
+    def test_zxing_is_used_when_zbar_is_not_installed(self):
+        with patch.dict(sys.modules, {"pyzbar": None, "pyzbar.pyzbar": None}), \
+                patch.object(pid.shutil, "which", return_value=None), \
+                patch.object(pid, "_zxing_available", return_value=True):
+            self.assertEqual(pid.reader_name(), "zxing")
+
+    def test_no_barcode_reader_is_reported_when_nothing_is_installed(self):
+        with patch.dict(sys.modules, {"pyzbar": None, "pyzbar.pyzbar": None}), \
+                patch.object(pid.shutil, "which", return_value=None), \
+                patch.object(pid, "_zxing_available", return_value=False):
+            self.assertEqual(pid.reader_name(), "")
+
+    def test_read_barcode_dispatches_to_zxing(self):
+        with patch.object(pid, "reader_name", return_value="zxing"), \
+                patch.object(pid, "_crop", return_value=object()), \
+                patch.object(pid, "_read_zxing", return_value="0123456789012") as reader:
+            self.assertEqual(read_barcode(b"x", (0.0, 0.0, 1.0, 1.0)), "0123456789012")
+            reader.assert_called_once()
+
+    def test_rapidocr_is_preferred_over_tesseract_for_printed_names(self):
+        with patch.object(pid, "_vision_binary", return_value=None), \
+                patch.object(pid, "_rapidocr_available", return_value=True), \
+                patch.object(pid.shutil, "which", return_value="/usr/bin/tesseract"):
+            self.assertEqual(pid.name_reader_name(), "rapidocr")
+
+    def test_package_name_uses_rapidocr_before_tesseract(self):
+        with patch.object(pid, "_crop", return_value=object()), \
+                patch.object(pid, "_for_reading_text", side_effect=lambda crop: crop), \
+                patch.object(pid, "_read_vision", return_value=None), \
+                patch.object(pid, "_read_rapidocr", return_value="ICE CREAM PINT") as rapid, \
+                patch.object(pid, "_read_tesseract", return_value="SHOULD NOT RUN") as tess:
+            self.assertEqual(read_package_name(b"x", (0.0, 0.0, 1.0, 1.0)), "ICE CREAM PINT")
+            rapid.assert_called_once()
+            tess.assert_not_called()
+
+    @unittest.skipUnless(HAS_RAPIDOCR, "rapidocr-onnxruntime is not installed")
+    def test_rapidocr_reads_printed_text(self):
+        from PIL import Image, ImageDraw, ImageFont
+
+        canvas = Image.new("RGB", (640, 160), "white")
+        draw = ImageDraw.Draw(canvas)
+        try:
+            font = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 56)
+        except OSError:
+            font = ImageFont.load_default()
+        draw.text((20, 40), "COLA ZERO", fill="black", font=font)
+        text = pid._read_rapidocr(canvas) or ""
+        self.assertIn("COLA", text.upper())
 
 
 if __name__ == "__main__":
