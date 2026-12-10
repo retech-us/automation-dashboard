@@ -141,6 +141,14 @@ RULES = {
         "Fix in bay crosses bays",
         "Rule: fix_position_fix_in_bay must keep the product in the same bay.",
     ),
+    "SET_ASIDE_NOT_PUT_BACK": (
+        "Set aside is never put back",
+        "Rule: every product that is set aside must be put back on the shelf by a later step.",
+    ),
+    "LEFT_IN_CART": (
+        "Left in the cart",
+        "Rule: a set-aside product must be picked up before the bay it goes to is worked, or it stays in the cart.",
+    ),
 }
 
 
@@ -209,9 +217,9 @@ def _rule_flags(row: Dict[str, Any]) -> List[Dict[str, str]]:
     same_bay = source[0] == target[0]
     code = None
     if same_bay and current_action == "set_aside":
-        code = "SAME_BAY_SET_ASIDE"
-        detail = f"{who}: backend sent set_aside → {expected_action or 'no expected action'} for {where}."
-    elif same_bay and source != target and expected_action not in _FIX_IN_BAY_ACTIONS:
+        # Judged by the walk: only a set aside whose put back is blocked is a problem.
+        return []
+    if same_bay and source != target and expected_action not in _FIX_IN_BAY_ACTIONS:
         code = "SAME_BAY_MOVE_NOT_FIX_IN_BAY"
         detail = f"{who}: backend sent {expected_action or current_action or 'no action'} for {where}."
     elif not same_bay and expected_action in _FIX_IN_BAY_ACTIONS:
@@ -316,6 +324,22 @@ def _same_product(left: Dict[str, Any], right: Dict[str, Any]) -> bool:
     if left_prod and right_prod and left_prod == right_prod and "unidentified" not in left_prod and "unidentified" not in right_prod:
         return True
     return False
+
+
+def _is_unidentified(holder: Dict[str, Any]) -> bool:
+    if _clean_upc(holder.get("upc")):
+        return False
+    scan_type = str(holder.get("scan_type") or "").strip().lower()
+    return scan_type == "unidentified" or "unidentified" in str(holder.get("product") or "").lower()
+
+
+def _takes_away(unit: Dict[str, Any], holder: Dict[str, Any]) -> bool:
+    """A step that empties a place takes the product standing there.
+
+    An unidentified product has no UPC to match, so the step that removes or moves it
+    after it is identified counts as taking it.
+    """
+    return _same_product(holder, unit) or _is_unidentified(holder)
 
 
 def shelf_products_from_scans(scans: List[Dict[str, Any]]) -> Dict[SlotKey, Dict[str, str]]:
@@ -478,23 +502,20 @@ def blocked_summary(steps: List[Dict[str, Any]]) -> Dict[str, int]:
 
     A place is counted once, however many facings or steps want it. `steps` counts the
     steps. `room_made` counts places that were occupied at the start and are emptied
-    by an earlier step before a product arrives. `kept_ok` counts places held by a
-    product marked OK, which stay OK and do not block.
+    by an earlier step before a product arrives. `marked_ok` counts places held by a
+    product marked OK with no action, which never leaves.
     """
     counts = {
-        "total": 0, "steps": 0, "no_action": 0, "moves_later": 0, "other": 0, "room_made": 0, "kept_ok": 0,
+        "total": 0, "steps": 0, "no_action": 0, "marked_ok": 0, "moves_later": 0, "other": 0, "room_made": 0,
     }
     blocked_places: set = set()
     ready_places: set = set()
-    kept_places: set = set()
     for step in steps:
         occupancy = step.get("target_occupancy") or {}
         destination = step.get("toLocation") or {}
         place = tuple(str(destination.get(key) or "").strip().lstrip("0") for key in ("bay", "shelf", "position"))
         if occupancy.get("status") == "vacant" and occupancy.get("cleared_at_step"):
             ready_places.add(place)
-        if occupancy.get("status") == "kept_ok":
-            kept_places.add(place)
         if not occupancy.get("blocking"):
             continue
         counts["steps"] += 1
@@ -505,87 +526,37 @@ def blocked_summary(steps: List[Dict[str, Any]]) -> Dict[str, int]:
         kind = occupancy.get("occupant_kind")
         if kind == "detected_no_action":
             counts["no_action"] += 1
+        elif kind == "marked_ok":
+            counts["marked_ok"] += 1
         elif occupancy.get("status") == "occupied_cleared_later":
             counts["moves_later"] += 1
         else:
             counts["other"] += 1
     counts["room_made"] = len(ready_places - blocked_places)
-    counts["kept_ok"] = len(kept_places)
     return counts
-
-
-def _judge_hold(
-    units: List[Dict[str, Any]],
-    position: int,
-    unit: Dict[str, Any],
-    holder: Optional[Dict[str, Any]],
-) -> Dict[str, Any]:
-    """A same-bay set aside is allowed only as a hold that makes room.
-
-    That means its expected position is still taken when it is picked up, and another
-    product is placed into the spot it leaves before it is put back.
-    """
-    place_at = next(
-        (at for at in range(position + 1, len(units))
-         if units[at]["origin"] == unit["origin"] and units[at]["role"] == "add_to_shelf"),
-        None,
-    )
-    until = place_at if place_at is not None else len(units)
-    taker = next(
-        (other for other in units[position + 1:until]
-         if other["role"] in _FILL_ROLES and other["target"] == unit["source"] and not _same_product(other, unit)),
-        None,
-    )
-    busy = holder is not None and not _same_product(holder, unit)
-    plan: Dict[str, Any] = {
-        "justified": bool(busy and taker),
-        "place": (units[place_at]["origin"], units[place_at]["half"]) if place_at is not None else None,
-        "taker": (taker["origin"], taker["half"]) if taker else None,
-        "taker_product": taker["product"] if taker else "",
-        "waits_for": (holder.get("product") or "") if busy else "",
-    }
-    if not busy:
-        plan["reason"] = (
-            f"When it is picked up, {_slot_words(unit['expected'])} is already empty, "
-            "so it can go there directly with fix in bay."
-        )
-    elif not taker:
-        plan["reason"] = (
-            f"No other product is placed at {_slot_words(unit['current'])} while it is set aside, "
-            "so setting it aside makes no room for anything."
-        )
-    return plan
 
 
 def _walk_occupancy(
     raw_items: List[Dict[str, Any]],
     units: List[Dict[str, Any]],
     shelf_products: Optional[Dict[SlotKey, Dict[str, str]]] = None,
-    holds: Optional[Dict[int, Dict[str, Any]]] = None,
 ) -> List[Optional[Dict[str, Any]]]:
     """Say whether each placement target is empty when its step comes up in this order.
 
-    When `holds` is given, each same-bay set aside is judged as a hold and recorded there by row.
+    A set aside is not a placement: its product waits in the cart, and its place is checked
+    only at the put back, when the associate reaches the bay it goes to.
     """
     occupant = _initial_occupants(raw_items, shelf_products)
     vacated_by: Dict[SlotKey, Dict[str, Any]] = {}
 
     def clears_later(slot: SlotKey, holder: Dict[str, Any], after: int) -> Optional[Dict[str, Any]]:
         for later in units[after:]:
-            if later["source"] == slot and later.get("clears_source") and _same_product(later, holder):
+            if later["source"] == slot and later.get("clears_source") and _takes_away(later, holder):
                 return later
         return None
 
     results: List[Optional[Dict[str, Any]]] = []
     for position, unit in enumerate(units):
-        if (
-            holds is not None
-            and unit["role"] == "set_aside"
-            and unit["source"]
-            and unit["target"]
-            and unit["source"][0] == unit["target"][0]
-        ):
-            holds[unit["origin"]] = _judge_hold(units, position, unit, occupant.get(unit["target"]))
         target = unit["target"] if unit["role"] in _FILL_ROLES else None
         result: Optional[Dict[str, Any]] = None
         if target:
@@ -680,25 +651,7 @@ def _walk_occupancy(
                     [u["role"] for u in units if holder_id is not None and u.get("id") == holder_id],
                 )
 
-                if occupant_kind == "marked_ok":
-                    result = {
-                        "status": "kept_ok",
-                        "title": "Marked OK, kept",
-                        "text": (
-                            f"{holder_name}{f' (UPC {holder_upc})' if holder_upc else ''} is marked OK in the before photo "
-                            "and has no action, so it stays and this place counts as OK for now."
-                        ),
-                        "occupant_product": holder_name,
-                        "occupant_upc": holder_upc,
-                        "occupant_id": holder_id,
-                        "occupant_origin": occ_origin,
-                        "occupant_source": occupant_source,
-                        "occupant_has_action": occupant_has_action,
-                        "occupant_kind": occupant_kind,
-                        "occupant_note": occupant_note,
-                        "blocking": False,
-                    }
-                elif later:
+                if later:
                     later.setdefault("earlier_placements", []).append({
                         "index": unit["index"],
                         "product": unit.get("product") or "another product",
@@ -751,61 +704,444 @@ def _walk_occupancy(
                     }
         if unit["source"] and unit.get("clears_source"):
             holder = occupant.get(unit["source"])
-            if holder and _same_product(holder, unit):
+            if holder and _takes_away(unit, holder):
                 occupant.pop(unit["source"], None)
                 vacated_by[unit["source"]] = unit
-        # A blocked placement cannot happen yet, and a product marked OK keeps its place, so either one stays.
-        if target and not (result and (result.get("blocking") or result.get("status") == "kept_ok")):
+        # A blocked placement cannot happen yet, so the product standing there stays.
+        if target and not (result and result.get("blocking")):
             occupant[target] = unit
             vacated_by.pop(target, None)
         results.append(result)
     return results
 
 
-def _hold_plans(
-    raw_items: List[Dict[str, Any]],
-    shelf_products: Optional[Dict[SlotKey, Dict[str, str]]] = None,
-) -> Dict[int, Dict[str, Any]]:
-    """Judge every same-bay set aside in the order the associate works, keyed by backend row."""
-    shown, _hidden = _phone_units(raw_items, include_handled=True)
-    plans: Dict[int, Dict[str, Any]] = {}
-    _walk_occupancy(raw_items, shown, shelf_products, holds=plans)
-    return plans
+_PLANNER_MOVE_ACTIONS = {"ACTION_MOVE", "ACTION_EXTRA_FACING"}
+_PLANNER_MOVE_HALVES = {"set_aside", "fix_position_fix_in_bay", "fix_position_in_bay", "place_on_shelf_add_to_bay"}
+_PLANNER_MAX_CYCLE = 4
+_PLANNER_BLOCKS = {
+    "duplicate_source": "another product that also moves is listed at the same place",
+    "duplicate_target": "a product standing closer goes to the same place",
+    "complex_component": "its place is held by more than one product that also moves",
+    "cycle_too_long": f"it is part of a ring of more than {_PLANNER_MAX_CYCLE} products that each need the next one's place",
+    "no_move_pivot": "it is part of a ring with no plain move that could be held",
+}
 
 
-def _apply_holds(units: List[Dict[str, Any]], plans: Dict[int, Dict[str, Any]]) -> None:
-    """A same-bay set aside is allowed only as a hold that makes room for another product.
+def _planner_slots(rows: List[Dict[str, Any]], field: str) -> List[SlotKey]:
+    return sorted({key for key in (_slot_key(_location(_position(row.get(field)))) for row in rows) if key})
 
-    A real hold loses the same-bay set aside flag and names both halves (pick up, put back).
-    Any other same-bay set aside keeps the flag, with a one-line reason and what to do instead.
+
+def _planner_key(slots, report_id: Any) -> Tuple:
+    return (min(_sort_num(slot[1]) for slot in slots), min(_sort_num(slot[2]) for slot in slots), str(report_id))
+
+
+def _planner_sign(sources, target: SlotKey) -> int:
+    positions = [_sort_num(slot[2]) for slot in sources]
+    spot = _sort_num(target[2])
+    return 1 if spot > max(positions) else (-1 if spot < min(positions) else 0)
+
+
+def _planner_distance(sources, target: SlotKey) -> int:
+    return min(abs(_sort_num(s[1]) - _sort_num(target[1])) * 1000 + abs(_sort_num(s[2]) - _sort_num(target[2]))
+               for s in sources)
+
+
+def _planner_groups(raw_items: List[Dict[str, Any]]) -> Dict[Any, Dict[str, Any]]:
+    """Fix in bay as the backend planner builds it, keyed by action id.
+
+    Mirrors `fix_in_bay` in rebotics-management-django, apps/tasks/services/execution_plan/planner.py.
+    A product that stays in its bay is a mover. It waits for the mover still standing at its
+    target; a product going to another bay is already gone, and a product that does not move
+    never leaves. Movers linked that way form one group: a single move, a slide (one shelf, one
+    direction), a chain (moves in order, no hold), a swap (two trade places, one is held) or a
+    cycle (a ring of up to four, one is held). Rows the backend already labels
+    (`ir_action_group`) keep the backend's group.
+    """
+    reports: Dict[Any, List[Dict[str, Any]]] = {}
+    for row in raw_items:
+        if row.get("id") is not None:
+            reports.setdefault(row["id"], []).append(row)
+    product_of = {
+        rid: str(rows[0].get("product_id") or rows[0].get("displayed_upc") or rows[0].get("upc") or f"#{rid}")
+        for rid, rows in reports.items()
+    }
+    occupants: Dict[SlotKey, set] = {}
+    freed: set = set()
+    movers: Dict[Any, Dict[str, Any]] = {}
+    for rid, rows in reports.items():
+        spans = _planner_slots(rows, "current_position")
+        for key in spans:
+            occupants.setdefault(key, set()).add(rid)
+        action = str(rows[0].get("action") or "").upper()
+        halves = {str((_position(rows[0].get(f)) or {}).get("action") or "").lower()
+                  for f in ("current_position", "expected_position")}
+        target = _slot_key(_location(_position(rows[0].get("expected_position"))))
+        if not spans or not target or not (action in _PLANNER_MOVE_ACTIONS or halves & _PLANNER_MOVE_HALVES):
+            continue
+        if any(key[0] != target[0] for key in spans):
+            freed.add(rid)
+            continue
+        sources = tuple(key for key in spans if key != target)
+        if sources:
+            movers[rid] = {"from": sources, "target": target, "plain_move": action != "ACTION_EXTRA_FACING"}
+
+    result: Dict[Any, Dict[str, Any]] = {}
+
+    def block(ids, reason: str) -> None:
+        for rid in sorted(ids, key=str):
+            if movers.pop(rid, None) is not None:
+                result[rid] = {"group": "blocked", "blocked": reason, "members": [rid], "pivot": None, "source": "replay"}
+
+    by_source: Dict[SlotKey, set] = {}
+    for rid, mover in movers.items():
+        for slot in mover["from"]:
+            by_source.setdefault(slot, set()).add(rid)
+    for slot in sorted(by_source):
+        ids = {rid for rid in by_source[slot] if rid in movers}
+        if len(ids) > 1 and len({product_of[rid] for rid in ids}) > 1:
+            block(ids, "duplicate_source")
+
+    anchors: Dict[Any, Any] = {}
+    by_target: Dict[SlotKey, List[Any]] = {}
+    for rid, mover in movers.items():
+        by_target.setdefault(mover["target"], []).append(rid)
+    for target in sorted(by_target):
+        candidates = sorted(by_target[target], key=lambda rid: (_planner_distance(movers[rid]["from"], target), str(rid)))
+        if len(candidates) < 2:
+            continue
+        winner = candidates[0]
+        block([rid for rid in candidates if product_of[rid] != product_of[winner]], "duplicate_target")
+        for rid in candidates[1:]:
+            if rid in movers:
+                anchors[rid] = winner
+
+    edges: Dict[Any, Any] = {}
+    complex_ids: set = set()
+    for rid, mover in movers.items():
+        holders = occupants.get(mover["target"], set()) - {rid} - freed
+        moving = sorted((h for h in holders if h in movers and product_of[h] != product_of[rid]), key=str)
+        if len({product_of[h] for h in moving}) > 1:
+            complex_ids.add(rid)
+        elif moving:
+            edges[rid] = moving[0]
+
+    parent = {rid: rid for rid in movers}
+
+    def find(node):
+        while parent[node] != node:
+            parent[node] = parent[parent[node]]
+            node = parent[node]
+        return node
+
+    for left, right in [*edges.items(), *anchors.items()]:
+        if left in movers and right in movers:
+            parent[find(left)] = find(right)
+    components: Dict[Any, set] = {}
+    for rid in movers:
+        components.setdefault(find(rid), set()).add(rid)
+
+    def topological(ids: set) -> List[Any]:
+        """Sinks first: a mover comes after the mover standing at its target."""
+        waiting = {rid: ({edges.get(rid)} & ids) for rid in ids}
+        order: List[Any] = []
+        while waiting:
+            ready = sorted((rid for rid, deps in waiting.items() if not deps),
+                           key=lambda rid: _planner_key(movers[rid]["from"], rid))
+            if not ready:
+                ready = sorted(waiting, key=str)[:1]
+            for rid in ready:
+                waiting.pop(rid)
+                order.append(rid)
+            for deps in waiting.values():
+                deps.difference_update(ready)
+        return order
+
+    def ring(ids: set) -> List[Any]:
+        for start in sorted(ids, key=str):
+            path, node = [], start
+            while node in ids and node not in path:
+                path.append(node)
+                node = edges.get(node)
+            if node in path:
+                return path[path.index(node):]
+        return []
+
+    def walk_score(locations: List[Tuple[int, int]]) -> Tuple[int, int]:
+        pairs = list(zip(locations, locations[1:]))
+        return sum(a[0] != b[0] for a, b in pairs), sum(abs(a[1] - b[1]) for a, b in pairs)
+
+    def spot(slot: SlotKey) -> Tuple[int, int]:
+        return _sort_num(slot[1]), _sort_num(slot[2])
+
+    walk_from: Dict[str, Tuple[int, int]] = {}
+    ordered = sorted(
+        components.values(),
+        key=lambda ids: (_sort_num(movers[next(iter(ids))]["target"][0]),
+                         _planner_key([s for rid in ids for s in (*movers[rid]["from"], movers[rid]["target"])],
+                                      min(ids, key=str))),
+    )
+    for ids in ordered:
+        bay = movers[next(iter(ids))]["target"][0]
+        if ids & complex_ids:
+            block(ids, "complex_component")
+            continue
+        cycle = ring(ids)
+        pivot = None
+        if cycle:
+            if len(cycle) > _PLANNER_MAX_CYCLE:
+                block(ids, "cycle_too_long")
+                continue
+            candidates = [rid for rid in cycle if movers[rid]["plain_move"]]
+            if not candidates:
+                block(ids, "no_move_pivot")
+                continue
+            shelves = {s[1] for rid in cycle for s in (*movers[rid]["from"], movers[rid]["target"])}
+            signs = {rid: _planner_sign(movers[rid]["from"], movers[rid]["target"]) for rid in cycle}
+            if len(cycle) >= 3 and len(shelves) == 1:
+                pivot = next((rid for rid in cycle if rid in candidates and len({signs[o] for o in cycle if o != rid}) == 1
+                              and 0 not in {signs[o] for o in cycle if o != rid}
+                              and signs[rid] == -next(iter({signs[o] for o in cycle if o != rid}))), None)
+            if pivot is None:
+                start = walk_from.get(bay, (1, 1))
+
+                def score(candidate):
+                    rest = topological(ids - {candidate})
+                    places = [start, spot(min(movers[candidate]["from"]))]
+                    for rid in rest:
+                        places += [spot(min(movers[rid]["from"])), spot(movers[rid]["target"])]
+                    places.append(spot(movers[candidate]["target"]))
+                    return (*walk_score(places), str(candidate))
+
+                pivot = min(candidates, key=score)
+            order = topological(ids - {pivot}) + [pivot]
+            group = "swap" if len(cycle) == 2 and len(ids) == 2 else "cycle"
+        else:
+            order = topological(ids)
+            group = "single"
+            if len(ids) > 1:
+                shelves = {s[1] for rid in ids for s in (*movers[rid]["from"], movers[rid]["target"])}
+                signs = {_planner_sign(movers[rid]["from"], movers[rid]["target"]) for rid in ids} - {0}
+                group = "slide" if len(shelves) == 1 and len(signs) == 1 else "chain"
+        info = {
+            "group": group, "blocked": None, "members": order, "pivot": pivot, "source": "replay",
+            "shelf": next(iter({s[1] for rid in ids for s in (*movers[rid]["from"], movers[rid]["target"])}))
+            if len({s[1] for rid in ids for s in (*movers[rid]["from"], movers[rid]["target"])}) == 1 else None,
+            "direction": None,
+            "makes_room": None,
+            "waits_for": None,
+        }
+        if group == "slide":
+            sign = next(iter({_planner_sign(movers[rid]["from"], movers[rid]["target"]) for rid in ids} - {0}))
+            info["direction"] = "right" if sign > 0 else "left"
+        if pivot is not None:
+            info["makes_room"] = next((rid for rid in order if movers[rid]["target"] in movers[pivot]["from"]), None)
+            info["waits_for"] = edges.get(pivot)
+        walk_from[bay] = spot(movers[order[-1]]["target"])
+        for rid in ids:
+            result[rid] = info
+
+    labelled: Dict[Any, List[Any]] = {}
+    for rid, rows in reports.items():
+        label = rows[0].get("ir_action_group")
+        if isinstance(label, dict) and rid in result:
+            labelled.setdefault(label.get("execution_group_id") or f"single-{rid}", []).append(rid)
+    for key, ids in labelled.items():
+        sub_type = str(reports[ids[0]][0]["ir_action_group"].get("sub_type") or "").lower()
+        group = sub_type if sub_type in ("slide", "swap", "cycle") else "single"
+        pivot = next((rid for rid in ids if group in ("swap", "cycle") and str(
+            (_position(reports[rid][0].get("current_position")) or {}).get("action") or "").lower() == "set_aside"), None)
+        direction = str(reports[ids[0]][0]["ir_action_group"].get("direction") or "").lower() or None
+        info = {"group": group, "blocked": None, "members": ids, "pivot": pivot, "source": "backend",
+                "shelf": None, "direction": direction, "makes_room": None, "waits_for": None}
+        for rid in ids:
+            result[rid] = info
+    return result
+
+
+def _planner_sentence(info: Dict[str, Any], rid: Any, name: Dict[Any, str], steps: List[int]) -> str:
+    """One sentence: how the backend planner does this same-bay move."""
+    group = info["group"]
+    count = len(info["members"])
+    listed = f" (step {', then '.join(str(n) for n in steps)})" if steps else ""
+    pivot = name.get(info.get("pivot"), "one product")
+    if group == "blocked":
+        return f"The backend planner cannot plan this move: {_PLANNER_BLOCKS.get(info.get('blocked'), 'it is blocked')}."
+    if group == "single":
+        return "The backend planner moves it on its own with Fix in bay. Nothing in its way needs a hold."
+    if group == "slide":
+        shelf = f" on shelf {info['shelf']}" if info.get("shelf") else ""
+        way = f" {info['direction']}" if info.get("direction") else ""
+        return (f"The backend planner does this as a slide{way}{shelf}: {count} products move one after another"
+                f"{listed}, each into the place the one before left. No hold is needed.")
+    if group == "chain":
+        return (f"The backend planner does this as a chain of {count} moves in order{listed}, "
+                "each into the place the one before left. No hold is needed.")
+    held = info.get("pivot") == rid
+    if group == "swap":
+        other = next((name.get(m, "the other product") for m in info["members"] if m != info.get("pivot")), "the other product")
+        if held:
+            return f"The backend planner does this as a swap: hold this product, move {other} into its place, then put it back."
+        return f"The backend planner does this as a swap: {pivot} is held while this product moves straight into its place."
+    if held:
+        return (f"The backend planner does this as a cycle of {count}: hold this product, move the others{listed}, "
+                "then put it back.")
+    return f"The backend planner does this as a cycle of {count}{listed}: only {pivot} is held; this product moves straight in."
+
+
+def _apply_planner_groups(units: List[Dict[str, Any]], groups: Dict[Any, Dict[str, Any]]) -> None:
+    """Name the planner's group on every same-bay step; the held product of a swap or cycle names both halves.
+
     Step numbers come from `units`, so they match the order on screen.
     """
-    index_of = {(unit["origin"], unit["half"]): unit["index"] for unit in units}
+    land: Dict[Any, Dict[str, Any]] = {}
+    pick: Dict[Any, Dict[str, Any]] = {}
+    name: Dict[Any, str] = {}
     for unit in units:
-        plan = plans.get(unit["origin"])
-        if not plan:
+        if unit.get("id") is None:
             continue
-        if not plan["justified"]:
-            why = f"It stays in this bay, so move it with Fix in bay. {plan['reason']}"
-            unit["rule_flags"] = [
-                dict(flag, message=f"{flag['message']} {why}", why=why)
-                if flag["code"] == "SAME_BAY_SET_ASIDE" else flag
-                for flag in unit["rule_flags"]
-            ]
+        name.setdefault(unit["id"], unit["product"])
+        if unit["role"] in ("fix_in_bay", "add_to_shelf", "backend_shelf_move", "move_to_bay"):
+            land.setdefault(unit["id"], unit)
+        elif unit["role"] == "set_aside":
+            pick.setdefault(unit["id"], unit)
+    for unit in units:
+        info = groups.get(unit.get("id"))
+        if not info:
             continue
-        unit["rule_flags"] = [flag for flag in unit["rule_flags"] if flag["code"] != "SAME_BAY_SET_ASIDE"]
-        pick_step = index_of.get((unit["origin"], 0))
-        place_step = index_of.get(plan["place"]) if plan["place"] else None
+        steps = [land[m]["index"] for m in info["members"] if m in land]
+        text = _planner_sentence(info, unit["id"], name, steps)
+        held = info.get("pivot") == unit["id"] and info["group"] in ("swap", "cycle")
+        unit["planner"] = {"group": info["group"], "text": text, "steps": steps, "held": held, "source": info["source"]}
+        if not held or unit["role"] not in ("set_aside", "add_to_shelf"):
+            continue
+        place = land.get(unit["id"])
+        taker = land.get(info.get("makes_room"))
         unit["hold"] = {
             "role": "pick" if unit["role"] == "set_aside" else "place",
-            "pick_step": pick_step,
-            "place_step": place_step,
+            "pick_step": (pick.get(unit["id"]) or {}).get("index"),
+            "place_step": place["index"] if place and place["role"] == "add_to_shelf" else None,
             "pick_from": _slot_words(unit["current"]),
             "place_at": _slot_words(unit["expected"]),
-            "makes_room_step": index_of.get(plan["taker"]) if plan["taker"] else None,
-            "makes_room_for": plan["taker_product"],
-            "waits_for": plan["waits_for"],
+            "makes_room_step": taker["index"] if taker else None,
+            "makes_room_for": name.get(info.get("makes_room"), ""),
+            "waits_for": name.get(info.get("waits_for"), ""),
+            "group": info["group"],
         }
+
+
+def _pair_cart_steps(units: List[Dict[str, Any]], others: Optional[List[Dict[str, Any]]] = None) -> None:
+    """Link each set aside with the step that puts the product back, as `pair`.
+
+    The put back is the other half of the same row, else the first later placement of the
+    same product. `others` are steps the phone does not list (already handled); a put back
+    found there only marks the set aside as `put_back_elsewhere`.
+    """
+    for unit in units:
+        if unit["role"] != "set_aside":
+            continue
+        same = [other for other in units if other["role"] == "add_to_shelf" and _same_product(other, unit)]
+        put = (
+            next((other for other in units if other["origin"] == unit["origin"] and other["role"] == "add_to_shelf"), None)
+            or next((other for other in same if other["index"] > unit["index"]), None)
+            or next(iter(same), None)
+        )
+        if put:
+            unit["pair"] = put
+            if not put.get("pair") or unit["origin"] == put["origin"]:
+                put["pair"] = unit
+        elif any(other["role"] == "add_to_shelf" and (other["origin"] == unit["origin"] or _same_product(other, unit))
+                 for other in others or []):
+            unit["put_back_elsewhere"] = True
+
+
+def _rule_flag(code: str, detail: str) -> Dict[str, str]:
+    title, rule = RULES[code]
+    return {"code": code, "severity": "critical", "title": title, "rule": rule, "message": f"{detail} {rule}", "why": detail}
+
+
+def _apply_cart_checks(units: List[Dict[str, Any]]) -> None:
+    """Nothing may stay in the cart: each set aside is put back, after it is picked up."""
+    for unit in units:
+        if unit["role"] != "set_aside":
+            continue
+        put = unit.get("pair")
+        if not put and not unit.get("put_back_elsewhere"):
+            unit["rule_flags"] = unit["rule_flags"] + [_rule_flag(
+                "SET_ASIDE_NOT_PUT_BACK",
+                f"{unit['product']} is set aside at step {unit['index']} and no step puts it back on the shelf.",
+            )]
+        elif put and put["index"] < unit["index"]:
+            bay = (put["expected"] or {}).get("bay") or "?"
+            unit["rule_flags"] = unit["rule_flags"] + [_rule_flag(
+                "LEFT_IN_CART",
+                f"{unit['product']} is picked up at step {unit['index']}, after Bay {bay} is done "
+                f"(its put back is step {put['index']}), so it stays in the cart.",
+            )]
+            put["rule_flags"] = put["rule_flags"] + [_rule_flag(
+                "LEFT_IN_CART",
+                f"Step {put['index']} puts {unit['product']} back in Bay {bay}, "
+                f"but it is only picked up at step {unit['index']}, so it is not in the cart yet.",
+            )]
+
+
+def _spot(key: Optional[SlotKey]) -> Optional[Dict[str, str]]:
+    return {"bay": key[0], "shelf": key[1], "position": key[2]} if key else None
+
+
+_MOVE_KIND = {
+    "identify": "identify", "remove": "remove", "set_aside": "set_aside", "fix_in_bay": "fix_in_bay",
+    "move_to_bay": "move_to_bay", "restock": "restock", "backend_shelf_move": "move",
+}
+
+
+def _move_record(unit: Dict[str, Any], occupancy: Optional[Dict[str, Any]], upc: str) -> Dict[str, Any]:
+    """What one step does to the shelf, for the page to play: which product goes from where to where.
+
+    `via` names where a product waits off the shelf: the cart (set aside, put back), the
+    removed pile, or the backroom (restock). Each problem is one sentence.
+    """
+    role = unit["role"]
+    source, target = _spot(unit["source"]), _spot(unit["target"])
+    move: Dict[str, Any] = {
+        "step": unit["index"],
+        "kind": _MOVE_KIND.get(role, "other"),
+        "product": unit["product"],
+        "upc": upc,
+        "from": source,
+        "to": target,
+        "via": None,
+        "goes_to": None,
+        "pair_step": (unit.get("pair") or {}).get("index"),
+        "hold": bool(unit.get("hold")),
+        "group": (unit.get("planner") or {}).get("group"),
+        "problems": [],
+    }
+    if role == "identify":
+        move["to"] = None
+    elif role == "remove":
+        move.update(to=None, via="removed")
+    elif role == "set_aside":
+        move.update(to=None, via="cart", goes_to=target)
+    elif role == "restock":
+        move.update(**{"from": None, "via": "backroom"})
+    elif role == "add_to_shelf":
+        if unit.get("pair") or unit["half"] == 1 or not source:
+            move.update(kind="put_back", via="cart", **{"from": None})
+        else:
+            move["kind"] = "move"
+    if occupancy and occupancy.get("blocking"):
+        who = occupancy.get("occupant_product") or "Another product"
+        if occupancy.get("occupant_upc"):
+            who = f"{who} (UPC {occupancy['occupant_upc']})"
+        place = _place_words(unit["target"])
+        if occupancy.get("status") == "occupied_cleared_later":
+            why = f"It only leaves at step {occupancy.get('cleared_at_step')}, after this step."
+        else:
+            why = occupancy.get("occupant_note") or "No step takes it away."
+        move["problems"].append({"code": "PLACE_TAKEN", "text": f"{who} is still at {place}. {why}"})
+    for flag in unit["rule_flags"]:
+        move["problems"].append({"code": flag["code"], "text": flag.get("why") or flag["message"]})
+    return move
 
 
 _NO_UPC = {"", "0", "000000000000", "none", "n/a", "null"}
@@ -939,6 +1275,9 @@ def _present_units(
             "backend_action": unit["raw_name"],
             "rule_flags": unit["rule_flags"],
             "hold": unit.get("hold"),
+            "planner": unit.get("planner"),
+            "facings": unit.get("facings", 1),
+            "facing_upcs": unit.get("facing_upcs", []),
             "action_label": label,
             "action_meaning": meaning,
             "sequence_label": seq_lbl,
@@ -969,6 +1308,7 @@ def _present_units(
             "mobile_note": unit.get("mobile_note") or "",
             "sequence_flag": sequence_flag,
             "already_handled": bool(unit.get("already_handled", _is_handled(unit))),
+            "move": _move_record(unit, target_occupancy, upc),
         })
     return presented
 
@@ -983,7 +1323,7 @@ def present_backend_actions(
 ) -> List[Dict[str, Any]]:
     """Steps in the order the backend returned the rows. Nothing is sorted or dropped."""
     units = _walk_units(raw_items)
-    _apply_holds(units, _hold_plans(raw_items, shelf_products))
+    _apply_planner_groups(units, _planner_groups(raw_items))
     occupancy = _walk_occupancy(raw_items, units, shelf_products)
     return _present_units(units, occupancy, _backend_band, shelf_products)
 
@@ -991,11 +1331,15 @@ def present_backend_actions(
 # The order and grouping copy the Android associate app, android-rebotics/features/rebotics_pog_reset:
 # ActionListDomainMapper.toDomainModel (sort by action, keep STATE_IDLE, one row per id, a set aside
 # card for every place_on_shelf_add_to_bay) and ActionListUiMapper.toUiModel (one remove per bay, shelf
-# and UPC; identify and remove for all bays first, then each bay: set aside, fix in bay, add items).
+# and UPC; identify and remove for all bays first, then each bay: set aside, fix in bay, pick from other
+# bays, add items, restock). It follows the latest branch, dev/SI-2026.03.51-IR-HF-ALBT_KRCS_HARR, where a
+# move to bay is its own "Pick from" card (ActionType.SetBay.PickFrom) after Fix in bay, and restock is its
+# own card after Add items. With the action plan on (remote config irActionPlanEnabled) the app instead keeps
+# the order the backend sent for every card except identify and remove (`plan_order`).
 _PHONE_ROW_PRIORITY = {
     "set_aside": 0,
-    "fix_position_move_to_bay": 1,
-    "fix_position_fix_in_bay": 2,
+    "fix_position_fix_in_bay": 1,
+    "fix_position_move_to_bay": 2,
     "place_on_shelf_add_to_bay": 3,
     "place_on_shelf_restock": 4,
 }
@@ -1004,15 +1348,17 @@ _PHONE_TYPE_OF_ACTION = {
     "identify": "identify",
     "remove": "remove",
     "set_aside": "set_aside",
-    "fix_position_move_to_bay": "set_aside",
+    "fix_position_move_to_bay": "pick_from",
     "fix_position_fix_in_bay": "fix_in_bay",
-    "place_on_shelf_restock": "add_items",
+    "place_on_shelf_restock": "restock",
     "place_on_shelf_add_to_bay": "add_items",
 }
-_PHONE_TYPE_ORDER = {"identify": 0, "remove": 1, "set_aside": 2, "fix_in_bay": 3, "add_items": 4}
+_PHONE_TYPE_ORDER = {
+    "identify": 0, "remove": 1, "set_aside": 2, "fix_in_bay": 3, "pick_from": 4, "add_items": 5, "restock": 6,
+}
 _PHONE_TYPE_NAME = {
-    "identify": "Identify", "remove": "Remove", "set_aside": "Set aside",
-    "fix_in_bay": "Fix in bay", "add_items": "Add items",
+    "identify": "Identify", "remove": "Remove", "set_aside": "Set aside", "fix_in_bay": "Fix in bay",
+    "pick_from": "Pick from", "add_items": "Add items", "restock": "Restock",
 }
 # ActionTypeByName in declaration order; the app breaks ties on it.
 _PHONE_ENUM_ORDER = [
@@ -1033,8 +1379,8 @@ _ROLE_OF_ACTION = {
     "place_on_shelf_add_to_bay": "add_to_shelf",
 }
 _PHONE_TYPE_OF_ROLE = {
-    "identify": "identify", "remove": "remove", "set_aside": "set_aside", "move_to_bay": "set_aside",
-    "fix_in_bay": "fix_in_bay", "add_to_shelf": "add_items", "restock": "add_items",
+    "identify": "identify", "remove": "remove", "set_aside": "set_aside", "move_to_bay": "pick_from",
+    "fix_in_bay": "fix_in_bay", "add_to_shelf": "add_items", "restock": "restock",
 }
 _MOBILE_DESTINATION_ROLES = {"move_to_bay", "fix_in_bay", "add_to_shelf", "restock"}
 
@@ -1115,40 +1461,56 @@ def _phone_unit(origin: int, half: int, row: Dict[str, Any], role: str, enum: st
 
 
 def _phone_sort_key(unit: Dict[str, Any]) -> Tuple:
-    kind = _PHONE_TYPE_ORDER.get(unit["phone_type"], 5)
+    kind = _PHONE_TYPE_ORDER.get(unit["phone_type"], 7)
     rest = (unit["phone_shelf"], unit["phone_position"], unit["phone_enum"], unit["seq"])
     if kind <= 1:
         return (0, kind, unit["phone_bay"]) + rest
+    if unit.get("plan_order"):
+        # Action plan: the app keeps the order the backend sent for every card after identify and remove.
+        return (1, unit["origin"], unit["half"], unit["seq"])
     return (1, unit["phone_bay"], kind) + rest
+
+
+def _is_fix_group_row(row: Dict[str, Any]) -> bool:
+    """A row the backend files under Fix in bay (its group says so), even when it is a hold's set aside."""
+    group = row.get("ir_action_group") or {}
+    return str(group.get("subhead") or "").lower() == "fix_in_bay"
 
 
 def _phone_units(
     raw_items: List[Dict[str, Any]],
     include_handled: bool = False,
+    plan_order: bool = False,
 ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
     """Steps in the order the associate app shows them, numbered, and the steps it leaves off.
 
     `include_handled` keeps finished rows (the app drops them) so a done task can still be replayed.
+    `plan_order` is the app with the action plan on: every row after identify and remove is one card in the
+    order the backend sent it (no sort, no repeated-id filter, no extra set aside card for an add to bay).
     """
-    ordered = sorted(enumerate(raw_items), key=lambda pair: _PHONE_ROW_PRIORITY.get(_phone_action(pair[1]), len(_PHONE_ROW_PRIORITY)))
+    if plan_order:
+        ordered = list(enumerate(raw_items))
+    else:
+        ordered = sorted(enumerate(raw_items), key=lambda pair: _PHONE_ROW_PRIORITY.get(_phone_action(pair[1]), len(_PHONE_ROW_PRIORITY)))
     copies: List[Dict[str, Any]] = []
     base: List[Dict[str, Any]] = []
     hidden: List[Dict[str, Any]] = []
     seen_ids: Dict[bool, set] = {True: set(), False: set()}
     for origin, row in ordered:
         action = _phone_action(row)
+        plan_row = plan_order and action not in ("identify", "remove")
         handled = str(row.get("state") or "STATE_IDLE") != "STATE_IDLE"
         note = ""
         if handled and not include_handled:
             note = f"Already handled ({row.get('state')}). Mobile only lists actions still to do."
-        elif row.get("id") is not None and row.get("id") in seen_ids[handled]:
+        elif not plan_row and row.get("id") is not None and row.get("id") in seen_ids[handled]:
             note = "The same action id was already listed. Mobile keeps the first one."
         elif action not in _ROLE_OF_ACTION:
             note = "Mobile has no card for this action, so the associate never sees it."
         if row.get("id") is not None and not (handled and not include_handled):
             seen_ids[handled].add(row.get("id"))
         units = []
-        if action == "place_on_shelf_add_to_bay":
+        if action == "place_on_shelf_add_to_bay" and not plan_row:
             current_action = str((_position(row.get("current_position")) or {}).get("action") or "set_aside").lower()
             units.append(_phone_unit(origin, 0, row, "set_aside", current_action))
             units.append(_phone_unit(origin, 1, row, "add_to_shelf", action))
@@ -1158,10 +1520,13 @@ def _phone_units(
             unit["on_mobile"] = not note
             unit["mobile_note"] = note
             unit["already_handled"] = handled
+            unit["plan_order"] = plan_row
+            if plan_row and _is_fix_group_row(row) and unit["role"] == "set_aside":
+                unit["phone_type"] = "fix_in_bay"  # a hold's set aside inside a Fix in bay group
             if note:
                 hidden.append(unit)
             else:
-                (copies if unit["half"] == 0 and action == "place_on_shelf_add_to_bay" else base).append(unit)
+                (copies if unit["half"] == 0 and action == "place_on_shelf_add_to_bay" and not plan_row else base).append(unit)
     shown: List[Dict[str, Any]] = []
     removes_seen = set()
     for seq, unit in enumerate(copies + base):
@@ -1191,6 +1556,7 @@ def mobile_display_actions(
     raw_items: List[Dict[str, Any]],
     shelf_products: Optional[Dict[SlotKey, Dict[str, str]]] = None,
     include_handled: bool = False,
+    plan_order: bool = False,
 ) -> Dict[str, Any]:
     """Every action, in the order the Android associate app shows, plus the ones it hides.
 
@@ -1199,16 +1565,38 @@ def mobile_display_actions(
     `include_handled` keeps finished actions in the list, flagged `already_handled`, so a
     task that is already done can still be checked against the phone order.
     """
-    shown, hidden = _phone_units(raw_items, include_handled)
-    plans = _hold_plans(raw_items, shelf_products)
-    _apply_holds(shown, plans)
-    _apply_holds(hidden, plans)
+    shown, hidden = _phone_units(raw_items, include_handled, plan_order)
+    # The phone shows one card per action; the action's other facings ride on that card.
+    repeats: Dict[Tuple[Any, str], int] = {}
+    repeat_upcs: Dict[Tuple[Any, str], List[str]] = {}
+    photo = _photo_upcs(shelf_products)
+    for unit in hidden:
+        if unit["mobile_note"].startswith("The same action id"):
+            key = (unit["id"], unit["role"])
+            repeats[key] = repeats.get(key, 0) + 1
+            # A repeated row can carry another UPC. It is another facing of the same action, so the card moves it too.
+            upc = _step_upc(unit, photo)[0]
+            if upc and upc not in repeat_upcs.setdefault(key, []):
+                repeat_upcs[key].append(upc)
+    for unit in shown:
+        unit["facings"] = 1 + repeats.get((unit["id"], unit["role"]), 0)
+        own = _step_upc(unit, photo)[0]
+        unit["facing_upcs"] = [upc for upc in repeat_upcs.get((unit["id"], unit["role"]), []) if upc != own]
+    groups = _planner_groups(raw_items)
+    _apply_planner_groups(shown, groups)
+    _apply_planner_groups(hidden, groups)
+    _pair_cart_steps(shown, hidden)
+    _apply_cart_checks(shown)
     occupancy = _walk_occupancy(raw_items, shown, shelf_products)
     return {
         "order": "mobile",
+        "phone_order": "plan" if plan_order else "latest",
         "summary": (
-            "As the Android app lists them: Identify for every bay, then Remove for every bay, "
-            "then each bay: Set aside, Fix in bay, then Add items."
+            "In the order the backend sent them: Identify for every bay, then Remove for every bay, "
+            "then every other step as the backend listed it (action plan on)."
+            if plan_order else
+            "As the latest Android app lists them: Identify for every bay, then Remove for every bay, "
+            "then each bay: Set aside, Fix in bay, Pick from other bays, Add items, then Restock."
         ),
         "steps": _present_units(shown, occupancy, _mobile_band, shelf_products),
         "hidden": _present_units(hidden, [None] * len(hidden), _mobile_band, shelf_products),
@@ -1322,6 +1710,7 @@ def _place_words(key: Optional[SlotKey]) -> str:
 def plan_flags(
     raw_items: List[Dict[str, Any]],
     shelf_products: Optional[Dict[SlotKey, Dict[str, str]]] = None,
+    plan_order: bool = False,
 ) -> Dict[str, Any]:
     """The plain rules, checked in the order the phone shows the steps and numbered by phone step.
 
@@ -1329,12 +1718,13 @@ def plan_flags(
     when the phone reaches the step.
     1. A product goes to a place where another product stands: an unidentified product nothing moves
        after it is identified, a product nothing takes away, one taken away only later, or one marked
-       OK in the before photo (it stays, but the place is still shared).
-    2. A set aside whose product is put back in the same bay.
-    3. A ring of moves that each wait for the next one's place, so none can go first.
+       OK in the before photo with no action (it never leaves).
+    2. A set aside whose product is put back in the same bay, unless it is a hold that makes room.
+    3. A set aside that is never put back, or is picked up only after its bay is done (left in the cart).
+    4. A ring of moves that each wait for the next one's place, so none can go first.
     """
-    steps = mobile_display_actions(raw_items, shelf_products, include_handled=True)["steps"]
-    units = _phone_units(raw_items, include_handled=True)[0]
+    steps = mobile_display_actions(raw_items, shelf_products, include_handled=True, plan_order=plan_order)["steps"]
+    units = _phone_units(raw_items, include_handled=True, plan_order=plan_order)[0]
     cycles = []
     for group in _mutual_blocks(units, _initial_occupants(raw_items, shelf_products)):
         chain = [
@@ -1361,19 +1751,32 @@ def plan_flags(
         occupancy = step.get("target_occupancy") or {}
         status = occupancy.get("status")
         # A ring of moves is reported once, as a cycle, not again as places taken away too late.
-        if step["index"] in in_a_cycle or status not in ("occupied", "occupied_cleared_later", "kept_ok"):
+        if step["index"] in in_a_cycle or status not in ("occupied", "occupied_cleared_later"):
             continue
         destination = step.get("toLocation") or {}
         place = f"Bay {destination.get('bay')}, Shelf {destination.get('shelf')}, Position {destination.get('position')}"
-        bucket = {"occupied_cleared_later": "late", "kept_ok": "ok"}.get(status, "never")
-        if bucket == "never" and occupancy.get("occupant_kind") == "unidentified":
-            bucket = "unidentified"
+        bucket = "late" if status == "occupied_cleared_later" else {
+            "unidentified": "unidentified", "marked_ok": "ok",
+        }.get(occupancy.get("occupant_kind"), "never")
         key = (place, bucket)
         if key in by_place:
             by_place[key]["also_steps"].append(step["index"])
             continue
         who = occupancy.get("occupant_product") or "Another product"
-        text = f"{step['item']} goes to {place}, but {who} is standing there."
+        if occupancy.get("occupant_upc"):
+            who = f"{who} (UPC {occupancy['occupant_upc']})"
+        move = step.get("move") or {}
+        pair = steps[move["pair_step"] - 1] if move.get("kind") == "put_back" and move.get("pair_step") else None
+        if pair:
+            picked = pair.get("fromLocation") or {}
+            text = (
+                f"{step['item']} is set aside at step {pair['index']} from Bay {picked.get('bay')}, "
+                f"Shelf {picked.get('shelf')}, Position {picked.get('position')} and waits in the cart. "
+                f"When step {step['index']} puts it back at {place}, {who} is still standing there."
+            )
+        else:
+            text = f"{step['item']} goes to {place}, but {who} is standing there."
+        planner_note = ""  # The latest app runs Pick from after Fix in bay, so there is no order note to add.
         if bucket == "late":
             text += f" It is only moved away at step {occupancy.get('cleared_at_step')}, after this step."
         else:
@@ -1384,34 +1787,53 @@ def plan_flags(
         }
         if bucket == "late":
             entry["cleared_at_step"] = occupancy.get("cleared_at_step")
+            entry["planner_note"] = planner_note
+        if pair:
+            entry["set_aside_step"] = pair["index"]
         by_place[key] = entry
         {"late": cleared_late, "ok": kept_ok, "never": never_cleared, "unidentified": unidentified}[bucket].append(entry)
 
+    # A same-bay set aside is fine unless its put back finds the place still taken.
     same_bay: List[Dict[str, Any]] = []
     for step in steps:
+        occupancy = step.get("target_occupancy") or {}
+        planner = step.get("planner") or {}
+        if (step.get("move") or {}).get("kind") != "put_back" or not planner or not occupancy.get("blocking"):
+            continue
+        earlier = next((e for e in same_bay if e["id"] is not None and e["id"] == step.get("id")), None)
+        if earlier:
+            earlier["also_steps"].append(step["index"])
+            continue
+        pick = step.get("fromLocation") or {}
+        put = step.get("toLocation") or {}
+        who = occupancy.get("occupant_product") or "another product"
+        if occupancy.get("occupant_upc"):
+            who = f"{who} (UPC {occupancy['occupant_upc']})"
+        same_bay.append({
+            "step": step["index"], "id": step.get("id"), "product": step["item"],
+            "text": (
+                f"{step['item']} is taken off Bay {pick.get('bay')}, Shelf {pick.get('shelf')}, Position {pick.get('position')} "
+                f"to go back in the same bay at Shelf {put.get('shelf')}, Position {put.get('position')}, but when step "
+                f"{step['index']} puts it back, {who} is still there. {planner.get('text') or ''}"
+            ).strip(),
+            "group": planner.get("group"),
+            "group_steps": planner.get("steps") or [],
+            "also_steps": [],
+        })
+
+    cart: Dict[str, List[Dict[str, Any]]] = {"SET_ASIDE_NOT_PUT_BACK": [], "LEFT_IN_CART": []}
+    for step in steps:
         for flag in step.get("rule_flags") or []:
-            if flag["code"] != "SAME_BAY_SET_ASIDE":
+            if flag["code"] not in cart:
                 continue
-            earlier = next((e for e in same_bay if e["id"] is not None and e["id"] == step.get("id")), None)
+            listed = cart[flag["code"]]
+            earlier = next((e for e in listed if e["id"] is not None and e["id"] == step.get("id")), None)
             if earlier:
                 earlier["also_steps"].append(step["index"])
                 continue
-            same_id = [other for other in steps if other.get("id") == step.get("id")]
-            pick = next((o["fromLocation"] for o in same_id if o.get("fromLocation")), None)
-            put = next((o["toLocation"] for o in same_id if o.get("toLocation")), None)
-            where = ""
-            if pick and put:
-                where = (
-                    f" It leaves Bay {pick.get('bay')}, Shelf {pick.get('shelf')}, Position {pick.get('position')}"
-                    f" and goes to Bay {put.get('bay')}, Shelf {put.get('shelf')}, Position {put.get('position')}."
-                )
-            same_bay.append({
+            listed.append({
                 "step": step["index"], "id": step.get("id"), "product": step["item"],
-                "text": (
-                    f"{step['item']} is set aside and then put back in the same bay.{where} "
-                    f"Inside one bay it should be moved with Fix in bay. {flag.get('why') or ''}"
-                ).strip(),
-                "also_steps": [],
+                "text": flag.get("why") or flag["message"], "also_steps": [],
             })
 
     return {
@@ -1421,6 +1843,8 @@ def plan_flags(
             "cleared_late": cleared_late, "marked_ok": kept_ok,
         },
         "same_bay_set_aside": same_bay,
+        "set_aside_not_put_back": cart["SET_ASIDE_NOT_PUT_BACK"],
+        "left_in_cart": cart["LEFT_IN_CART"],
         "cycles": cycles,
         "counts": {
             "occupied_unidentified": len(unidentified),
@@ -1428,6 +1852,8 @@ def plan_flags(
             "occupied_cleared_late": len(cleared_late),
             "occupied_marked_ok": len(kept_ok),
             "same_bay_set_aside": len(same_bay),
+            "set_aside_not_put_back": len(cart["SET_ASIDE_NOT_PUT_BACK"]),
+            "left_in_cart": len(cart["LEFT_IN_CART"]),
             "cycles": len(cycles),
         },
     }
@@ -1436,6 +1862,7 @@ def plan_flags(
 def validate_backend_shelf_actions(
     raw_items: List[Dict[str, Any]],
     shelf_products: Optional[Dict[SlotKey, Dict[str, str]]] = None,
+    plan_order: bool = False,
 ) -> Dict[str, Any]:
     """Report problems in the backend list, in its own order, without changing it."""
     findings: List[Dict[str, Any]] = []
@@ -1481,9 +1908,9 @@ def validate_backend_shelf_actions(
                 "A restock row also names a current shelf position.", row,
             ))
 
-    plans = _hold_plans(raw_items, shelf_products)
     units = _walk_units(raw_items)
-    _apply_holds(units, plans)
+    _apply_planner_groups(units, _planner_groups(raw_items))
+    held_count = sum(1 for unit in units if (unit.get("hold") or {}).get("role") == "pick")
     flags_by_row = {}
     for unit in units:
         flags_by_row.setdefault(unit["origin"], unit["rule_flags"])
@@ -1547,13 +1974,15 @@ def validate_backend_shelf_actions(
             f_item["claimants"] = claimant_details
             findings.append(f_item)
 
+    # Places are checked in the order the associate works, the phone's, and numbered by phone step.
+    units = _phone_units(raw_items, include_handled=True, plan_order=plan_order)[0]
     occupancy = _walk_occupancy(raw_items, units, shelf_products)
-    never_cleared = cleared_later = kept_ok = 0
+    never_cleared = cleared_later = marked_ok = 0
     for unit, result in zip(units, occupancy):
-        if result and result["status"] == "kept_ok":
-            kept_ok += 1
         if not result or result["status"] not in ("occupied", "occupied_cleared_later"):
             continue
+        if result.get("occupant_kind") == "marked_ok":
+            marked_ok += 1
         flagged = dict(unit["row"])
         flagged["_presentation_index"] = unit["index"]
         target_str = f"Bay {unit['target'][0]}, Shelf {unit['target'][1]}, Position {unit['target'][2]}"
@@ -1572,7 +2001,7 @@ def validate_backend_shelf_actions(
             item = _finding(
                 "DESTINATION_CLEARED_LATER", "critical", "Destination is cleared after it is needed",
                 f"{who} goes to {target_str} while {occupant} is still there. "
-                f"The backend list only moves it away at step {result['cleared_at_step']}, after this step.",
+                f"It is only moved away at step {result['cleared_at_step']}, after this step.",
                 flagged,
             )
             item["cleared_at_step"] = result["cleared_at_step"]
@@ -1585,7 +2014,7 @@ def validate_backend_shelf_actions(
 
     groups = _mutual_blocks(units, _initial_occupants(raw_items, shelf_products))
     for group in groups:
-        ids = ", ".join(str(unit["id"]) for unit in group)
+        ids = ", ".join(sorted((str(unit["id"]) for unit in group), key=lambda text: (len(text), text)))
         item = _finding(
             "MUTUAL_BLOCK", "critical", "Steps wait on each other",
             f"Actions {ids} wait on each other: each goes to a position the next one is still standing in, "
@@ -1614,11 +2043,11 @@ def validate_backend_shelf_actions(
         "warning_count": warnings,
         "checks_run": 14,
         "sequence_check": {
-            "order": "backend",
+            "order": "mobile",
             "blocked_destinations": never_cleared + cleared_later,
             "destination_never_cleared": never_cleared,
             "destination_cleared_later": cleared_later,
-            "destination_kept_ok": kept_ok,
+            "destination_marked_ok": marked_ok,
             "mutual_blocks": len(groups),
             "set_asides_without_placement": len(orphans),
             "occupancy_source": "action_rows_and_shelf_scan" if shelf_products else "action_rows",
@@ -1626,7 +2055,7 @@ def validate_backend_shelf_actions(
         "findings": findings,
         "rule_check": {
             "same_bay_set_aside": rule_counts["SAME_BAY_SET_ASIDE"],
-            "same_bay_hold_for_room": sum(1 for plan in plans.values() if plan["justified"]),
+            "same_bay_hold_for_room": held_count,
             "same_bay_move_not_fix_in_bay": rule_counts["SAME_BAY_MOVE_NOT_FIX_IN_BAY"],
             "fix_in_bay_across_bays": rule_counts["FIX_IN_BAY_ACROSS_BAYS"],
             "backend_swap_actions": backend_names["swap"],
