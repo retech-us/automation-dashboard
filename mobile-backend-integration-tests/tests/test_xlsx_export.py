@@ -170,7 +170,7 @@ class PageButtonTests(unittest.TestCase):
         self.assertIn("'Post-photo'", IR_FLOW)
 
     def test_scripts_are_cache_busted_together(self):
-        self.assertIn("ir-flow.js?v=20261209p", INDEX)
+        self.assertIn("ir-flow.js?v=20261210i", INDEX)
 
 
 if __name__ == "__main__":

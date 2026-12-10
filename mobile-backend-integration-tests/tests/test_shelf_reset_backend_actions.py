@@ -120,12 +120,12 @@ class BackendActionPresentationTests(unittest.TestCase):
             [
                 (5, "identify", "All bays · Identify"),
                 (4, "remove", "All bays · Remove"),
-                # A move to another bay is a set aside card of the bay it goes to; cards in a group go by shelf.
-                (6, "move_to_bay", "Bay 01 · Set aside"),
+                # Per bay: set aside, fix in bay, pick from other bays (a move to bay), add items, restock.
                 (3, "set_aside", "Bay 01 · Set aside"),
+                (6, "move_to_bay", "Bay 01 · Pick from"),
                 (2, "fix_in_bay", "Bay 02 · Fix in bay"),
-                (1, "restock", "Bay 02 · Add items"),
                 (3, "add_to_shelf", "Bay 02 · Add items"),
+                (1, "restock", "Bay 02 · Restock"),
             ],
         )
         self.assertEqual(mobile["hidden"], [])
@@ -197,7 +197,7 @@ class BackendActionPresentationTests(unittest.TestCase):
         self.assertEqual(report["rule_check"]["backend_swap_actions"], 1)
         self.assertEqual(report["rule_check"]["backend_slide_actions"], 0)
 
-    def test_red_flags_same_bay_set_aside_and_same_bay_moves_outside_fix_in_bay(self):
+    def test_red_flags_same_bay_moves_outside_fix_in_bay_but_not_a_free_same_bay_set_aside(self):
         raw = [
             _row(1, "ACTION_MOVE",
                  current=_position("set_aside", "1", 2, 7),
@@ -222,19 +222,18 @@ class BackendActionPresentationTests(unittest.TestCase):
         ]
         presented = present_backend_actions(raw)
         codes = {item["id"]: [flag["code"] for flag in item["rule_flags"]] for item in presented}
-        self.assertEqual(codes[1], ["SAME_BAY_SET_ASIDE"])
+        # A same-bay set aside is only a problem when its put back finds the place taken.
+        self.assertEqual(codes[1], [])
         self.assertEqual(codes[2], ["SAME_BAY_MOVE_NOT_FIX_IN_BAY"])
         self.assertEqual(codes[3], ["FIX_IN_BAY_ACROSS_BAYS"])
         self.assertEqual(codes[4], [])
         self.assertEqual(codes[5], [])
-        flagged = next(item for item in presented if item["id"] == 1)
-        self.assertIn("038000175930", flagged["rule_flags"][0]["message"])
         self.assertEqual(sum(1 for item in presented if item["id"] == 1), 2)
         report = validate_backend_shelf_actions(raw)
-        self.assertEqual(report["rule_check"]["same_bay_set_aside"], 1)
+        self.assertEqual(report["rule_check"]["same_bay_set_aside"], 0)
         self.assertEqual(report["rule_check"]["same_bay_move_not_fix_in_bay"], 1)
         self.assertEqual(report["rule_check"]["fix_in_bay_across_bays"], 1)
-        self.assertEqual(report["rule_check"]["rows_breaking_rules"], 3)
+        self.assertEqual(report["rule_check"]["rows_breaking_rules"], 2)
         self.assertEqual(report["state"], "blocked")
 
     def test_restock_onto_the_same_place_is_not_a_rule_break(self):
@@ -342,6 +341,17 @@ class BackendActionPresentationTests(unittest.TestCase):
         self.assertEqual(presented[1]["target_occupancy"]["status"], "vacant")
         self.assertEqual(present_backend_actions(raw)[0]["target_occupancy"]["status"], "vacant")
 
+    def test_an_ok_product_that_is_the_planogram_product_is_not_red_flagged(self):
+        raw = [_row(1, "place_on_shelf_restock", expected=_position("place_on_shelf_restock", "1", 3, 2),
+                    product_title="Incoming", upc="111")]
+        same = shelf_products_from_scans([{"stage": "pre_photo", "section": "1", "items": [
+            {"upc": "111", "label": "Incoming", "on_shelf_position": "3:2", "type": "ok"}]}])
+        other = shelf_products_from_scans([{"stage": "pre_photo", "section": "1", "items": [
+            {"upc": "222", "label": "Other", "on_shelf_position": "3:2", "type": "ok"}]}])
+        self.assertEqual(present_backend_actions(raw, shelf_products=same)[0]["target_occupancy"]["status"], "vacant")
+        self.assertEqual(plan_flags(raw, shelf_products=same)["counts"]["occupied_marked_ok"], 0)
+        self.assertEqual(plan_flags(raw, shelf_products=other)["counts"]["occupied_marked_ok"], 1)
+
     def test_blocked_destination_says_whether_the_product_there_is_marked_ok(self):
         def blocked_by(scan_item, extra_rows=()):
             raw = [
@@ -410,10 +420,10 @@ class BackendActionPresentationTests(unittest.TestCase):
         ]}])
         counts = blocked_summary(present_backend_actions(raw, shelf_products=shelf))
         self.assertEqual(counts, {
-            "total": 2, "steps": 2, "no_action": 1, "moves_later": 1, "other": 0, "room_made": 0, "kept_ok": 1,
+            "total": 3, "steps": 3, "no_action": 1, "marked_ok": 1, "moves_later": 1, "other": 0, "room_made": 0,
         })
         self.assertEqual(blocked_summary([]), {
-            "total": 0, "steps": 0, "no_action": 0, "moves_later": 0, "other": 0, "room_made": 0, "kept_ok": 0,
+            "total": 0, "steps": 0, "no_action": 0, "marked_ok": 0, "moves_later": 0, "other": 0, "room_made": 0,
         })
 
     def test_blocked_summary_counts_each_place_once_and_counts_places_made_ready(self):
@@ -467,25 +477,6 @@ class BackendActionPresentationTests(unittest.TestCase):
         self.assertEqual(found[0]["occupant_kind"], "detected_no_action")
         self.assertIn("not marked OK", found[0]["message"])
 
-    def test_a_place_marked_ok_stays_ok_when_another_product_is_sent_there(self):
-        raw = [
-            _row(1, "place_on_shelf_restock", expected=_position("place_on_shelf_restock", "1", 3, 2),
-                 product_title="Incoming", upc="111"),
-            _row(2, "place_on_shelf_restock", expected=_position("place_on_shelf_restock", "1", 3, 2),
-                 product_title="Second incoming", upc="333"),
-        ]
-        shelf = shelf_products_from_scans([{"stage": "pre_photo", "section": "1", "items": [
-            {"upc": "222", "label": "Shelf product", "on_shelf_position": "3:2", "type": "ok"},
-        ]}])
-        steps = present_backend_actions(raw, shelf_products=shelf)
-        self.assertEqual([step["target_occupancy"]["status"] for step in steps], ["kept_ok", "kept_ok"])
-        self.assertFalse(any(step["target_occupancy"]["blocking"] for step in steps))
-        self.assertEqual(steps[1]["target_occupancy"]["occupant_product"], "Shelf product")
-        report = validate_backend_shelf_actions(raw, shelf_products=shelf)
-        self.assertEqual(report["sequence_check"]["blocked_destinations"], 0)
-        self.assertEqual(report["sequence_check"]["destination_kept_ok"], 2)
-        self.assertEqual(blocked_summary(steps)["kept_ok"], 1)
-
     def test_same_bay_set_aside_is_allowed_as_a_hold_that_makes_room(self):
         # A at 1:1 belongs at 1:2, and B at 1:2 belongs at 1:1. A is held so B can move into its spot.
         raw = [
@@ -518,6 +509,133 @@ class BackendActionPresentationTests(unittest.TestCase):
         report = validate_backend_shelf_actions(raw)
         self.assertEqual(report["rule_check"]["same_bay_set_aside"], 0)
         self.assertEqual(report["rule_check"]["same_bay_hold_for_room"], 1)
+
+    def test_same_bay_moves_follow_the_backend_planner_groups(self):
+        def aside(action_id, name, frm, to, shelf=1):
+            return _row(action_id, "ACTION_MOVE", current=_position("set_aside", "1", shelf, frm),
+                        expected=_position("place_on_shelf_add_to_bay", "1", shelf, to), product_title=name, upc=str(action_id))
+
+        # Each moves one place right into an empty last place: a slide, no hold.
+        steps = mobile_display_actions([aside(1, "A", 1, 2), aside(2, "B", 2, 3), aside(3, "C", 3, 4)])["steps"]
+        picks = [s for s in steps if s["type"] == "set_aside"]
+        self.assertTrue(all(s["planner"]["group"] == "slide" for s in picks))
+        self.assertTrue(all(s["hold"] is None for s in picks))
+        self.assertTrue(all(s["rule_flags"] == [] for s in picks))
+        self.assertIn("slide right on shelf 1", picks[0]["planner"]["text"])
+        self.assertEqual(picks[0]["move"]["group"], "slide")
+
+        # A ring of three on one shelf: C moves left against the others, so only C is held.
+        raw = [aside(1, "A", 1, 2), aside(2, "B", 2, 3), aside(3, "C", 3, 1)]
+        steps = mobile_display_actions(raw)["steps"]
+        held = [s for s in steps if s.get("hold")]
+        self.assertEqual({s["item"] for s in held}, {"C"})
+        self.assertEqual({s["hold"]["group"] for s in held}, {"cycle"})
+        a_text = next(s for s in steps if s["item"] == "A")["planner"]["text"]
+        self.assertIn("only C is held", a_text)
+        self.assertEqual(validate_backend_shelf_actions(raw)["rule_check"]["same_bay_hold_for_room"], 1)
+        self.assertEqual(plan_flags(raw)["same_bay_set_aside"], [])
+
+    def test_page_lets_the_user_choose_the_latest_app_order_or_the_action_plan_order(self):
+        page = (Path(__file__).resolve().parents[2] / "shelf_reset_mobile.html").read_text(encoding="utf-8")
+        self.assertIn('<select id="phone-order-select"', page)
+        self.assertIn('<option value="latest">Phone order: latest app</option>', page)
+        self.assertIn('<option value="plan">Phone order: action plan (backend order)</option>', page)
+        self.assertIn('phone_order: (document.getElementById("phone-order-select") || {}).value || "latest"', page)
+        self.assertNotIn("The phone lists Move to bay before Fix in bay", page)
+
+    def test_a_repeated_row_with_another_upc_is_another_facing_the_card_moves_too(self):
+        # Action 5 is listed twice from one place, once per UPC. The phone keeps the first row, but the
+        # card works on both products.
+        cur = _position("fix_position_fix_in_bay", "2", 5, 4)
+        exp = _position("fix_position_fix_in_bay", "2", 4, 3)
+        raw = [
+            _row(5, "fix_position_fix_in_bay", current=cur, expected=exp, product_title="Cashews", upc="161178"),
+            _row(5, "fix_position_fix_in_bay", current=cur, expected=exp, product_title="Cashews", upc="844514"),
+            _row(6, "fix_position_fix_in_bay", current=cur, expected=exp, product_title="Other", upc="999"),
+        ]
+        steps = {s["id"]: s for s in mobile_display_actions(raw)["steps"]}
+        self.assertEqual(steps[5]["upc"], "161178")
+        self.assertEqual(steps[5]["facings"], 2)
+        self.assertEqual(steps[5]["facing_upcs"], ["844514"])
+        self.assertEqual(steps[6]["facing_upcs"], [])
+
+    def test_one_phone_card_carries_every_facing_of_its_action(self):
+        # Action 1 lists two facings; the phone shows one card for it, which takes both.
+        cur = _position("set_aside", "1", 2, 1)
+        exp = _position("place_on_shelf_add_to_bay", "2", 2, 1)
+        raw = [
+            _row(1, "ACTION_MOVE", current=cur, expected=exp, product_title="A", upc="1", source_id=11),
+            _row(1, "ACTION_MOVE", current=cur, expected=exp, product_title="A", upc="1", source_id=12),
+            _row(2, "ACTION_MOVE", current=cur, expected=exp, product_title="A", upc="1", source_id=13),
+        ]
+        steps = mobile_display_actions(raw)["steps"]
+        self.assertEqual([(s["id"], s["type"], s["facings"]) for s in steps if s["type"] == "set_aside"],
+                         [(1, "set_aside", 2), (2, "set_aside", 1)])
+
+    def test_backend_group_label_wins_over_the_replay(self):
+        rows = [
+            _row(1, "ACTION_MOVE", current=_position("fix_position_fix_in_bay", "1", 1, 1),
+                 expected=_position("fix_position_fix_in_bay", "1", 1, 2), product_title="A", upc="1",
+                 ir_action_group={"execution_group_id": "g1", "sub_type": "slide", "direction": "right"}),
+            _row(2, "ACTION_MOVE", current=_position("fix_position_fix_in_bay", "1", 1, 5),
+                 expected=_position("fix_position_fix_in_bay", "1", 1, 3), product_title="B", upc="2",
+                 ir_action_group={"execution_group_id": "g1", "sub_type": "slide", "direction": "right"}),
+        ]
+        steps = mobile_display_actions(rows)["steps"]
+        self.assertEqual({s["planner"]["group"] for s in steps}, {"slide"})
+        self.assertEqual({s["planner"]["source"] for s in steps}, {"backend"})
+
+    def test_put_back_is_checked_when_its_bay_is_reached_and_names_the_set_aside(self):
+        # A is set aside in bay 1 for 2:1:1. B stands there and only leaves when bay 3 is worked.
+        raw = [
+            _row(1, "ACTION_MOVE", current=_position("set_aside", "1", 1, 1),
+                 expected=_position("place_on_shelf_add_to_bay", "2", 1, 1), product_title="A", upc="1"),
+            _row(2, "ACTION_MOVE", current=_position("fix_position_move_to_bay", "2", 1, 1),
+                 expected=_position("fix_position_move_to_bay", "3", 1, 1), product_title="B", upc="2"),
+        ]
+        steps = mobile_display_actions(raw)["steps"]
+        self.assertIsNone(steps[0]["target_occupancy"])
+        late = plan_flags(raw)["occupied_destination"]["cleared_late"]
+        self.assertEqual(len(late), 1)
+        self.assertEqual(late[0]["set_aside_step"], 1)
+        self.assertIn("is set aside at step 1 from Bay 1, Shelf 1, Position 1 and waits in the cart", late[0]["text"])
+        self.assertIn("When step 2 puts it back at Bay 2, Shelf 1, Position 1, B (UPC 2) is still standing there", late[0]["text"])
+        self.assertEqual(late[0]["planner_note"], "")
+
+    def test_pick_from_runs_after_fix_in_bay_so_the_place_is_already_free(self):
+        # The latest app lists Pick from (a move to bay) after Fix in bay, as the backend planner does.
+        raw = [
+            _row(1, "ACTION_MOVE", current=_position("fix_position_move_to_bay", "2", 1, 5),
+                 expected=_position("fix_position_move_to_bay", "1", 1, 4), product_title="A", upc="1"),
+            _row(2, "ACTION_MOVE", current=_position("fix_position_fix_in_bay", "1", 1, 4),
+                 expected=_position("fix_position_fix_in_bay", "1", 1, 6), product_title="B", upc="2"),
+        ]
+        steps = mobile_display_actions(raw)["steps"]
+        self.assertEqual([(s["id"], s["type"]) for s in steps], [(2, "fix_in_bay"), (1, "move_to_bay")])
+        self.assertEqual(steps[1]["sequence_label"], "Bay 1 · Pick from")
+        self.assertEqual(steps[1]["target_occupancy"]["status"], "vacant")
+        blocked = plan_flags(raw)["occupied_destination"]
+        self.assertEqual((blocked["cleared_late"], blocked["never_cleared"]), ([], []))
+
+    def test_action_plan_order_keeps_the_backend_order_after_identify_and_remove(self):
+        # With the action plan on the app keeps the order the backend sent: Pick from stays before Fix in bay here.
+        raw = [
+            _row(1, "ACTION_MOVE", current=_position("fix_position_move_to_bay", "2", 1, 5),
+                 expected=_position("fix_position_move_to_bay", "1", 1, 4), product_title="A", upc="1"),
+            _row(2, "ACTION_MOVE", current=_position("fix_position_fix_in_bay", "1", 1, 4),
+                 expected=_position("fix_position_fix_in_bay", "1", 1, 6), product_title="B", upc="2"),
+            _row(3, "remove", current=_position("remove", "1", 3, 1), product_title="C", upc="3"),
+        ]
+        plan = mobile_display_actions(raw, plan_order=True)
+        self.assertEqual(plan["phone_order"], "plan")
+        self.assertEqual([(s["id"], s["type"]) for s in plan["steps"]],
+                         [(3, "remove"), (1, "move_to_bay"), (2, "fix_in_bay")])
+        late = plan_flags(raw, plan_order=True)["occupied_destination"]["cleared_late"]
+        self.assertEqual([item["step"] for item in late], [2])
+        latest = mobile_display_actions(raw)
+        self.assertEqual(latest["phone_order"], "latest")
+        self.assertEqual([(s["id"], s["type"]) for s in latest["steps"]],
+                         [(3, "remove"), (2, "fix_in_bay"), (1, "move_to_bay")])
 
     def _target(self, raw, product):
         steps = mobile_display_actions(raw)["steps"]
@@ -572,7 +690,7 @@ class BackendActionPresentationTests(unittest.TestCase):
         self.assertTrue(occ["blocking"])
         self.assertEqual(occ["occupant_product"], "B")
 
-    def test_same_bay_set_aside_that_makes_no_room_is_still_a_rule_break(self):
+    def test_same_bay_set_aside_with_a_free_put_back_is_not_flagged(self):
         raw = [
             # Its expected place is empty, so it can go there directly.
             _row(1, "ACTION_MOVE",
@@ -590,15 +708,16 @@ class BackendActionPresentationTests(unittest.TestCase):
         first = next(step for step in steps if step["id"] == 1 and step["type"] == "set_aside")
         second = next(step for step in steps if step["id"] == 2 and step["type"] == "set_aside")
         self.assertIsNone(first["hold"])
-        self.assertEqual([flag["code"] for flag in first["rule_flags"]], ["SAME_BAY_SET_ASIDE"])
-        self.assertIn("already empty", first["rule_flags"][0]["message"])
-        self.assertIn("move it with Fix in bay", first["rule_flags"][0]["why"])
-        self.assertIn("already empty", second["rule_flags"][0]["message"])
+        self.assertEqual(first["rule_flags"], [])
+        self.assertEqual(second["rule_flags"], [])
+        self.assertEqual(first["planner"]["group"], "single")
+        self.assertIn("moves it on its own with Fix in bay", first["planner"]["text"])
         report = validate_backend_shelf_actions(raw)
-        self.assertEqual(report["rule_check"]["same_bay_set_aside"], 2)
+        self.assertEqual(report["rule_check"]["same_bay_set_aside"], 0)
         self.assertEqual(report["rule_check"]["same_bay_hold_for_room"], 0)
+        self.assertEqual(plan_flags(raw)["same_bay_set_aside"], [])
 
-    def test_same_bay_set_aside_is_flagged_when_nothing_needs_its_spot(self):
+    def test_same_bay_set_aside_is_flagged_when_its_put_back_finds_the_place_taken(self):
         raw = [
             _row(1, "ACTION_MOVE",
                  current=_position("set_aside", "1", 2, 1),
@@ -608,9 +727,14 @@ class BackendActionPresentationTests(unittest.TestCase):
         shelf = shelf_products_from_scans([{"stage": "pre_photo", "section": "1", "items": [
             {"upc": "9", "label": "Unknown here", "on_shelf_position": "2:2", "type": "unknown"},
         ]}])
-        step = mobile_display_actions(raw, shelf_products=shelf)["steps"][0]
-        self.assertIsNone(step["hold"])
-        self.assertIn("makes no room", step["rule_flags"][0]["message"])
+        steps = mobile_display_actions(raw, shelf_products=shelf)["steps"]
+        self.assertIsNone(steps[0]["hold"])
+        self.assertTrue(steps[1]["target_occupancy"]["blocking"])
+        same_bay = plan_flags(raw, shelf_products=shelf)["same_bay_set_aside"]
+        self.assertEqual([item["step"] for item in same_bay], [2])
+        self.assertIn("is taken off Bay 1, Shelf 2, Position 1 to go back in the same bay at Shelf 2, Position 2", same_bay[0]["text"])
+        self.assertIn("Unknown here (UPC 9) is still there", same_bay[0]["text"])
+        self.assertIn("moves it on its own", same_bay[0]["text"])
 
     def test_shelf_scan_product_with_a_later_removal_is_cleared_later(self):
         raw = [
@@ -663,10 +787,12 @@ class BackendActionPresentationTests(unittest.TestCase):
         return [item for item in validate_backend_shelf_actions(raw, **kwargs)["findings"] if item["code"] == code]
 
     def test_sequence_check_reports_destinations_cleared_after_they_are_needed(self):
+        # The phone files a move to another bay under that bay, so Old leaves after bay 1 is restocked.
         raw = [
+            _row(2, "fix_position_move_to_bay", current=_position(None, "1", 1, 1),
+                 expected=_position("fix_position_move_to_bay", "2", 1, 1), product_title="Old", upc="222"),
             _row(1, "place_on_shelf_restock", expected=_position("place_on_shelf_restock", "1", 1, 1),
                  product_title="Incoming", upc="111"),
-            _row(2, "remove", current=_position("remove", "1", 1, 1), product_title="Old", upc="222"),
         ]
         report = validate_backend_shelf_actions(raw)
         later = [item for item in report["findings"] if item["code"] == "DESTINATION_CLEARED_LATER"]
@@ -676,13 +802,15 @@ class BackendActionPresentationTests(unittest.TestCase):
         self.assertEqual(later[0]["index"], 1)
         self.assertEqual(later[0]["cleared_at_step"], 2)
         self.assertIn("Old", later[0]["message"])
-        self.assertEqual(report["sequence_check"]["order"], "backend")
+        self.assertEqual(report["sequence_check"]["order"], "mobile")
         self.assertEqual(report["sequence_check"]["destination_cleared_later"], 1)
         self.assertEqual(report["sequence_check"]["destination_never_cleared"], 0)
         self.assertEqual(report["state"], "blocked")
-        flipped = validate_backend_shelf_actions(list(reversed(raw)))
-        self.assertEqual(flipped["sequence_check"]["blocked_destinations"], 0)
-        self.assertFalse([item for item in flipped["findings"] if item["code"] == "DESTINATION_CLEARED_LATER"])
+        # A remove comes before every bay's work on the phone, so it always frees the place in time.
+        removed_first = validate_backend_shelf_actions([
+            raw[1], _row(3, "remove", current=_position("remove", "1", 1, 1), product_title="Old", upc="222"),
+        ])
+        self.assertEqual(removed_first["sequence_check"]["blocked_destinations"], 0)
 
     def test_sequence_check_reports_destinations_never_cleared(self):
         raw = [
@@ -762,26 +890,21 @@ class BackendActionPresentationTests(unittest.TestCase):
         never = flags["occupied_destination"]["never_cleared"]
         late = flags["occupied_destination"]["cleared_late"]
         marked_ok = flags["occupied_destination"]["marked_ok"]
-        # Phone steps: 1 set aside (row 3), 2-5 add items in bay 1 by shelf, 6 the move filed under bay 2.
-        self.assertEqual([item["step"] for item in never], [2])
+        # Phone steps: 1 set aside (row 3), 2 its add to shelf, 3-5 restock in bay 1 by shelf, 6 the pick from in bay 2.
+        self.assertEqual([item["step"] for item in never], [3])
         self.assertIn("Seen only", never[0]["text"])
-        self.assertEqual([item["step"] for item in late], [3])
+        self.assertEqual([item["step"] for item in late], [4])
         self.assertEqual(late[0]["cleared_at_step"], 6)
         self.assertEqual([item["id"] for item in marked_ok], [5])
         self.assertIn("OK product", marked_ok[0]["text"])
-        self.assertEqual([item["step"] for item in flags["same_bay_set_aside"]], [1])
-        same_bay = flags["same_bay_set_aside"][0]
-        self.assertEqual(same_bay["also_steps"], [4])
-        self.assertIn("Same bay", same_bay["text"])
-        self.assertIn("Bay 1, Shelf 3, Position 1", same_bay["text"])
-        self.assertIn("Bay 1, Shelf 3, Position 4", same_bay["text"])
-        self.assertIn("Fix in bay", same_bay["text"])
-        self.assertNotIn("place_on_shelf", same_bay["text"])
+        # Row 3 is set aside and put back in bay 1 at an empty place, so it is not flagged.
+        self.assertEqual(flags["same_bay_set_aside"], [])
         self.assertEqual(flags["cycles"], [])
         self.assertNotIn("out_of_flow", flags)
         self.assertEqual(flags["counts"], {
             "occupied_unidentified": 0, "occupied_never_cleared": 1, "occupied_cleared_late": 1,
-            "occupied_marked_ok": 1, "same_bay_set_aside": 1, "cycles": 0,
+            "occupied_marked_ok": 1, "same_bay_set_aside": 0,
+            "set_aside_not_put_back": 0, "left_in_cart": 0, "cycles": 0,
         })
 
     def test_bay_photo_carries_the_image_and_a_box_per_product(self):
@@ -886,7 +1009,7 @@ class BackendActionPresentationTests(unittest.TestCase):
         labels = [item["flow_label"] for item in present_backend_actions(raw)]
         self.assertEqual(labels, [
             "① Identify · all bays", "② Remove · all bays", "③ Bay 1 · Set aside",
-            "③ Bay 3 · Add items", "③ Bay 2 · Add items",
+            "③ Bay 3 · Add items", "③ Bay 2 · Restock",
         ])
 
     def test_plan_flags_count_a_blocked_place_once(self):
@@ -928,7 +1051,7 @@ class BackendActionPresentationTests(unittest.TestCase):
                  product_title="Three", upc="333"),
         ]
         shelf = {("1", "5", "5"): {"product": "Stuck", "upc": "444"}}
-        steps = present_backend_actions(raw, shelf_products=shelf)
+        steps = mobile_display_actions(raw, shelf_products=shelf)["steps"]
         report = validate_backend_shelf_actions(raw, shelf_products=shelf)
         blocked_ids = {step["id"] for step in steps if (step["target_occupancy"] or {}).get("blocking")}
         finding_ids = {
@@ -937,9 +1060,170 @@ class BackendActionPresentationTests(unittest.TestCase):
             if item["code"] in ("OCCUPIED_DESTINATION", "DESTINATION_CLEARED_LATER")
             for action_id in item["action_ids"]
         }
-        self.assertEqual(blocked_ids, {1, 3})
+        self.assertEqual(blocked_ids, {3})
         self.assertEqual(finding_ids, blocked_ids)
+        self.assertEqual(report["sequence_check"]["blocked_destinations"], 1)
+
+
+class SimplerShelfResetRulesTests(unittest.TestCase):
+    """The three rules the simpler page plays: place taken, set aside only across bays, nothing left in the cart."""
+
+    def test_a_marked_ok_product_with_no_action_blocks_the_place(self):
+        raw = [
+            _row(1, "place_on_shelf_restock", expected=_position("place_on_shelf_restock", "1", 3, 2),
+                 product_title="Incoming", upc="111"),
+            _row(2, "place_on_shelf_restock", expected=_position("place_on_shelf_restock", "1", 3, 2),
+                 product_title="Second incoming", upc="333"),
+        ]
+        shelf = shelf_products_from_scans([{"stage": "pre_photo", "section": "1", "items": [
+            {"upc": "222", "label": "Shelf product", "on_shelf_position": "3:2", "type": "ok"},
+        ]}])
+        steps = mobile_display_actions(raw, shelf)["steps"]
+        self.assertEqual([step["target_occupancy"]["status"] for step in steps], ["occupied", "occupied"])
+        self.assertTrue(all(step["target_occupancy"]["blocking"] for step in steps))
+        self.assertEqual(steps[1]["target_occupancy"]["occupant_product"], "Shelf product")
+        self.assertEqual(steps[0]["target_occupancy"]["occupant_kind"], "marked_ok")
+        counts = blocked_summary(steps)
+        self.assertEqual((counts["total"], counts["steps"], counts["marked_ok"]), (1, 2, 1))
+        self.assertNotIn("kept_ok", counts)
+        report = validate_backend_shelf_actions(raw, shelf_products=shelf)
         self.assertEqual(report["sequence_check"]["blocked_destinations"], 2)
+        self.assertEqual(report["sequence_check"]["destination_marked_ok"], 2)
+        flags = plan_flags(raw, shelf_products=shelf)
+        self.assertEqual([item["step"] for item in flags["occupied_destination"]["marked_ok"]], [1])
+
+    def test_an_unidentified_product_taken_away_earlier_frees_its_place(self):
+        raw = [
+            _row(1, "identify", current=_position("identify", "1", 1, 1),
+                 product_title="Unidentified Product (Action #1 - IDENTIFY)", upc=""),
+            _row(2, "remove", current=_position("remove", "1", 1, 1), product_title="Found to be soup", upc="999"),
+            _row(3, "place_on_shelf_restock", expected=_position("place_on_shelf_restock", "1", 1, 1),
+                 product_title="Incoming", upc="111"),
+        ]
+        steps = mobile_display_actions(raw)["steps"]
+        self.assertEqual([step["type"] for step in steps], ["identify", "remove", "restock"])
+        occupancy = steps[2]["target_occupancy"]
+        self.assertEqual(occupancy["status"], "vacant")
+        self.assertEqual(occupancy["cleared_at_step"], 2)
+
+    def test_an_unidentified_product_taken_away_later_blocks_until_then(self):
+        raw = [
+            _row(1, "identify", current=_position("identify", "1", 1, 1),
+                 product_title="Unidentified Product (Action #1 - IDENTIFY)", upc=""),
+            _row(2, "place_on_shelf_restock", expected=_position("place_on_shelf_restock", "1", 1, 1),
+                 product_title="Incoming", upc="111"),
+            # The phone files a move to another bay under that bay, so it comes after bay 1's work.
+            _row(3, "fix_position_move_to_bay", current=_position(None, "1", 1, 1),
+                 expected=_position("fix_position_move_to_bay", "2", 1, 1), product_title="Found to be soup", upc="999"),
+        ]
+        steps = mobile_display_actions(raw)["steps"]
+        self.assertEqual([step["type"] for step in steps], ["identify", "restock", "move_to_bay"])
+        occupancy = steps[1]["target_occupancy"]
+        self.assertEqual(occupancy["status"], "occupied_cleared_later")
+        self.assertTrue(occupancy["blocking"])
+        self.assertEqual(occupancy["cleared_at_step"], 3)
+
+    def test_a_set_aside_that_is_never_put_back_is_flagged(self):
+        raw = [_row(7, "ACTION_MOVE", current=_position("set_aside", "1", 1, 1), product_title="Held", upc="9")]
+        step = mobile_display_actions(raw)["steps"][0]
+        self.assertEqual([flag["code"] for flag in step["rule_flags"]], ["SET_ASIDE_NOT_PUT_BACK"])
+        self.assertIn("Held", step["rule_flags"][0]["message"])
+        flags = plan_flags(raw)
+        self.assertEqual([item["step"] for item in flags["set_aside_not_put_back"]], [1])
+        self.assertEqual(flags["counts"]["set_aside_not_put_back"], 1)
+
+    def test_a_set_aside_put_back_by_a_separate_row_is_not_flagged(self):
+        raw = [
+            _row(7, "ACTION_MOVE", current=_position("set_aside", "1", 1, 1), product_title="Held", upc="9"),
+            _row(8, "place_on_shelf_add_to_bay", current=None,
+                 expected=_position("place_on_shelf_add_to_bay", "2", 1, 1), product_title="Held", upc="9"),
+        ]
+        steps = mobile_display_actions(raw)["steps"]
+        self.assertFalse([flag for step in steps for flag in step["rule_flags"] if flag["code"] == "SET_ASIDE_NOT_PUT_BACK"])
+
+    def test_a_product_picked_up_after_its_bay_is_finished_is_left_in_the_cart(self):
+        # Bay 2's product belongs in bay 1. The phone puts it back in bay 1, before bay 2 is worked.
+        raw = [
+            _row(5, "place_on_shelf_add_to_bay", current=_position("set_aside", "2", 1, 1),
+                 expected=_position("place_on_shelf_add_to_bay", "1", 4, 4), product_title="Late", upc="55"),
+        ]
+        steps = mobile_display_actions(raw)["steps"]
+        self.assertEqual([(step["type"], step["bay"]) for step in steps], [("add_to_shelf", "1"), ("set_aside", "2")])
+        put_back, pick = steps
+        self.assertEqual([flag["code"] for flag in pick["rule_flags"]], ["LEFT_IN_CART"])
+        self.assertIn("Bay 1", pick["rule_flags"][0]["message"])
+        self.assertEqual([flag["code"] for flag in put_back["rule_flags"]], ["LEFT_IN_CART"])
+        flags = plan_flags(raw)
+        self.assertEqual([item["step"] for item in flags["left_in_cart"]], [1])
+        self.assertEqual(flags["left_in_cart"][0]["also_steps"], [2])
+        self.assertEqual(flags["counts"]["left_in_cart"], 1)
+
+    def test_a_set_aside_to_a_later_bay_is_fine(self):
+        raw = [
+            _row(5, "place_on_shelf_add_to_bay", current=_position("set_aside", "1", 1, 1),
+                 expected=_position("place_on_shelf_add_to_bay", "2", 4, 4), product_title="Travels", upc="55"),
+        ]
+        steps = mobile_display_actions(raw)["steps"]
+        self.assertEqual([step["type"] for step in steps], ["set_aside", "add_to_shelf"])
+        self.assertEqual([flag for step in steps for flag in step["rule_flags"]], [])
+
+    def test_every_step_carries_one_move_for_the_page_to_play(self):
+        raw = [
+            _row(1, "identify", current=_position("identify", "1", 1, 1), product_title="", upc=""),
+            _row(2, "remove", current=_position("remove", "1", 1, 2), product_title="Gone", upc="22"),
+            _row(3, "place_on_shelf_add_to_bay", current=_position("set_aside", "1", 2, 1),
+                 expected=_position("place_on_shelf_add_to_bay", "2", 2, 1), product_title="Travels", upc="33"),
+            _row(4, "fix_position_fix_in_bay", current=_position("fix_position_fix_in_bay", "1", 3, 1),
+                 expected=_position("fix_position_fix_in_bay", "1", 3, 2), product_title="Slides", upc="44"),
+            _row(5, "place_on_shelf_restock", expected=_position("place_on_shelf_restock", "1", 4, 1),
+                 product_title="New", upc="55"),
+            _row(6, "fix_position_move_to_bay", current=_position(None, "1", 5, 1),
+                 expected=_position("fix_position_move_to_bay", "2", 5, 1), product_title="Walks", upc="66"),
+        ]
+        moves = {(step["id"], step["type"]): step["move"] for step in mobile_display_actions(raw)["steps"]}
+        here = lambda shelf, position, bay="1": {"bay": bay, "shelf": str(shelf), "position": str(position)}
+
+        self.assertEqual(moves[(1, "identify")]["kind"], "identify")
+        self.assertEqual(moves[(1, "identify")]["from"], here(1, 1))
+        self.assertIsNone(moves[(1, "identify")]["to"])
+
+        self.assertEqual(moves[(2, "remove")]["kind"], "remove")
+        self.assertEqual((moves[(2, "remove")]["from"], moves[(2, "remove")]["via"]), (here(1, 2), "removed"))
+
+        pick, put = moves[(3, "set_aside")], moves[(3, "add_to_shelf")]
+        self.assertEqual((pick["kind"], pick["from"], pick["to"], pick["via"]), ("set_aside", here(2, 1), None, "cart"))
+        self.assertEqual(pick["goes_to"], here(2, 1, "2"))
+        self.assertEqual((put["kind"], put["from"], put["to"], put["via"]), ("put_back", None, here(2, 1, "2"), "cart"))
+        self.assertEqual(pick["pair_step"], put["step"])
+        self.assertEqual(put["pair_step"], pick["step"])
+
+        fix = moves[(4, "fix_in_bay")]
+        self.assertEqual((fix["kind"], fix["from"], fix["to"]), ("fix_in_bay", here(3, 1), here(3, 2)))
+        restock = moves[(5, "restock")]
+        self.assertEqual((restock["kind"], restock["from"], restock["to"], restock["via"]),
+                         ("restock", None, here(4, 1), "backroom"))
+        walk = moves[(6, "move_to_bay")]
+        self.assertEqual((walk["kind"], walk["from"], walk["to"]), ("move_to_bay", here(5, 1), here(5, 1, "2")))
+        self.assertEqual(fix["product"], "Slides")
+        self.assertEqual(fix["upc"], "44")
+        self.assertTrue(all(move["problems"] == [] for move in moves.values()))
+
+    def test_a_move_names_its_problems_in_one_sentence_each(self):
+        raw = [
+            _row(1, "place_on_shelf_restock", expected=_position("place_on_shelf_restock", "1", 3, 2),
+                 product_title="Incoming", upc="111"),
+            _row(2, "place_on_shelf_add_to_bay", current=_position("set_aside", "1", 1, 1),
+                 expected=_position("place_on_shelf_add_to_bay", "1", 1, 5), product_title="Same bay", upc="333"),
+        ]
+        shelf = shelf_products_from_scans([{"stage": "pre_photo", "section": "1", "items": [
+            {"upc": "222", "label": "Shelf product", "on_shelf_position": "3:2", "type": "ok"},
+        ]}])
+        steps = {(step["id"], step["type"]): step for step in mobile_display_actions(raw, shelf)["steps"]}
+        taken = steps[(1, "restock")]["move"]["problems"]
+        self.assertEqual([problem["code"] for problem in taken], ["PLACE_TAKEN"])
+        self.assertIn("Shelf product (UPC 222) is still at Bay 1, Shelf 3, Position 2.", taken[0]["text"])
+        self.assertIn("marked OK", taken[0]["text"])
+        self.assertEqual(steps[(2, "set_aside")]["move"]["problems"], [])
 
 
 class ShelfScanOccupantTests(unittest.TestCase):
@@ -1021,7 +1305,8 @@ class ShelfResetBackendEndpointTests(unittest.TestCase):
 
         self.assertEqual(result["status"], "success")
         self.assertEqual(result["source"], "live")
-        self.assertEqual([step["id"] for step in result["steps"]], [3, 8])
+        # The add to bay row is two phone steps: set aside, then put back.
+        self.assertEqual([step["id"] for step in result["steps"]], [3, 8, 8])
         self.assertEqual(result["action_count"], 2)
         self.assertNotIn("secret", json.dumps(result))
         self.assertNotIn("fresh-token", json.dumps(result))
@@ -1085,7 +1370,7 @@ class ShelfResetBackendEndpointTests(unittest.TestCase):
              patch.object(runner_server, "fetch_shelf_reset_actions", return_value=(raw, "https://krcs.rebotics.net/actions")):
             res_default = runner_server.run_shelf_reset_backend_actions({"instance": "krcs", "task_id": 44093318})
             self.assertEqual(res_default["converted_same_bay_set_asides"], 0)
-            self.assertEqual(res_default["validation"]["rule_check"]["same_bay_set_aside"], 1)
+            self.assertEqual(res_default["validation"]["rule_check"]["same_bay_set_aside"], 0)
             self.assertEqual(len(res_default["steps"]), 4)  # 2 steps each, rows untouched
             self.assertEqual(raw[0]["current_position"]["action"], "set_aside")
 
@@ -1096,7 +1381,7 @@ class ShelfResetBackendEndpointTests(unittest.TestCase):
             self.assertEqual(res_converted["validation"]["rule_check"]["same_bay_set_aside"], 0)
             self.assertEqual(len(res_converted["steps"]), 3)  # 1 step for same-bay + 2 steps for cross-bay
 
-    def test_endpoint_keeps_backend_order_and_reports_the_sequence_check(self):
+    def test_endpoint_sends_one_order_the_phones_and_checks_it(self):
         raw = [
             _row(8, "place_on_shelf_restock", expected=_position("place_on_shelf_restock", "1", 1, 1),
                  product_title="Incoming", upc="111"),
@@ -1110,20 +1395,20 @@ class ShelfResetBackendEndpointTests(unittest.TestCase):
              patch.object(runner_server, "fetch_shelf_reset_actions", return_value=(raw, "https://harr.rebotics.net/actions")):
             result = runner_server.run_shelf_reset_backend_actions({"instance": "harr", "task_id": 5})
 
-        self.assertEqual([step["id"] for step in result["steps"]], [8, 3])
-        self.assertEqual([step["id"] for step in result["mobile_steps"]], [3, 8])
-        self.assertEqual(result["mobile_steps"][0]["sequence_label"], "All bays · Remove")
-        self.assertEqual(result["mobile_steps"][1]["sequence_label"], "Bay 1 · Add items")
+        self.assertEqual([step["id"] for step in result["steps"]], [3, 8])
+        self.assertNotIn("actions", result)
+        self.assertNotIn("mobile_steps", result)
+        self.assertEqual(result["steps"][0]["sequence_label"], "All bays · Remove")
+        self.assertEqual(result["steps"][1]["sequence_label"], "Bay 1 · Restock")
         self.assertEqual(result["bay_photos"], {})
-        self.assertEqual(result["steps"][0]["target_occupancy"]["status"], "occupied_cleared_later")
-        self.assertEqual(result["sequence"]["order"], "backend")
-        self.assertEqual(result["sequence"]["blocked_destinations"], 1)
-        self.assertEqual(result["validation"]["sequence_check"]["destination_cleared_later"], 1)
+        # The phone removes the old product first, so the place is free when the new one arrives.
+        self.assertEqual(result["steps"][1]["target_occupancy"]["status"], "vacant")
+        self.assertEqual(result["sequence"]["order"], "mobile")
+        self.assertEqual(result["sequence"]["blocked_destinations"], 0)
         self.assertEqual(result["shelf_scan"]["status"], "not_used")
-        self.assertIn("order the backend returned", result["message"])
-        # The phone order removes the old product first, so only the backend order is blocked here.
-        self.assertEqual(result["blocked_summary"]["backend"]["total"], 1)
-        self.assertEqual(result["blocked_summary"]["mobile"]["total"], 0)
+        self.assertIn("order the phone lists them", result["message"])
+        self.assertEqual(result["blocked_summary"]["total"], 0)
+        self.assertEqual(result["blocked_summary"]["room_made"], 1)
 
     def test_endpoint_replays_the_phone_order_for_a_task_that_is_already_done(self):
         raw = [
@@ -1140,14 +1425,13 @@ class ShelfResetBackendEndpointTests(unittest.TestCase):
              patch.object(runner_server, "fetch_shelf_reset_actions", return_value=(raw, "https://harr.rebotics.net/actions")):
             result = runner_server.run_shelf_reset_backend_actions({"instance": "harr", "task_id": 5})
 
-        self.assertEqual([step["id"] for step in result["mobile_steps"]], [3, 8])
+        self.assertEqual([step["id"] for step in result["steps"]], [3, 8])
         self.assertEqual(result["mobile_hidden"], [])
-        self.assertTrue(result["mobile_steps"][0]["already_handled"])
+        self.assertTrue(result["steps"][0]["already_handled"])
         # Flags follow the phone order, where the remove comes first, so nothing is taken away too late.
         self.assertEqual(result["plan_flags"]["counts"]["occupied_cleared_late"], 0)
-        self.assertEqual(result["blocked_summary"]["backend"]["moves_later"], 1)
-        self.assertEqual(result["blocked_summary"]["mobile"]["room_made"], 1)
-        self.assertEqual(result["blocked_summary"]["mobile"]["total"], 0)
+        self.assertEqual(result["blocked_summary"]["room_made"], 1)
+        self.assertEqual(result["blocked_summary"]["total"], 0)
 
     def test_endpoint_checks_destinations_against_the_before_photo(self):
         raw = [
@@ -1170,15 +1454,16 @@ class ShelfResetBackendEndpointTests(unittest.TestCase):
 
         self.assertEqual(fetched.call_args.args[2], [555])
         occupancy = result["steps"][0]["target_occupancy"]
-        self.assertEqual(occupancy["status"], "kept_ok")
+        self.assertEqual(occupancy["status"], "occupied")
+        self.assertTrue(occupancy["blocking"])
         self.assertEqual(occupancy["occupant_product"], "Marked OK here")
         self.assertEqual(result["shelf_scan"], {"status": "used", "scans": 1, "positions": 1})
-        self.assertEqual(result["validation"]["sequence_check"]["destination_never_cleared"], 0)
-        self.assertEqual(result["validation"]["sequence_check"]["destination_kept_ok"], 1)
+        self.assertEqual(result["validation"]["sequence_check"]["destination_never_cleared"], 1)
+        self.assertEqual(result["validation"]["sequence_check"]["destination_marked_ok"], 1)
         self.assertEqual(occupancy["occupant_kind"], "marked_ok")
-        self.assertEqual(result["blocked_summary"]["mobile"]["kept_ok"], 1)
-        self.assertEqual(result["blocked_summary"]["backend"]["kept_ok"], 1)
-        self.assertEqual(result["blocked_summary"]["backend"]["total"], 0)
+        self.assertEqual(result["blocked_summary"]["marked_ok"], 1)
+        self.assertEqual(result["blocked_summary"]["total"], 1)
+        self.assertEqual(result["steps"][0]["move"]["problems"][0]["code"], "PLACE_TAKEN")
 
     def test_endpoint_says_so_when_the_before_photo_cannot_be_read(self):
         raw = [
@@ -1252,7 +1537,7 @@ class ShelfResetMobileContractTests(unittest.TestCase):
         self.assertNotIn(" src=", frame_tag)
         # The page runs inside the dashboard, in the layout of the Intelligent Reset tab: a header card,
         # then a frame that grows to its content, so only the dashboard scrolls.
-        self.assertIn("'shelf_reset_mobile.html?v=20261209p&embed=1'", app)
+        self.assertIn("'shelf_reset_mobile.html?v=20261210i&embed=1'", app)
         self.assertIn('class="panel ir-control-center shelf-mobile-head"', index)
         self.assertIn('scrolling="no"', frame_tag)
         panel = index[index.index('id="panel-shelf-mobile"'):index.index('<iframe id="iframe-shelf-mobile"')]
@@ -1265,7 +1550,10 @@ class ShelfResetMobileContractTests(unittest.TestCase):
         self.assertIn("event.data.type === 'DASHBOARD_THEME' && EMBEDDED", page)
         # A frame as tall as its content has no fixed viewport, so nothing may size itself by vh there.
         self.assertIn("html.embedded { --vh-unit: 8px; }", page)
-        self.assertIn("html.embedded .workspace > .dashboard-grid { height: auto; }", page)
+        self.assertIn("html.embedded .workspace > .dashboard-grid { height: auto; grid-template-rows: auto; }", page)
+        # In the fixed-height row the phone column scrolls inside itself instead of spilling over More details.
+        self.assertIn("grid-template-rows: minmax(0, 1fr);", page)
+        self.assertIn(".col-mobile { position: static; overflow-y: auto; align-self: stretch; }", page)
         self.assertIn("Did the backend make room before each placement?", page)
         self.assertIn("never emptied", page)
 
@@ -1281,19 +1569,16 @@ class ShelfResetMobileContractTests(unittest.TestCase):
         advanced = page[page.index('<details id="advanced-panel"'):page.index("</details>\n  </div>\n\n  <script>")]
         self.assertIn("col-action-details", advanced)
         self.assertIn("col-flags", advanced)
-        self.assertIn("Rule Flags", advanced)
+        self.assertIn("Technical checks (rule flags)", advanced)
         self.assertIn('id="sequence-section"', advanced)
         self.assertNotIn(" open", advanced.split(">", 1)[0])
-        # The simulator shows the list the way the phone displays it, with backend order one click away.
-        self.assertIn('state.orderMode = state.mobileSteps.length ? "mobile" : "backend";', page)
-        mobile_header = page[page.index('aria-label="Mobile Associate Experience"'):page.index('class="phone-frame"')]
-        self.assertIn("setOrderMode('mobile')", mobile_header)
-        self.assertIn("setOrderMode('backend')", mobile_header)
-        self.assertIn("As the phone shows it", mobile_header)
-        # Flags are numbered by the phone's steps and open the step where the simulator shows that action.
+        # The simulator plays one list, in the order the phone shows it; there is no backend-order switch.
+        self.assertIn("state.steps = (data.steps || []).map(normalizeStep);", page)
+        for gone in ("orderMode", "setOrderMode", "mobileSteps", "backendSteps", "order-mode-mobile"):
+            self.assertNotIn(gone, page)
+        # Flags are numbered by the phone's steps and open that step in the simulator.
         self.assertIn("function stepOnScreen(n)", page)
         self.assertIn("function showFlagStep(n)", page)
-        self.assertIn('(state.planFlags || {}).order === "mobile"', page)
         self.assertIn("Already done on the phone", page)
         self.assertIn("state.planFlags = data.plan_flags || null;", page)
 
@@ -1350,13 +1635,20 @@ class ShelfResetMobileContractTests(unittest.TestCase):
         self.assertIn("crop: cropOfItem(photoBay, item), box: item.box", attach)
         # A step takes only the facings of its own product; several actions for one product share them.
         self.assertIn("function facingsForStep(step, slot, at = state.stepIndex)", page)
-        self.assertIn("match.slice(0, Math.ceil(match.length / Math.max(1, step._leftHere || 1)))", page)
+        self.assertIn("match.slice(0, Math.ceil((match.length * mine) / Math.max(mine, step._leftHere || mine)))", page)
+        # Only steps that take a product off its place share its facings; a put back names the old place too.
+        left = page[page.index("const TAKE_OFF_ROLES"):page.index("function facingMatches(")]
+        self.assertIn("step._leftHere = 0;", left)
+        self.assertIn("Number(step.facings) || 1", left)
         self.assertIn('if (key === "?identify") return isUnidentifiedFacing(f) && !f.identified && !f.identifyStep;', page)
-        self.assertIn("countStepsLeftHere(state.mobileSteps);", page)
+        self.assertIn("countStepsLeftHere(state.steps);", page)
         # A facing that leaves stays as a gap with the step that took it; set-aside facings come back with their image.
         self.assertIn('takeFacings(fromS, facingsForStep(step, fromS, at), "removed", by);', step)
         self.assertIn('if (taken.length) state.heldFacings[step.id] = taken;', step)
-        self.assertIn("placeFacings(toS, heldFacingsOf(step) || [newFacing(step)]);", step)
+        self.assertIn("const back = heldFacingsOf(step) || [newFacing(step)];", step)
+        # A placement whose place is still taken does not land on the shelf; the product waits in the cart.
+        self.assertIn("const keepTarget = isBlockedStep(step);", step)
+        self.assertIn("if (!keepTarget) placeFacings(toS, back);", step)
         self.assertIn('fc.push("hole", `hole-${f.gap}`);', synth)
         # A product the before photo never showed is drawn as new stock, not as a lost image.
         self.assertIn('<b>New stock</b>', synth)
@@ -1366,31 +1658,107 @@ class ShelfResetMobileContractTests(unittest.TestCase):
         # The facing the step works on is highlighted, so every Next visibly moves the highlight.
         self.assertIn('if (marks.focusFacings.has(f.id)) fc.push("on");', synth)
 
-    def test_emulator_removes_moves_and_typed_upcs_replay_with_undo(self):
+    def test_emulator_replays_only_backend_steps_and_typed_upcs(self):
         page = (ROOT / "shelf_reset_mobile.html").read_text(encoding="utf-8")
-        # A tap selects one facing; Remove and Move act on that facing only.
-        self.assertIn("synthTap('${id}', '${escapeText(f.id)}')", page)
-        self.assertIn("function synthTap(id, facingId)", page)
-        self.assertIn("function manualRemove()", page)
-        self.assertIn("function manualMove(fromId, toId)", page)
-        self.assertIn("facingId: state.selectedFacing,", page)
-        # The bar opens on the facing of the step on screen after Next, Undo and a jump.
-        self.assertIn("function selectStepFacing()", page)
-        self.assertEqual(page.count("selectStepFacing();"), 4)
-        # A step whose product is already gone from its place says who took it.
+        # The shelf changes only through the backend steps; hand edits on the realogram are gone.
+        for gone in ("synthTap", "manualRemove", "manualMove", "commitManual", "applyManual",
+                     "state.manual", "manual-bar", "selectStepFacing", "isKeptOk"):
+            self.assertNotIn(gone, page)
+        replay = page[page.index("function replayShelfTo("):page.index("function pushHistory(")]
+        self.assertIn("for (let i = 0; i < target; i++) applyStepToShelf(state.steps[i], i);", replay)
+        # Back works after a jump too, by replaying up to the step before.
+        self.assertIn("function backStep()", page)
+        self.assertIn("else if (state.stepIndex > 0) jumpToStep(state.stepIndex - 1);", page)
+        # A step whose product is already gone from its place says which step took it.
         self.assertIn("function alreadyGoneHtml(step)", page)
         self.assertIn("${alreadyGoneHtml(step)}${done}", page)
-        # Manual actions are recorded with the step they were made before, so replay and undo keep them.
-        commit = page[page.index("function commitManual("):page.index("function setRealogramView(")]
-        self.assertIn("state.manual = [...(state.manual || []), m];", commit)
-        self.assertIn("pushHistory();", commit)
-        self.assertIn("manual: clone(state.manual || []),", page)
-        self.assertIn("state.manual = prev.manual || [];", page)
-        self.assertIn("if (m.kind === \"remove\")", page)
         # A typed UPC at the identify step is used for that step and then the step runs.
         self.assertIn("id=\"identify-upc-input\"", page)
         self.assertIn("function identifyWithUpc(id)", page)
         self.assertIn("const upc = (state.identifyUpc || {})[step.id] || step.upc;", page)
+
+    def test_walk_bar_plays_moves_with_trays_and_stops_at_problems(self):
+        page = (ROOT / "shelf_reset_mobile.html").read_text(encoding="utf-8")
+        panel = page[page.index('aria-label="Visual Planogram Map"'):page.index('id="shelf-rack-container"')]
+        for control in ('id="walk-status"', 'onclick="backStep()"', 'onclick="togglePlay()"', 'id="walk-speed"',
+                        'onclick="nextStep()"', 'onclick="nextProblem()"', 'id="walk-problem"',
+                        'id="tray-cart"', 'id="tray-removed"', 'id="tray-backroom"'):
+            self.assertIn(control, panel)
+        self.assertIn("renderWalkBar();\n      animateLastMove();", page)
+        # The trays come from the server's move records of the steps already played.
+        trays = page[page.index("function walkTrays("):page.index("function renderWalkBar(")]
+        self.assertIn('move.kind === "set_aside"', trays)
+        self.assertIn("cart.delete(move.pair_step)", trays)
+        self.assertIn("PLACING_KINDS.includes(move.kind) && blocked", trays)
+        self.assertIn("waiting: true", trays)
+        # Play stops only before a blocked placement; Next problem jumps to the next step with any problem.
+        play = page[page.index("function togglePlay("):page.index("function setPlaySpeed(")]
+        self.assertIn("if (!next || isPlaceTaken(next.move)) stopPlay();", play)
+        self.assertIn("i > state.stepIndex && step.move && (step.move.problems || []).length", page)
+        # Each played step slides a product chip from where it is picked up to where it goes; identify flips.
+        anim = page[page.index("function animateLastMove("):page.index("// Event Listeners")]
+        self.assertIn('ghost.className = "move-ghost";', anim)
+        self.assertIn('t.classList.add("flip");', anim)
+        self.assertIn("prefers-reduced-motion: reduce", anim)
+        self.assertIn("state.lastMove = step.move ? { ...step.move, slotId: step.slotId, toSlotId: step.toSlotId } : null;", page)
+
+    def test_more_details_explains_each_planogram_place_and_names_every_problem(self):
+        page = (ROOT / "shelf_reset_mobile.html").read_text(encoding="utf-8")
+        advanced = page[page.index('<details id="advanced-panel"'):page.index('aria-label="Rule flags"')]
+        self.assertIn('id="planogram-explain-body"', advanced)
+        explain = page[page.index("function renderPlanogramExplain("):page.index("function openPlanogramExplain(")]
+        for term in ("<b class=\"right\">Right</b>", "<b class=\"wrong\">Wrong</b>", "<b class=\"empty\">Empty</b>",
+                     "<b class=\"unidentified\">Unidentified</b>", "All actions played"):
+            self.assertIn(term, explain)
+        self.assertIn("<th>Place</th><th>On the shelf now</th><th>Planogram wants</th><th>Why</th>", explain)
+        why = page[page.index("function placeExplainHtml("):page.index("function renderPlanogramExplain(")]
+        self.assertIn("Two different products stand at this one place.", why)
+        stayed = page[page.index("function stayedWhy("):page.index("function placeExplainHtml(")]
+        self.assertIn("was marked OK in the before photo, so the backend sent no action for it and it stays.", stayed)
+        self.assertIn("takes some of its facings away, but no step takes this one, so it stays.", stayed)
+        self.assertIn("the backend sent no action for it, so it stays.", stayed)
+        self.assertIn("should put the planogram product ${wantName} here, but the place is still taken", why)
+        self.assertIn("No step puts the planogram product ${wantName} here.", why)
+        self.assertIn("openPlanogramExplain('${escapeText(bay)}')", page)
+        # Every problem names the step, the product, its UPC and the places it leaves and goes to.
+        subject = page[page.index("function problemSubjectHtml("):page.index("function isPlaceTaken(")]
+        self.assertIn('UPC ${escapeText(move.upc || "not known")}', subject)
+        self.assertIn("`${from} → ${to}`", subject)
+        self.assertIn("problemSubjectHtml(state.stepIndex + 1)", page)
+        self.assertIn("${problemSubjectHtml(item.step)}", page)
+        self.assertIn("⛔ Blocked at step ${at + 1}", page)
+        self.assertIn('(UPC not known)', page[page.index("function blockerSentence("):])
+
+    def test_cart_says_why_each_product_waits_and_the_reset_check_lists_what_is_left(self):
+        page = (ROOT / "shelf_reset_mobile.html").read_text(encoding="utf-8")
+        self.assertNotIn("waiting, place taken", page)
+        cart = page[page.index("function cartCountText("):page.index("function nextProblemIndex(")]
+        self.assertIn("set aside, put back later", cart)
+        self.assertIn("could not be placed", cart)
+        self.assertIn("⛔ Could not place ${c.product} at", cart)
+        self.assertIn('onclick="showFlagStep(${c.step})"', cart)
+        advanced = page[page.index('<details id="advanced-panel"'):page.index('id="planogram-explain-section"')]
+        self.assertIn('id="reset-complete-body"', advanced)
+        check = page[page.index("function renderResetComplete("):page.index("function resetReportHtml(")]
+        self.assertIn("walkTrays(state.steps.length).cart", check)
+        for heading in ('fold("What went wrong and why"', 'fold("Left in the cart"', 'fold("Places that are not right, bay by bay"'):
+            self.assertIn(heading, check)
+        self.assertIn("✓ Nothing is left in the cart.", check)
+        self.assertIn("playToEnd()", check)
+        self.assertIn('onclick="exportResetPdf()"', check)
+        self.assertIn('<details class="rs-fold">', page[page.index("function fold("):])
+        problems = page[page.index("const PROBLEM_GROUPS"):page.index("function incorrectPlaces(")]
+        for group in ("The place is freed too late", "The place has an unidentified product", "The place has a product marked OK",
+                      "The place has a product with no action", "Set aside, but never put back"):
+            self.assertIn(group, problems)
+        report = page[page.index("function resetReportHtml("):page.index("function renderPlanogramExplain(")]
+        for part in ("<h2>What was correct</h2>", "What was incorrect (${incorrect.length})", "Left in the cart (${cart.length})",
+                     "<th>Bay</th><th>Shelf</th><th>Position</th><th>Problem</th><th>On the shelf now</th><th>Should be</th><th>Why</th>",
+                     "<th>Bay</th><th>Places correct</th><th>Places in the planogram</th>", "frame.contentWindow.print()"):
+            self.assertIn(part, report)
+        self.assertIn('onclick="openResetCheck()"', page)
+        self.assertIn("Place still taken when you get there", page)
+        self.assertIn("PLANNER_GROUP_WORDS", page[page.index("function renderRuleFlags("):])
 
     def test_realogram_shows_the_bay_photo_with_product_boxes(self):
         page = (ROOT / "shelf_reset_mobile.html").read_text(encoding="utf-8")
@@ -1418,16 +1786,15 @@ class ShelfResetMobileContractTests(unittest.TestCase):
         self.assertIn('bayTab("ALL", `All bays (', rack)
         self.assertIn("Bay ${b}", rack)
         # A step change must not pin the bay while the realogram is following.
-        follow = page[page.index("function followStepBay()"):page.index("function selectStepFacing()")]
+        follow = page[page.index("function followStepBay()"):page.index("function jumpToStep(")]
         self.assertIn('state.activeBayFilter !== "STEP"', follow)
         self.assertEqual(page.count("followStepBay();"), 3)
 
     def test_page_marks_every_blocked_destination_and_reports_the_sequence(self):
         page = (ROOT / "shelf_reset_mobile.html").read_text(encoding="utf-8")
         self.assertIn('id="sequence-check"', page)
-        self.assertIn('id="order-mode-mobile"', page)
-        self.assertIn("function setOrderMode", page)
-        self.assertIn("state.mobileSteps", page)
+        self.assertIn("Where the associate gets blocked · phone order", page)
+        self.assertIn('${verdictLine("Phone order", counts)}', page)
         self.assertIn('data-type="BLOCKED"', page)
         self.assertIn("function renderSequenceCheck", page)
         self.assertIn("blockedDestinations", page)
@@ -1439,7 +1806,7 @@ class ShelfResetMobileContractTests(unittest.TestCase):
     def test_page_explains_each_block_inside_the_action_sequence(self):
         page = (ROOT / "shelf_reset_mobile.html").read_text(encoding="utf-8")
         self.assertIn("Where the associate gets blocked", page)
-        self.assertIn("Marked OK · kept", page)
+        self.assertIn("Marked OK · no action", page)
         # The phone lists three products in hand, soonest put-back first, and counts the rest.
         self.assertIn("function productsInHand", page)
         self.assertIn("next put-back at step ${nextBack.placeAt + 1}", page)
@@ -1473,4 +1840,5 @@ class ShelfResetMobileContractTests(unittest.TestCase):
         self.assertIn("Put the held item onto the shelf", page)
         self.assertIn("Bring it from the backroom and place it", page)
         self.assertIn("state.blockedSummary", page)
-        self.assertIn("hidden", page[page.index('id="view-tab-rules"') - 80:page.index('id="view-tab-rules"') + 120])
+        for gone in ('id="view-tab-rules"', 'id="rules-viewer-panel"', "fetchAndRenderRules", "switchViewMode"):
+            self.assertNotIn(gone, page)

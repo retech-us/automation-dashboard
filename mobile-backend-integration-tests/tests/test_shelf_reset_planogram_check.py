@@ -213,6 +213,50 @@ class PlanogramCheckPageTests(unittest.TestCase):
         for css in (".cmp-tile.right", ".cmp-tile.wrong", ".cmp-tile.unidentified", ".cmp-tile.empty", ".cmp-tile.extra"):
             self.assertIn(css, PAGE)
 
+    def test_places_holding_an_ok_product_no_step_touches_are_seeded_and_count_as_right(self):
+        self.assertIn('if (item.type !== "ok") return;', PAGE)
+        self.assertIn("state.slots.push({", PAGE)
+        self.assertIn("Other items (wandering, invader, missing) are not seeded.", PAGE)
+
+    def test_an_empty_place_says_why_and_is_tagged_oos_only_when_the_product_is_nowhere(self):
+        self.assertIn("function emptyReason(bay, shelf, position, slot, want)", PAGE)
+        self.assertIn("function knownUpcs()", PAGE)
+        self.assertIn('const tag = oos && kind !== "other" ? "OOS"', PAGE)
+        self.assertIn("The before photo marks this place as missing", PAGE)
+        self.assertIn("The before photo detected nothing at this place.", PAGE)
+        self.assertNotIn("Nothing stood here in the before photo.", PAGE)
+        self.assertIn('class="oos-tag"', PAGE)
+        self.assertIn("likely out of stock", PAGE)
+
+    def test_the_finished_synthetic_realogram_marks_every_place_that_differs_from_the_planogram(self):
+        self.assertIn("const finished = !!(state.backendMode && state.steps.length && state.stepIndex >= state.steps.length", PAGE)
+        self.assertIn("classes.push(`diff-${diff}`)", PAGE)
+        self.assertIn("slot: { id: `ghost|${key}`, ghost: true", PAGE)
+        for css in (".synth-tile.diff-wrong::after", ".synth-tile.diff-empty::after", ".synth-tile.diff-unidentified::after", ".diff-badge.empty", ".synth-tile.ghost .synth-in"):
+            self.assertIn(css, PAGE)
+        self.assertIn("After the reset, compared with the planogram:", PAGE)
+        self.assertIn('state.activeBayFilter = "ALL"; // the finished realogram', PAGE)
+
+    def test_a_step_also_takes_the_facings_of_its_repeated_rows_with_other_upcs(self):
+        self.assertIn("const wanted = [key.slice(4), ...(step.facing_upcs || [])];", PAGE)
+        self.assertIn("const hiddenHere = (state.mobileHidden || [])", PAGE)
+        self.assertIn("but the phone hides it", PAGE)
+
+    def test_an_empty_place_shows_the_planogram_product_picture_instead_of_blank_space(self):
+        self.assertIn("const showPlanned = finished && diff === \"empty\";", PAGE)
+        self.assertIn('class="cmp-img oos-img"', PAGE)
+        self.assertIn(".synth-tile .ghost-name", PAGE)
+
+    def test_the_action_list_is_a_drawer_with_a_floating_button_and_shows_done_now_and_left(self):
+        self.assertIn('id="action-fab"', PAGE)
+        self.assertIn(".act-list { position: fixed;", PAGE)
+        self.assertIn("state.actionListOpen", PAGE)
+        self.assertIn('<div id="action-list" class="act-list" hidden', PAGE)
+        self.assertIn("function renderActionList(forceScroll)", PAGE)
+        self.assertIn("renderActionList();", PAGE)
+        for word in ('"done" : (i === cur ? "now" : "left")', "actionListJump(${i})", "setActionListFilter('${key}')"):
+            self.assertIn(word, PAGE)
+
     def test_the_whole_task_total_appears_only_after_the_last_step(self):
         self.assertIn("if (finished) {", PAGE)
         self.assertIn("All bays done:", PAGE)
@@ -237,7 +281,7 @@ class SimplerScreenTests(unittest.TestCase):
         self.assertNotIn('"mobile map flags"', PAGE)
 
     def test_everything_else_sits_behind_one_closed_more_details_link(self):
-        self.assertIn("<summary>More details: all checks, step list and action details</summary>", PAGE)
+        self.assertIn("<summary>More details: reset result, what went wrong and why, step list</summary>", PAGE)
         self.assertNotIn("<summary>Advanced details</summary>", PAGE)
         more = PAGE[PAGE.index('<details id="advanced-panel"'):PAGE.index("</details>\n  </div>\n\n  <script>")]
         self.assertIn('id="rule-flags-body"', more)

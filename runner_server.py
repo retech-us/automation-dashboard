@@ -51,7 +51,6 @@ from core.backend_shelf_actions import (
     convert_same_bay_set_asides_to_fix_in_bay,
     mobile_display_actions,
     plan_flags,
-    present_backend_actions,
     shelf_products_from_scans,
     shelf_slots_from_backend_actions,
     validate_backend_shelf_actions,
@@ -1665,12 +1664,12 @@ def _backend_actions_payload(
     converted_count: int = 0,
     shelf_products: Optional[Dict[Tuple[str, str, str], Dict[str, str]]] = None,
     shelf_scan: Optional[Dict[str, Any]] = None,
+    plan_order: bool = False,
 ) -> Dict[str, Any]:
-    """Return the retailer rows in the order the backend sent them, plus a read-only report."""
-    actions = present_backend_actions(raw_items, shelf_products=shelf_products)
+    """The steps in the one order the associate works them, the phone's, plus a read-only report."""
     # Finished actions stay in the phone-order replay, so a completed task can still be checked.
-    mobile = mobile_display_actions(raw_items, shelf_products=shelf_products, include_handled=True)
-    validation = validate_backend_shelf_actions(raw_items, shelf_products=shelf_products)
+    mobile = mobile_display_actions(raw_items, shelf_products=shelf_products, include_handled=True, plan_order=plan_order)
+    validation = validate_backend_shelf_actions(raw_items, shelf_products=shelf_products, plan_order=plan_order)
     instance = base_url.replace("https://", "").replace("http://", "").split(".")[0]
     scan_info = dict(shelf_scan or {"status": "not_used", "scans": 0, "positions": 0})
     bay_photos = scan_info.pop("bay_photos", None) or {}
@@ -1681,14 +1680,12 @@ def _backend_actions_payload(
         "task_id": task_id,
         "instance": instance,
         "base_url": base_url,
-        "action_count": len(actions),
-        "actions": actions,
-        "steps": actions,
-        "mobile_steps": mobile["steps"],
+        "action_count": len(raw_items),
+        "steps": mobile["steps"],
         "mobile_hidden": mobile["hidden"],
-        "mobile_order": {"order": mobile["order"], "summary": mobile["summary"]},
-        "blocked_summary": {"mobile": blocked_summary(mobile["steps"]), "backend": blocked_summary(actions)},
-        "plan_flags": plan_flags(raw_items, shelf_products=shelf_products),
+        "mobile_order": {"order": mobile["order"], "summary": mobile["summary"], "phone_order": mobile["phone_order"]},
+        "blocked_summary": blocked_summary(mobile["steps"]),
+        "plan_flags": plan_flags(raw_items, shelf_products=shelf_products, plan_order=plan_order),
         "slots": shelf_slots_from_backend_actions(raw_items, shelf_products=shelf_products),
         "validation": validation,
         "sequence": validation["sequence_check"],
@@ -1779,7 +1776,7 @@ def run_shelf_reset_backend_actions(payload: Dict[str, Any]) -> Dict[str, Any]:
     converted_count = 0
     if payload.get("auto_convert_same_bay") is True:
         raw_items, converted_count = convert_same_bay_set_asides_to_fix_in_bay(raw_items)
-    msg = f"Showing {len(raw_items)} backend actions for Task #{task_id} in the order the backend returned them."
+    msg = f"Task #{task_id}: {len(raw_items)} backend actions, played in the order the phone lists them."
     if converted_count:
         msg += f" {converted_count} same-bay set-aside action(s) were converted to fix in bay because you asked for that."
 
@@ -1799,6 +1796,7 @@ def run_shelf_reset_backend_actions(payload: Dict[str, Any]) -> Dict[str, Any]:
         converted_count=converted_count,
         shelf_products=shelf_products,
         shelf_scan=shelf_scan,
+        plan_order=str(payload.get("phone_order") or "").lower() == "plan",
     )
     timings["total_s"] = round(time.time() - started, 1)
     result["timings"] = timings
@@ -6116,6 +6114,7 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
                 "instance": qs.get("instance", [None])[0],
                 "base_url": qs.get("base_url", [None])[0],
                 "auto_convert_same_bay": auto_conv,
+                "phone_order": qs.get("phone_order", [None])[0],
             })
             self._send_json(shelf_response(res), compact=True)
             return
