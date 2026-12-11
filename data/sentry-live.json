@@ -1,724 +1,87 @@
 {
-  "generated_at": "2026-12-11T15:34:15+00:00",
+  "generated_at": "2026-12-11T15:47:12+00:00",
   "org": "retech-labs",
   "source": "sentry-api",
-  "errors": [],
+  "errors": [
+    "subscription: HTTP Error 503: Service Unavailable (needs org:billing; plan caps fall back to config)",
+    "daily: HTTP Error 503: Service Unavailable",
+    "projects_period: HTTP Error 503: Service Unavailable",
+    "span_ops_30d: HTTP Error 502: Bad Gateway"
+  ],
   "billing_period": {
-    "start": "2026-11-25",
-    "end": "2026-12-24",
-    "source": "sentry-subscription"
+    "start": "2026-10-01",
+    "end": "2026-10-31",
+    "source": "config"
   },
-  "reserved": {
-    "profile_duration": 0.0,
-    "replay": 300000.0,
-    "monitor_seat": 1.0,
-    "log_byte": 5000000000.0,
-    "uptime": 1.0,
-    "profile_duration_ui": 0.0,
-    "span": 5000000.0,
-    "error": 1000000.0,
-    "attachment": 1000000000.0
-  },
-  "daily": [
-    {
-      "date": "2026-09-12",
-      "accepted": 0,
-      "quota_dropped": 30282746,
-      "dropped": 56791938
-    },
-    {
-      "date": "2026-09-13",
-      "accepted": 0,
-      "quota_dropped": 24737128,
-      "dropped": 50712613
-    },
-    {
-      "date": "2026-09-14",
-      "accepted": 0,
-      "quota_dropped": 116377715,
-      "dropped": 241659180
-    },
-    {
-      "date": "2026-09-15",
-      "accepted": 0,
-      "quota_dropped": 130766907,
-      "dropped": 251808917
-    },
-    {
-      "date": "2026-09-16",
-      "accepted": 0,
-      "quota_dropped": 139614028,
-      "dropped": 271014130
-    },
-    {
-      "date": "2026-09-17",
-      "accepted": 0,
-      "quota_dropped": 148594406,
-      "dropped": 284842564
-    },
-    {
-      "date": "2026-09-18",
-      "accepted": 0,
-      "quota_dropped": 119626046,
-      "dropped": 222534986
-    },
-    {
-      "date": "2026-09-19",
-      "accepted": 0,
-      "quota_dropped": 27784758,
-      "dropped": 52885882
-    },
-    {
-      "date": "2026-09-20",
-      "accepted": 0,
-      "quota_dropped": 23786936,
-      "dropped": 49197535
-    },
-    {
-      "date": "2026-09-21",
-      "accepted": 0,
-      "quota_dropped": 110121916,
-      "dropped": 220483540
-    },
-    {
-      "date": "2026-09-22",
-      "accepted": 0,
-      "quota_dropped": 127155605,
-      "dropped": 252374124
-    },
-    {
-      "date": "2026-09-23",
-      "accepted": 0,
-      "quota_dropped": 133484058,
-      "dropped": 262581306
-    },
-    {
-      "date": "2026-09-24",
-      "accepted": 0,
-      "quota_dropped": 135952863,
-      "dropped": 255537711
-    },
-    {
-      "date": "2026-09-25",
-      "accepted": 11496388,
-      "quota_dropped": 131008,
-      "dropped": 130272316
-    },
-    {
-      "date": "2026-09-26",
-      "accepted": 23280094,
-      "quota_dropped": 0,
-      "dropped": 43511872
-    },
-    {
-      "date": "2026-09-27",
-      "accepted": 26460530,
-      "quota_dropped": 0,
-      "dropped": 37142291
-    },
-    {
-      "date": "2026-09-28",
-      "accepted": 99597829,
-      "quota_dropped": 0,
-      "dropped": 182892176
-    },
-    {
-      "date": "2026-09-29",
-      "accepted": 129495813,
-      "quota_dropped": 8837051,
-      "dropped": 208180134
-    },
-    {
-      "date": "2026-09-30",
-      "accepted": 0,
-      "quota_dropped": 113560059,
-      "dropped": 212230657
-    },
-    {
-      "date": "2026-10-01",
-      "accepted": 0,
-      "quota_dropped": 117248645,
-      "dropped": 217552586
-    },
-    {
-      "date": "2026-10-02",
-      "accepted": 0,
-      "quota_dropped": 79909156,
-      "dropped": 149472589
-    },
-    {
-      "date": "2026-10-03",
-      "accepted": 0,
-      "quota_dropped": 24774746,
-      "dropped": 45919601
-    },
-    {
-      "date": "2026-10-04",
-      "accepted": 0,
-      "quota_dropped": 21665440,
-      "dropped": 45679736
-    },
-    {
-      "date": "2026-10-05",
-      "accepted": 0,
-      "quota_dropped": 102348464,
-      "dropped": 198141688
-    },
-    {
-      "date": "2026-10-06",
-      "accepted": 0,
-      "quota_dropped": 107445980,
-      "dropped": 202014250
-    },
-    {
-      "date": "2026-10-07",
-      "accepted": 0,
-      "quota_dropped": 120903881,
-      "dropped": 219408531
-    },
-    {
-      "date": "2026-10-08",
-      "accepted": 0,
-      "quota_dropped": 125371853,
-      "dropped": 226425931
-    },
-    {
-      "date": "2026-10-09",
-      "accepted": 0,
-      "quota_dropped": 101093392,
-      "dropped": 178198602
-    },
-    {
-      "date": "2026-10-10",
-      "accepted": 0,
-      "quota_dropped": 25892965,
-      "dropped": 48929642
-    },
-    {
-      "date": "2026-10-11",
-      "accepted": 0,
-      "quota_dropped": 24189412,
-      "dropped": 48610845
-    },
-    {
-      "date": "2026-10-12",
-      "accepted": 0,
-      "quota_dropped": 108204523,
-      "dropped": 220319111
-    },
-    {
-      "date": "2026-10-13",
-      "accepted": 0,
-      "quota_dropped": 115572440,
-      "dropped": 222161244
-    },
-    {
-      "date": "2026-10-14",
-      "accepted": 0,
-      "quota_dropped": 131856241,
-      "dropped": 247955644
-    },
-    {
-      "date": "2026-10-15",
-      "accepted": 0,
-      "quota_dropped": 136936523,
-      "dropped": 249643589
-    },
-    {
-      "date": "2026-10-16",
-      "accepted": 0,
-      "quota_dropped": 111950405,
-      "dropped": 197226499
-    },
-    {
-      "date": "2026-10-17",
-      "accepted": 0,
-      "quota_dropped": 34052553,
-      "dropped": 60133221
-    },
-    {
-      "date": "2026-10-18",
-      "accepted": 0,
-      "quota_dropped": 27666060,
-      "dropped": 51157389
-    },
-    {
-      "date": "2026-10-19",
-      "accepted": 0,
-      "quota_dropped": 100469249,
-      "dropped": 203906679
-    },
-    {
-      "date": "2026-10-20",
-      "accepted": 0,
-      "quota_dropped": 108468070,
-      "dropped": 214699517
-    },
-    {
-      "date": "2026-10-21",
-      "accepted": 0,
-      "quota_dropped": 116496480,
-      "dropped": 229152424
-    },
-    {
-      "date": "2026-10-22",
-      "accepted": 0,
-      "quota_dropped": 132459071,
-      "dropped": 250213771
-    },
-    {
-      "date": "2026-10-23",
-      "accepted": 0,
-      "quota_dropped": 107680468,
-      "dropped": 185324344
-    },
-    {
-      "date": "2026-10-24",
-      "accepted": 0,
-      "quota_dropped": 29611597,
-      "dropped": 51893692
-    },
-    {
-      "date": "2026-10-25",
-      "accepted": 4282758,
-      "quota_dropped": 58251,
-      "dropped": 40377223
-    },
-    {
-      "date": "2026-10-26",
-      "accepted": 20698001,
-      "quota_dropped": 0,
-      "dropped": 151032290
-    },
-    {
-      "date": "2026-10-27",
-      "accepted": 66531440,
-      "quota_dropped": 0,
-      "dropped": 164899645
-    },
-    {
-      "date": "2026-10-28",
-      "accepted": 134468901,
-      "quota_dropped": 0,
-      "dropped": 218793759
-    },
-    {
-      "date": "2026-10-29",
-      "accepted": 45036193,
-      "quota_dropped": 89052592,
-      "dropped": 254265221
-    },
-    {
-      "date": "2026-10-30",
-      "accepted": 0,
-      "quota_dropped": 98628520,
-      "dropped": 183433314
-    },
-    {
-      "date": "2026-10-31",
-      "accepted": 0,
-      "quota_dropped": 28974940,
-      "dropped": 55603274
-    },
-    {
-      "date": "2026-11-01",
-      "accepted": 0,
-      "quota_dropped": 23708389,
-      "dropped": 46989317
-    },
-    {
-      "date": "2026-11-02",
-      "accepted": 0,
-      "quota_dropped": 102703157,
-      "dropped": 218684569
-    },
-    {
-      "date": "2026-11-03",
-      "accepted": 0,
-      "quota_dropped": 102688668,
-      "dropped": 208903226
-    },
-    {
-      "date": "2026-11-04",
-      "accepted": 0,
-      "quota_dropped": 109877824,
-      "dropped": 222440934
-    },
-    {
-      "date": "2026-11-05",
-      "accepted": 0,
-      "quota_dropped": 116651568,
-      "dropped": 231479552
-    },
-    {
-      "date": "2026-11-06",
-      "accepted": 0,
-      "quota_dropped": 106136427,
-      "dropped": 203157421
-    },
-    {
-      "date": "2026-11-07",
-      "accepted": 0,
-      "quota_dropped": 35475736,
-      "dropped": 62602726
-    },
-    {
-      "date": "2026-11-08",
-      "accepted": 0,
-      "quota_dropped": 28284582,
-      "dropped": 52249126
-    },
-    {
-      "date": "2026-11-09",
-      "accepted": 0,
-      "quota_dropped": 103016286,
-      "dropped": 213423820
-    },
-    {
-      "date": "2026-11-10",
-      "accepted": 0,
-      "quota_dropped": 102595598,
-      "dropped": 201843371
-    },
-    {
-      "date": "2026-11-11",
-      "accepted": 0,
-      "quota_dropped": 64814913,
-      "dropped": 109819379
-    },
-    {
-      "date": "2026-11-12",
-      "accepted": 0,
-      "quota_dropped": 62360512,
-      "dropped": 107390568
-    },
-    {
-      "date": "2026-11-13",
-      "accepted": 0,
-      "quota_dropped": 58118843,
-      "dropped": 97772527
-    },
-    {
-      "date": "2026-11-14",
-      "accepted": 0,
-      "quota_dropped": 22983847,
-      "dropped": 40314224
-    },
-    {
-      "date": "2026-11-15",
-      "accepted": 0,
-      "quota_dropped": 21314670,
-      "dropped": 37746746
-    },
-    {
-      "date": "2026-11-16",
-      "accepted": 0,
-      "quota_dropped": 53503819,
-      "dropped": 85561442
-    },
-    {
-      "date": "2026-11-17",
-      "accepted": 0,
-      "quota_dropped": 46807155,
-      "dropped": 75474376
-    },
-    {
-      "date": "2026-11-18",
-      "accepted": 0,
-      "quota_dropped": 58972153,
-      "dropped": 95108950
-    },
-    {
-      "date": "2026-11-19",
-      "accepted": 0,
-      "quota_dropped": 46527027,
-      "dropped": 83416862
-    },
-    {
-      "date": "2026-11-20",
-      "accepted": 0,
-      "quota_dropped": 33257472,
-      "dropped": 64777314
-    },
-    {
-      "date": "2026-11-21",
-      "accepted": 0,
-      "quota_dropped": 13352818,
-      "dropped": 30159543
-    },
-    {
-      "date": "2026-11-22",
-      "accepted": 0,
-      "quota_dropped": 7534572,
-      "dropped": 21690533
-    },
-    {
-      "date": "2026-11-23",
-      "accepted": 0,
-      "quota_dropped": 25443812,
-      "dropped": 46981607
-    },
-    {
-      "date": "2026-11-24",
-      "accepted": 0,
-      "quota_dropped": 20282267,
-      "dropped": 40384950
-    },
-    {
-      "date": "2026-11-25",
-      "accepted": 5257131,
-      "quota_dropped": 189957,
-      "dropped": 28520521
-    },
-    {
-      "date": "2026-11-26",
-      "accepted": 3759443,
-      "quota_dropped": 0,
-      "dropped": 17300907
-    },
-    {
-      "date": "2026-11-27",
-      "accepted": 6849657,
-      "quota_dropped": 0,
-      "dropped": 25254657
-    },
-    {
-      "date": "2026-11-28",
-      "accepted": 3659004,
-      "quota_dropped": 0,
-      "dropped": 15969696
-    },
-    {
-      "date": "2026-11-29",
-      "accepted": 2126136,
-      "quota_dropped": 0,
-      "dropped": 11830895
-    },
-    {
-      "date": "2026-11-30",
-      "accepted": 16478258,
-      "quota_dropped": 0,
-      "dropped": 49883351
-    },
-    {
-      "date": "2026-12-01",
-      "accepted": 21954122,
-      "quota_dropped": 0,
-      "dropped": 62116324
-    },
-    {
-      "date": "2026-12-02",
-      "accepted": 20530490,
-      "quota_dropped": 0,
-      "dropped": 54677480
-    },
-    {
-      "date": "2026-12-03",
-      "accepted": 23435862,
-      "quota_dropped": 0,
-      "dropped": 63037785
-    },
-    {
-      "date": "2026-12-04",
-      "accepted": 15872906,
-      "quota_dropped": 0,
-      "dropped": 45055568
-    },
-    {
-      "date": "2026-12-05",
-      "accepted": 2495077,
-      "quota_dropped": 0,
-      "dropped": 13785098
-    },
-    {
-      "date": "2026-12-06",
-      "accepted": 1646534,
-      "quota_dropped": 0,
-      "dropped": 12264193
-    },
-    {
-      "date": "2026-12-07",
-      "accepted": 20685945,
-      "quota_dropped": 0,
-      "dropped": 53252293
-    },
-    {
-      "date": "2026-12-08",
-      "accepted": 23561489,
-      "quota_dropped": 0,
-      "dropped": 56421873
-    },
-    {
-      "date": "2026-12-09",
-      "accepted": 23713086,
-      "quota_dropped": 0,
-      "dropped": 57823663
-    },
-    {
-      "date": "2026-12-10",
-      "accepted": 34640059,
-      "quota_dropped": 0,
-      "dropped": 56799340
-    },
-    {
-      "date": "2026-12-11",
-      "accepted": 15755943,
-      "quota_dropped": 0,
-      "dropped": 24342057
-    }
-  ],
-  "months": [
-    {
-      "month": "2026-09",
-      "days_covered": 19,
-      "accepted_total": 290330654,
-      "quota_dropped": 1390813230,
-      "all_dropped": 3286653872
-    },
-    {
-      "month": "2026-10",
-      "days_covered": 31,
-      "accepted_total": 271017293,
-      "quota_dropped": 2328981917,
-      "all_dropped": 5032545851
-    },
-    {
-      "month": "2026-11",
-      "days_covered": 30,
-      "accepted_total": 38129629,
-      "quota_dropped": 1366602072,
-      "all_dropped": 2747133110
-    },
-    {
-      "month": "2026-12",
-      "days_covered": 11,
-      "accepted_total": 204291513,
-      "quota_dropped": 0,
-      "all_dropped": 499575674
-    }
-  ],
-  "span_drop_reasons_90d": {
-    "rate_limited/span_usage_exceeded": 5086397219,
-    "client_discard/ratelimit_backoff": 3786132719,
-    "client_discard/sample_rate": 1215357037,
-    "invalid/too_large:transaction": 1062370240,
-    "rate_limited/spike_protection": 259983983,
-    "client_discard/backpressure": 145793282,
-    "client_discard/network_error": 5088956,
-    "client_discard/send_error": 2468894,
-    "filtered/web-crawlers": 874448,
-    "client_discard/before_send": 539734,
-    "client_discard/buffer_overflow": 274208,
-    "invalid/too_large:span": 198833,
-    "filtered/filtered-transaction": 143367,
-    "client_discard/queue_overflow": 127598,
-    "client_discard/cache_overflow": 106842,
-    "invalid/invalid_transaction": 33271,
-    "client_discard/no_parent_span": 15639,
-    "filtered/legacy-browsers": 2237
-  },
+  "reserved": {},
   "period_usage": {
-    "error": 456695,
-    "log_byte": 4205526317,
-    "replay": 135479,
-    "span": 242426732,
-    "attachment": 20067177,
-    "profile_duration_ui": 286.15,
+    "log_byte": 5224407321,
+    "span": 271017293,
+    "profile_duration_ui": 40.5,
     "profile_duration": 0.0,
-    "monitor_seat": 0,
     "uptime": 0
   },
   "error_outcomes_30d": {
-    "filtered": 400,
+    "client_discard": 2946683,
+    "accepted": 819271,
     "rate_limited": 1482,
-    "client_discard": 2944965,
-    "accepted": 818873,
-    "invalid": 265
+    "invalid": 265,
+    "filtered": 400
   },
-  "projects_period": [
-    {
-      "project": "rebm",
-      "accepted": 189896628
-    },
-    {
-      "project": "rebotics-frontend",
-      "accepted": 16933790
-    },
-    {
-      "project": "hawkeye",
-      "accepted": 11557873
-    },
-    {
-      "project": "android",
-      "accepted": 10760553
-    },
-    {
-      "project": "ios",
-      "accepted": 9824720
-    },
-    {
-      "project": "race-platform",
-      "accepted": 3455548
-    },
-    {
-      "project": "fvm",
-      "accepted": 130
-    }
-  ],
   "environments_30d": [
     {
       "project": "rebm",
       "environment": "albt",
-      "stored": 168942384.0,
-      "extrapolated": 433289437.0
+      "stored": 169138907.0,
+      "extrapolated": 434005572.0
     },
     {
       "project": "rebotics-frontend",
       "environment": "production",
-      "stored": 16929470.0,
-      "extrapolated": 16929470.0
+      "stored": 16937199.0,
+      "extrapolated": 16937199.0
     },
     {
       "project": "android",
       "environment": "production",
-      "stored": 10746644.0,
-      "extrapolated": 10747809.0
+      "stored": 10761205.0,
+      "extrapolated": 10762370.0
     },
     {
       "project": "ios",
       "environment": "production",
-      "stored": 9822352.0,
-      "extrapolated": 35504861.0
+      "stored": 9837045.0,
+      "extrapolated": 35559372.0
     },
     {
       "project": "rebm",
       "environment": "krcs",
-      "stored": 8423011.0,
-      "extrapolated": 15849712.0
+      "stored": 8523224.0,
+      "extrapolated": 16019654.0
     },
     {
       "project": "hawkeye",
       "environment": "epsilon",
-      "stored": 5942360.0,
-      "extrapolated": 5942360.0
+      "stored": 5945407.0,
+      "extrapolated": 5945407.0
     },
     {
       "project": "hawkeye",
       "environment": "stgalbt",
-      "stored": 5184558.0,
-      "extrapolated": 5184558.0
+      "stored": 5187141.0,
+      "extrapolated": 5187141.0
     },
     {
       "project": "rebm",
       "environment": "harr",
-      "stored": 4792297.0,
-      "extrapolated": 6715306.0
+      "stored": 4804333.0,
+      "extrapolated": 6727342.0
     },
     {
       "project": "rebm",
       "environment": "qktp",
-      "stored": 2503119.0,
-      "extrapolated": 31618422.0
+      "stored": 2541795.0,
+      "extrapolated": 31668422.0
     },
     {
       "project": "race-platform",
@@ -729,8 +92,8 @@
     {
       "project": "rebm",
       "environment": "prgm",
-      "stored": 1705273.0,
-      "extrapolated": 1812142.0
+      "stored": 1713887.0,
+      "extrapolated": 1820756.0
     },
     {
       "project": "rebm",
@@ -741,8 +104,8 @@
     {
       "project": "race-platform",
       "environment": "dev01",
-      "stored": 1102594.0,
-      "extrapolated": 1173787.0
+      "stored": 1102788.0,
+      "extrapolated": 1173981.0
     },
     {
       "project": "rebm",
@@ -753,8 +116,8 @@
     {
       "project": "hawkeye",
       "environment": "qktp",
-      "stored": 418214.0,
-      "extrapolated": 1177200524.0
+      "stored": 418290.0,
+      "extrapolated": 1177960524.0
     },
     {
       "project": "rebm",
@@ -807,8 +170,8 @@
     {
       "project": "race-platform",
       "environment": "test02",
-      "stored": 20698.0,
-      "extrapolated": 20698.0
+      "stored": 20702.0,
+      "extrapolated": 20702.0
     },
     {
       "project": "rebm",
@@ -849,8 +212,8 @@
     {
       "project": "hawkeye",
       "environment": "sona",
-      "stored": 1428.0,
-      "extrapolated": 14280000.0
+      "stored": 1440.0,
+      "extrapolated": 14400000.0
     },
     {
       "project": "rebm",
@@ -966,36 +329,5 @@
       "stored": 108.0,
       "extrapolated": 108.0
     }
-  ],
-  "span_ops_30d": {
-    "rebm": {
-      "event.django": 123797386.0,
-      "db": 34289837.0,
-      "middleware.django": 24760940.0,
-      "http.server": 2199762.0,
-      "view.response.render": 2076671.0,
-      "view.render": 1286292.0,
-      "http.client": 867338.0,
-      "db.redis": 560252.0,
-      "http.client.stream": 65766.0,
-      "template.render": 1.0
-    },
-    "rebotics-frontend": {
-      "resource.script": 4614067.0,
-      "mark": 3295669.0,
-      "measure": 3090036.0,
-      "browser": 1505775.0,
-      "ui.angular.routing": 1414450.0,
-      "http.client": 1359850.0,
-      "navigation": 863842.0,
-      "resource.link": 172608.0,
-      "pageload": 170861.0,
-      "resource.img": 165414.0,
-      "resource.css": 137893.0,
-      "paint": 95870.0,
-      "resource.other": 22215.0,
-      "web.vitals": 3895.0,
-      "ui.long-animation-frame": 2977.0
-    }
-  }
+  ]
 }
