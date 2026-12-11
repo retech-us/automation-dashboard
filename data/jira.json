@@ -1,18 +1,18 @@
 {
   "status": "live",
-  "lastUpdated": "2026-12-11T04:37:19.312878+00:00",
+  "lastUpdated": "2026-12-11T04:49:12.630080+00:00",
   "jiraUrl": "https://retech.atlassian.net",
   "projectKey": "REB3",
   "projectName": "Rebotics 3",
   "executedJql": "project = \"REB3\" ORDER BY updated DESC",
   "summary": {
     "totalDefects": 1000,
-    "openDefects": 185,
+    "openDefects": 186,
     "blockers": 121,
-    "inProgress": 354,
-    "inQa": 64,
+    "inProgress": 355,
+    "inQa": 63,
     "resolvedThisWeek": 6,
-    "resolvedTotal": 397
+    "resolvedTotal": 396
   },
   "byPriority": {
     "Highest": 121,
@@ -22,8 +22,8 @@
     "Lowest": 0
   },
   "byComponent": {
-    "ANDR": 255,
-    "BE REBM": 224,
+    "BE REBM": 225,
+    "ANDR": 254,
     "General": 147,
     "IOS": 231,
     "FE REBM": 14,
@@ -40,16 +40,16 @@
     "SOLUTIONS": 1
   },
   "byStatus": {
+    "To  Do": 142,
+    "In Progress": 36,
     "UAT": 185,
-    "QA": 64,
     "Code Review": 24,
-    "To  Do": 141,
     "Invalid": 61,
     "PRODUCTION READY": 53,
     "Staging": 50,
     "Dev Complete": 7,
-    "Done": 336,
-    "In Progress": 35,
+    "Done": 335,
+    "QA": 63,
     "Waiting for clarification": 44
   },
   "filterOptions": {
@@ -229,6 +229,84 @@
   },
   "issues": [
     {
+      "key": "REB3-21260",
+      "summary": "[BE] Pre-populate OOS/OSA responses from previous visit",
+      "project": "Rebotics 3",
+      "projectKey": "REB3",
+      "fixVersion": "SI 2026.03.52 PRGM",
+      "isReleased": false,
+      "releaseStatus": "Unreleased",
+      "type": "Task",
+      "epic": "None",
+      "status": "To  Do",
+      "statusCategory": "new",
+      "priority": "Medium",
+      "component": "BE REBM",
+      "assignee": "Sourabh Yadav",
+      "assigneeAvatar": "https://secure.gravatar.com/avatar/1992b54c65168d62b06676d8fba9defa?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FSY-1.png",
+      "tester": "Ashok Pilli",
+      "reporter": "Ashok Pilli",
+      "created": "2026-11-18T05:25:15.628-0800",
+      "updated": "2026-12-10T20:43:55.536-0800",
+      "ageDays": 22,
+      "staleDays": 0,
+      "labels": [],
+      "url": "https://retech.atlassian.net/browse/REB3-21260"
+    },
+    {
+      "key": "REB3-21391",
+      "summary": "[BE]Duplicate Actions Generated for Same Item (Increase Facing + Move to Bay)",
+      "project": "Rebotics 3",
+      "projectKey": "REB3",
+      "fixVersion": "SI 2026.03.51 IR HF ALBT_KRCS_HARR",
+      "isReleased": false,
+      "releaseStatus": "Unreleased",
+      "type": "Bug",
+      "epic": "None",
+      "status": "In Progress",
+      "statusCategory": "indeterminate",
+      "priority": "High",
+      "component": "BE REBM",
+      "assignee": "Naveen Satyarthi",
+      "assigneeAvatar": "https://secure.gravatar.com/avatar/69db3c1a96c77121c120be6b598ab9d5?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FNS-0.png",
+      "tester": "Rohan Patil",
+      "reporter": "Rohan Patil",
+      "created": "2026-12-10T02:35:36.239-0800",
+      "updated": "2026-12-10T20:43:31.928-0800",
+      "ageDays": 0,
+      "staleDays": 0,
+      "labels": [],
+      "url": "https://retech.atlassian.net/browse/REB3-21391"
+    },
+    {
+      "key": "REB3-21401",
+      "summary": "[BE REBM] FieldError: Cannot resolve keyword 'column_name' into field. Choices are: additional_fields, brand, brand_id, category, category_id, code, created_at, custom_id, deactivated_flag, deleted, department, department_id, description, dimension_unit, ",
+      "project": "Rebotics 3",
+      "projectKey": "REB3",
+      "fixVersion": "SI 2026.03.52 PRGM",
+      "isReleased": false,
+      "releaseStatus": "Unreleased",
+      "type": "Bug",
+      "epic": "None",
+      "status": "To  Do",
+      "statusCategory": "new",
+      "priority": "High",
+      "component": "BE REBM",
+      "assignee": "Sourabh Yadav",
+      "assigneeAvatar": "https://secure.gravatar.com/avatar/1992b54c65168d62b06676d8fba9defa?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FSY-1.png",
+      "tester": "Gautam Chakraborty",
+      "reporter": "Gautam Chakraborty",
+      "created": "2026-12-10T20:37:49.776-0800",
+      "updated": "2026-12-10T20:38:33.768-0800",
+      "ageDays": 0,
+      "staleDays": 0,
+      "labels": [
+        "Backend",
+        "REBM"
+      ],
+      "url": "https://retech.atlassian.net/browse/REB3-21401"
+    },
+    {
       "key": "REB3-21384",
       "summary": "Include facing actions in Remove and Move counts for Pre Photo and Post Photo",
       "project": "Rebotics 3",
@@ -254,31 +332,6 @@
         "Android"
       ],
       "url": "https://retech.atlassian.net/browse/REB3-21384"
-    },
-    {
-      "key": "REB3-21260",
-      "summary": "[BE] Pre-populate OOS/OSA responses from previous visit",
-      "project": "Rebotics 3",
-      "projectKey": "REB3",
-      "fixVersion": "SI 2026.03.52 PRGM",
-      "isReleased": false,
-      "releaseStatus": "Unreleased",
-      "type": "Task",
-      "epic": "None",
-      "status": "QA",
-      "statusCategory": "indeterminate",
-      "priority": "Medium",
-      "component": "BE REBM",
-      "assignee": "Sourabh Yadav",
-      "assigneeAvatar": "https://secure.gravatar.com/avatar/1992b54c65168d62b06676d8fba9defa?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FSY-1.png",
-      "tester": "Ashok Pilli",
-      "reporter": "Ashok Pilli",
-      "created": "2026-11-18T05:25:15.628-0800",
-      "updated": "2026-12-10T19:24:23.720-0800",
-      "ageDays": 22,
-      "staleDays": 0,
-      "labels": [],
-      "url": "https://retech.atlassian.net/browse/REB3-21260"
     },
     {
       "key": "REB3-20536",
@@ -691,31 +744,6 @@
       "staleDays": 0,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-21393"
-    },
-    {
-      "key": "REB3-21391",
-      "summary": "[BE]Duplicate Actions Generated for Same Item (Increase Facing + Move to Bay)",
-      "project": "Rebotics 3",
-      "projectKey": "REB3",
-      "fixVersion": "SI 2026.03.51 IR HF ALBT_KRCS_HARR",
-      "isReleased": false,
-      "releaseStatus": "Unreleased",
-      "type": "Bug",
-      "epic": "None",
-      "status": "To  Do",
-      "statusCategory": "new",
-      "priority": "High",
-      "component": "BE REBM",
-      "assignee": "Raghav Galhotra",
-      "assigneeAvatar": "https://secure.gravatar.com/avatar/3d9d38d1b14302157c3417a9bbf53cf6?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FRG-4.png",
-      "tester": "Rohan Patil",
-      "reporter": "Rohan Patil",
-      "created": "2026-12-10T02:35:36.239-0800",
-      "updated": "2026-12-10T04:04:26.436-0800",
-      "ageDays": 0,
-      "staleDays": 0,
-      "labels": [],
-      "url": "https://retech.atlassian.net/browse/REB3-21391"
     },
     {
       "key": "REB3-21372",
@@ -4699,7 +4727,7 @@
       "reporter": "Rohan Patil",
       "created": "2026-11-18T20:44:15.979-0800",
       "updated": "2026-12-02T00:21:20.372-0800",
-      "ageDays": 21,
+      "ageDays": 22,
       "staleDays": 8,
       "labels": [
         "ANDR"
@@ -7528,7 +7556,7 @@
       "reporter": "Swati Goel",
       "created": "2026-11-04T20:46:24.252-0800",
       "updated": "2026-11-26T03:02:30.521-0800",
-      "ageDays": 35,
+      "ageDays": 36,
       "staleDays": 14,
       "labels": [
         "Mobile"
@@ -10394,7 +10422,7 @@
       "created": "2026-11-12T07:18:02.961-0800",
       "updated": "2026-11-15T20:39:37.678-0800",
       "ageDays": 28,
-      "staleDays": 24,
+      "staleDays": 25,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-21233"
     },
@@ -12172,7 +12200,7 @@
       "created": "2026-08-25T00:48:19.545-0700",
       "updated": "2026-11-12T20:46:40.654-0800",
       "ageDays": 107,
-      "staleDays": 27,
+      "staleDays": 28,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-20456"
     },
@@ -15627,7 +15655,7 @@
       "reporter": "Rohan Patil",
       "created": "2026-10-27T21:47:44.500-0700",
       "updated": "2026-11-10T23:32:02.976-0800",
-      "ageDays": 43,
+      "ageDays": 44,
       "staleDays": 29,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-21101"
@@ -22837,7 +22865,7 @@
       "reporter": "Shrey Jain",
       "created": "2026-06-24T21:45:11.871-0700",
       "updated": "2026-10-28T23:15:39.194-0700",
-      "ageDays": 168,
+      "ageDays": 169,
       "staleDays": 42,
       "labels": [
         "SHIELD"
@@ -26949,34 +26977,6 @@
         "PRGM"
       ],
       "url": "https://retech.atlassian.net/browse/REB3-20909"
-    },
-    {
-      "key": "REB3-20893",
-      "summary": "[PRGM][ANDR] Survey Status Indicators: Abnormal Behavior",
-      "project": "Rebotics 3",
-      "projectKey": "REB3",
-      "fixVersion": "SI 2026.03.41 PRGM",
-      "isReleased": true,
-      "releaseStatus": "Released",
-      "type": "Task",
-      "epic": "None",
-      "status": "Done",
-      "statusCategory": "done",
-      "priority": "High",
-      "component": "ANDR",
-      "assignee": "Gaurav Tripathi",
-      "assigneeAvatar": "https://secure.gravatar.com/avatar/990b4383c9588e551be49750a65e7215?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FGT-5.png",
-      "tester": "Gaurav Tripathi",
-      "reporter": "Gaurav Tripathi",
-      "created": "2026-10-06T08:08:22.786-0700",
-      "updated": "2026-10-13T23:49:45.898-0700",
-      "ageDays": 65,
-      "staleDays": 57,
-      "labels": [
-        "Android",
-        "PRGM"
-      ],
-      "url": "https://retech.atlassian.net/browse/REB3-20893"
     }
   ]
 }
