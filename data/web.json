@@ -5,17 +5,17 @@
   "repository": "retech-us/retech-web-automation",
   "status": "active",
   "suite": "regression",
-  "finishedAt": "2026-12-15T07:04:08Z",
-  "durationMs": 12897225,
+  "finishedAt": "2026-12-16T07:02:35Z",
+  "durationMs": 13229338,
   "summary": {
     "total": 112,
-    "passed": 61,
-    "failed": 5,
-    "broken": 36,
-    "skipped": 10
+    "passed": 62,
+    "failed": 3,
+    "broken": 37,
+    "skipped": 9
   },
   "reportUrl": "https://retech-us.github.io/retech-web-automation/",
-  "ciRunUrl": "https://github.com/retech-us/retech-web-automation/actions/runs/49455026064",
+  "ciRunUrl": "https://github.com/retech-us/retech-web-automation/actions/runs/49709035282",
   "topFailures": [
     {
       "name": "Input UPC action by subuser, submit train transaction approved by superuser and verify history tab",
@@ -37,16 +37,16 @@
       "name": "Submit PLUNF action by subuser, approved by superuser and verify history tab",
       "fullName": "src/test/resources/features/ApprovalAi.feature:59",
       "status": "broken",
-      "category": "timeout",
-      "reason": "Operation timed out in 'src/test/resources/features/ApprovalAi.feature:59'",
+      "category": "locator",
+      "reason": "UI element not found or not interactable in 'src/test/resources/features/ApprovalAi.feature:59': Element could not be found or healed after attempts. Screen=ApprovalAiPageObject Purpose=AI PLUNF Tab",
       "feature": "Verify Approval AI tab Products approvals"
     },
     {
       "name": "Submit PLUNF action by subuser, rejected by superuser and verify history tab",
       "fullName": "src/test/resources/features/ApprovalAi.feature:73",
       "status": "broken",
-      "category": "locator",
-      "reason": "UI element not found or not interactable in 'src/test/resources/features/ApprovalAi.feature:73': Element could not be found or healed after attempts. Screen=ApprovalAiPageObject Purpose=AI PLUNF Tab",
+      "category": "timeout",
+      "reason": "Operation timed out in 'src/test/resources/features/ApprovalAi.feature:73'",
       "feature": "Verify Approval AI tab Products approvals"
     },
     {
@@ -60,17 +60,17 @@
     {
       "name": "Submit correction action by subuser, rejected by superuser and verify history tab",
       "fullName": "src/test/resources/features/ApprovalAi.feature:157",
-      "status": "broken",
-      "category": "timeout",
-      "reason": "Operation timed out in 'src/test/resources/features/ApprovalAi.feature:157'",
+      "status": "failed",
+      "category": "assertion",
+      "reason": "Assertion failed in 'src/test/resources/features/ApprovalAi.feature:157': After correction, product UPC should match candidate UPC expected [050000040605] but found [050000426942]",
       "feature": "Verify Approval AI tab Products approvals"
     },
     {
       "name": "Submit correction action by subuser, train by superuser and verify history tab",
       "fullName": "src/test/resources/features/ApprovalAi.feature:143",
-      "status": "failed",
-      "category": "environment",
-      "reason": "Environment/infrastructure issue during 'src/test/resources/features/ApprovalAi.feature:143': After correction, product UPC should match candidate UPC expected [050000503896] but found [000000123457]",
+      "status": "broken",
+      "category": "timeout",
+      "reason": "Operation timed out in 'src/test/resources/features/ApprovalAi.feature:143': Expected condition failed: waiting for com.retech.web.pageObject.ScanDetailsPageObject$$Lambda/0x00007297139cece0@7522264d (tried for 30 second(s) with 300 milliseconds interval)",
       "feature": "Verify Approval AI tab Products approvals"
     },
     {
@@ -93,33 +93,32 @@
       "name": "Submit exception action by subuser, rejected by superuser and verify history tab",
       "fullName": "src/test/resources/features/ApprovalAi.feature:45",
       "status": "broken",
-      "category": "locator",
-      "reason": "UI element not found or not interactable in 'src/test/resources/features/ApprovalAi.feature:45': Element could not be found or healed after attempts. Screen=ApprovalAiPageObject Purpose=AI Exception Tab",
+      "category": "timeout",
+      "reason": "Operation timed out in 'src/test/resources/features/ApprovalAi.feature:45'",
       "feature": "Verify Approval AI tab Products approvals"
     }
   ],
   "failureCategories": {
     "login": 3,
-    "locator": 9,
-    "timeout": 7,
-    "data": 3,
-    "environment": 1,
-    "assertion": 4,
-    "unknown": 14
+    "locator": 8,
+    "timeout": 8,
+    "data": 5,
+    "assertion": 3,
+    "unknown": 13
   },
   "dataSource": "allure-report",
   "reportName": "Allure Report - parallel-tests",
   "counts": {
     "total": 112,
-    "passed": 61,
-    "review": 41,
-    "skipped": 10
+    "passed": 62,
+    "review": 40,
+    "skipped": 9
   },
   "historyTrend": [
     {
-      "passPct": 54.5,
+      "passPct": 55.4,
       "total": 112,
-      "failed": 41
+      "failed": 40
     },
     {
       "passPct": 35.1,
@@ -152,6 +151,6 @@
       "status": "failure"
     }
   ],
-  "runId": "49455026064",
-  "runNumber": 1112
+  "runId": "49709035282",
+  "runNumber": 1113
 }
