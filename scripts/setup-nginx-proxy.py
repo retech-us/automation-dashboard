@@ -12,6 +12,8 @@ from pathlib import Path
 PROXY_BLOCK = """
     # Forward /api/ calls to Python runner_server on port 8085
     location /api/ {
+        # Excel exports post every action row with its image URLs; nginx's 1 MB default rejects them with 413.
+        client_max_body_size 25m;
         proxy_pass http://127.0.0.1:8085;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
