@@ -35,7 +35,9 @@ class TaskListDateFilterTests(unittest.TestCase):
             return _FakeResponse({"results": []})
 
         handler = runner_server.ReboticsRunnerHandler.__new__(runner_server.ReboticsRunnerHandler)
-        with patch.object(runner_server, "signed_in_backend", return_value=("https://albtqa.rebotics.net", "token")), \
+        runner_server.TASK_LOAD_JOBS.clear()
+        with patch.object(runner_server, "TASK_LOAD_START", lambda work: work()), \
+             patch.object(runner_server, "signed_in_backend", return_value=("https://albtqa.rebotics.net", "token")), \
              patch.object(runner_server, "intelligent_reset_type_id", return_value="35"), \
              patch.object(runner_server, "cache_lookup", return_value=None), \
              patch.object(runner_server, "cache_store", lambda *a, **k: None), \

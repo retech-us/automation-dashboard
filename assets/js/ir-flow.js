@@ -1086,41 +1086,64 @@
     });
   }
 
-  async function loadTaskCatalog(instance, preferredTaskId) {
+  // Each load gets a sequence number. A newer load (new instance, range or Load click) stops the polls of an older one.
+  let catalogLoadSeq = 0;
+  let catalogPollTimer = null;
+  const CATALOG_POLL_MS = 2500;
+
+  // Shows tasks as the server reads them. While the server is still reading, the list is polled
+  // every few seconds; a poll (pollSeq set) updates the list but keeps the task the user picked.
+  async function loadTaskCatalog(instance, preferredTaskId, pollSeq) {
     const inst = instance || getSelectedInstance();
     const dropdown = byId('ir-task-dropdown');
     const datalist = byId('ir-task-catalog-list');
     if (!dropdown && !datalist) return;
 
-    catalogTasks = [];
-    catalogStatusNote = '';
-    unfilteredCatalogNote = '';
-    selectedCatalogTaskId = '';
-    selectedPerformerKey = '';
-    const performerSelect = byId('ir-performer-picker');
-    if (performerSelect) {
-      performerSelect.disabled = true;
-      performerSelect.value = '';
+    const isPoll = pollSeq !== undefined;
+    if (isPoll && pollSeq !== catalogLoadSeq) return;
+    const seq = isPoll ? pollSeq : ++catalogLoadSeq;
+    if (catalogPollTimer) {
+      clearTimeout(catalogPollTimer);
+      catalogPollTimer = null;
     }
     const search = byId('ir-task-search');
-    if (search) search.value = '';
-    setTaskListOpen(false);
+    if (!isPoll) {
+      catalogTasks = [];
+      catalogStatusNote = '';
+      unfilteredCatalogNote = '';
+      selectedCatalogTaskId = '';
+      selectedPerformerKey = '';
+      const performerSelect = byId('ir-performer-picker');
+      if (performerSelect) {
+        performerSelect.disabled = true;
+        performerSelect.value = '';
+      }
+      if (search) search.value = '';
+      setTaskListOpen(false);
+    }
     const rangeQuery = recentRangeQuery();
     if (!rangeQuery) {
-      setTaskFieldState('Fix the date range to load tasks', false);
-      setText('ir-recent-task-status', recentRangeProblem());
+      if (!isPoll) {
+        setTaskFieldState('Fix the date range to load tasks', false);
+        setText('ir-recent-task-status', recentRangeProblem());
+      }
       return;
     }
-    setTaskFieldState('Loading recent Intelligent Reset tasks…', false);
-    setText('ir-recent-task-status', `Loading tasks performed ${recentRangeDescription()}…`);
+    if (!isPoll) {
+      setTaskFieldState('Loading recent Intelligent Reset tasks…', false);
+      setText('ir-recent-task-status', `Loading tasks performed ${recentRangeDescription()}…`);
+    }
 
     setGlobalProgressBar(true);
+    let stillLoading = false;
     try {
       const historyUrl = `/api/runner/ir_history?instance=${encodeURIComponent(inst)}&${rangeQuery}&status=in_progress,completed,incomplete`;
       const res = await fetch(historyUrl, { cache: 'no-store' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       if (data.status !== 'success') throw new Error(data.message || 'Task list unavailable');
+      if (seq !== catalogLoadSeq) return;
+      stillLoading = Boolean(data.loading);
       const rawTasks = Array.isArray(data.tasks) ? data.tasks : [];
       const seenTaskIds = new Set();
       const uniqueTasks = [];
@@ -1153,7 +1176,7 @@
       setTaskFieldState(
         catalogTasks.length
           ? 'Type to search by task ID, store, date, title, performer, or status'
-          : (data.remote_error ? 'Recent tasks unavailable' : 'No recent Intelligent Reset tasks found'),
+          : (stillLoading ? 'Loading recent Intelligent Reset tasks…' : (data.remote_error ? 'Recent tasks unavailable' : 'No recent Intelligent Reset tasks found')),
         catalogTasks.length > 0,
       );
 
@@ -1167,6 +1190,10 @@
         });
       }
 
+      if (stillLoading) {
+        catalogPollTimer = setTimeout(() => loadTaskCatalog(inst, preferredTaskId, seq), CATALOG_POLL_MS);
+      }
+
       const defaultTaskId = inst === 'krcs' ? '42288818' : '9063802';
       const wanted = String(preferredTaskId || defaultTaskId);
       const visible = visibleCatalogTasks();
@@ -1174,7 +1201,7 @@
         || visible.find((task) => String(task.task_id) === defaultTaskId)
         || visible.find((task) => (task.status || '').toLowerCase() === 'completed')
         || visible[0];
-      unfilteredCatalogNote = [
+      unfilteredCatalogNote = stillLoading ? `Loading tasks performed ${recentRangeDescription()}… ${catalogTasks.length} found so far; more are still loading in the background.` : [
         data.host_note,
         catalogTasks.length
           ? `${catalogTasks.length} recent Intelligent Reset task${catalogTasks.length === 1 ? '' : 's'} found.`
@@ -1183,7 +1210,9 @@
       ].filter(Boolean).join(' ');
       catalogStatusNote = unfilteredCatalogNote;
       setText('ir-recent-task-status', catalogStatusNote);
-      if (selected) {
+      // During a poll the task the user picked stays selected; the list just grows.
+      const keepSelection = isPoll && Boolean(selectedCatalogTaskId);
+      if (selected && !keepSelection) {
         selectedCatalogTaskId = String(selected.task_id);
         if (search) search.value = taskOptionLabel(selected);
         const input = byId('ir-simple-task-input');
@@ -1192,11 +1221,13 @@
         if (currentLoadedId !== String(selected.task_id)) {
           await loadTask(selected.task_id, inst);
         }
-      } else {
+      } else if (!keepSelection && !stillLoading) {
         renderNoSelectedTask(data.remote_error || 'No recently performed Intelligent Reset tasks were found for this instance.');
       }
       if (data.auth_required) {
         setCatalogBanner({ auth: true, message: data.remote_error }, inst);
+      } else if (stillLoading) {
+        // The banner waits until the read finishes.
       } else if (data.remote_error) {
         setCatalogBanner({ auth: false, title: 'Task list may be incomplete', message: data.remote_error }, inst);
       } else {
@@ -1204,13 +1235,19 @@
       }
     } catch (e) {
       console.warn('Could not load task catalog', e);
+      if (isPoll) {
+        // Keep the tasks already listed; the user can press Load again.
+        stillLoading = false;
+        setText('ir-recent-task-status', 'Recent tasks stopped loading. Try Load again.');
+        return;
+      }
       catalogTasks = [];
       setTaskFieldState('Could not load recent tasks', false);
       setText('ir-recent-task-status', 'Recent tasks could not be loaded. Try Load again.');
       renderNoSelectedTask('Recent tasks could not be loaded. Try Load again.');
       setCatalogBanner({ auth: false, title: 'Recent tasks could not be loaded', message: 'The task list request failed. Try Load again.' }, inst);
     } finally {
-      setGlobalProgressBar(false);
+      if (!stillLoading && seq === catalogLoadSeq) setGlobalProgressBar(false);
     }
   }
 

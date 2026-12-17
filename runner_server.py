@@ -1138,6 +1138,11 @@ TASK_LIST_TIMEOUT_SECONDS = 20
 TASK_CACHE_TTL_SECONDS = 1800
 # (instance, from, to) -> (fetched_at, entries); lets filter changes re-run with no network.
 TASK_LIST_CACHE: Dict[Any, Any] = {}
+# Task lists still being read in the background, keyed like TASK_LIST_CACHE.
+TASK_LOAD_JOBS: Dict[Any, Dict[str, Any]] = {}
+TASK_LOAD_LOCK = threading.Lock()
+# Starts a background read. Tests swap in a synchronous runner.
+TASK_LOAD_START = lambda work: threading.Thread(target=work, daemon=True).start()
 # (instance, task_id) -> (fetched_at, task_flow_dict)
 TASK_FLOW_CACHE: Dict[Tuple[str, int], Tuple[float, Dict[str, Any]]] = {}
 # (base_url, task_id) -> scan metadata {pre_photo_scan_id, post_photo_scan_id, digital_shelf_scan_url, post_digital_shelf_scan_url}
@@ -3326,8 +3331,11 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
         instance: str,
         range_info: Dict[str, str],
         task_type: Optional[str] = None,
-    ) -> Tuple[List[Dict[str, Any]], Optional[str], Optional[str]]:
-        """Read instance tasks covering a date window, or explain why we cannot."""
+    ) -> Tuple[List[Dict[str, Any]], Optional[str], Optional[str], bool]:
+        """Return the tasks read so far for a date window, the message, the host note, and whether reading is still going on.
+
+        The first call starts a background read; later calls (the page polls while it runs) return what has arrived.
+        """
         resolved_url, token = signed_in_backend(base_url, INSTANCE_TOKENS)
         host_note = None
         if resolved_url != base_url and token:
@@ -3337,7 +3345,7 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
             return [], (
                 f"Not signed in to {instance}. Enter your {instance} username and password "
                 "to load recently performed Intelligent Reset tasks."
-            ), host_note
+            ), host_note, False
 
         # A missing type id makes the retailer scan every task and time out.
         if task_type and str(task_type).strip().isdigit():
@@ -3358,12 +3366,12 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
                 detail = " The task-type list could not be read from this instance" + (f" ({why})." if why else ".")
             return [], (
                 f"{instance} has no known Intelligent Reset task type, so recent tasks cannot be listed.{detail}"
-            ), host_note
+            ), host_note, False
 
         cache_key = (instance, range_info["from"], range_info["to"], effective_type, base_url)
         cached = cache_lookup(TASK_LIST_CACHE, cache_key, time.time(), TASK_CACHE_TTL_SECONDS)
         if cached is not None:
-            return cached, None, host_note
+            return cached, None, host_note, False
 
         headers = {"Authorization": f"Token {token}", "Accept": "application/json"}
 
@@ -3395,63 +3403,88 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
             rows = rows if isinstance(rows, list) else []
             return normalize_instance_tasks(payload, instance), len(rows), None
 
-        collected: List[Dict[str, Any]] = []
-        scanned = 0
-        reached_start_of_range = False
-        first_error: Optional[str] = None
-        offset = 0
+        def dedupe_entries(entries: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+            seen_tids: set = set()
+            unique: List[Dict[str, Any]] = []
+            for entry in entries:
+                tid = str(entry.get("task_id") or "").strip()
+                if not tid or tid in seen_tids:
+                    continue
+                seen_tids.add(tid)
+                unique.append(entry)
+            return unique
 
-        # Pages are walked newest-first until the rows predate the window
-        while offset < TASK_PAGE_SIZE * TASK_PAGE_LIMIT and not reached_start_of_range:
-            offsets = [offset + step * TASK_PAGE_SIZE for step in range(TASK_PARALLEL_PAGES)]
-            with ThreadPoolExecutor(max_workers=TASK_PARALLEL_PAGES) as pool:
-                results = list(pool.map(fetch_page, offsets))
+        def load_window(job: Dict[str, Any]) -> None:
+            """Read the window page by page. Each page joins the job as soon as it arrives."""
+            offset = 0
+            while offset < TASK_PAGE_SIZE * TASK_PAGE_LIMIT and not job["paging_done"]:
+                offsets = [offset + step * TASK_PAGE_SIZE for step in range(TASK_PARALLEL_PAGES)]
+                with ThreadPoolExecutor(max_workers=TASK_PARALLEL_PAGES) as pool:
+                    results = list(pool.map(fetch_page, offsets))
+                with TASK_LOAD_LOCK:
+                    for entries, row_count, error in results:
+                        if error:
+                            job["error"] = job["error"] or error
+                            job["paging_done"] = True
+                            break
+                        job["scanned"] += row_count
+                        job["tasks"].extend(entries)
+                        # A short page is the end of the window: the backend filters by from_date/to_date.
+                        if row_count < TASK_PAGE_SIZE:
+                            job["paging_done"] = True
+                            break
+                offset += TASK_PAGE_SIZE * TASK_PARALLEL_PAGES
 
-            for entries, row_count, error in results:
-                if error:
-                    first_error = first_error or error
-                    reached_start_of_range = True
-                    break
-                scanned += row_count
-                collected.extend(entries)
-                # The backend filters by from_date/to_date, so a short page is the end of the window.
-                if row_count < TASK_PAGE_SIZE:
-                    reached_start_of_range = True
-                    break
-            offset += TASK_PAGE_SIZE * TASK_PARALLEL_PAGES
+            with TASK_LOAD_LOCK:
+                if not job["error"] and not job["paging_done"]:
+                    job["note"] = (
+                        f"Only the {job['scanned']} most recent tasks on {instance} were scanned, so older "
+                        "tasks in this range may be missing. Narrow the date range for a complete list."
+                    )
+                job["done"] = True
+                if not job["error"]:
+                    cache_store(TASK_LIST_CACHE, cache_key, time.time(), dedupe_entries(job["tasks"]))
+                    if TASK_LOAD_JOBS.get(cache_key) is job:
+                        del TASK_LOAD_JOBS[cache_key]
+                # A failed read stays registered, so the next Load starts it again.
 
-        # Guarantee no duplicate task_ids from overlapping parallel page windows
-        seen_tids: set = set()
-        deduped_collected: List[Dict[str, Any]] = []
-        for entry in collected:
-            tid = str(entry.get("task_id") or "").strip()
-            if not tid or tid in seen_tids:
-                continue
-            seen_tids.add(tid)
-            deduped_collected.append(entry)
-        collected = deduped_collected
+        def job_view(job: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], Optional[str], bool]:
+            with TASK_LOAD_LOCK:
+                tasks = dedupe_entries(list(job["tasks"]))
+                done = job["done"]
+                error = job["error"]
+                scanned = job["scanned"]
+                note = job["note"]
+            if not done:
+                return tasks, None, True
+            if error == "SESSION_EXPIRED":
+                return tasks, (
+                    f"Your saved sign-in for {instance} has expired. "
+                    "Enter your username and password again to reload."
+                ), False
+            if error:
+                if not tasks:
+                    return [], f"Could not read tasks from {instance}: {error}", False
+                return tasks, (
+                    f"{instance} stopped responding partway through, so this list may be incomplete "
+                    f"({scanned} tasks read). Try Load again. Details: {error}"
+                ), False
+            return tasks, note, False
 
-        if first_error == "SESSION_EXPIRED":
-            return collected, (
-                f"Your saved sign-in for {instance} has expired. "
-                "Enter your username and password again to reload."
-            ), host_note
-        if first_error:
-            if not collected:
-                return [], f"Could not read tasks from {instance}: {first_error}", host_note
-            return collected, (
-                f"{instance} stopped responding partway through, so this list may be incomplete "
-                f"({scanned} tasks read). Try Load again. Details: {first_error}"
-            ), host_note
-
-        note = None
-        if not reached_start_of_range:
-            note = (
-                f"Only the {scanned} most recent tasks on {instance} were scanned, so older "
-                "tasks in this range may be missing. Narrow the date range for a complete list."
-            )
-        cache_store(TASK_LIST_CACHE, cache_key, time.time(), collected)
-        return collected, note, host_note
+        start_job: Optional[Dict[str, Any]] = None
+        with TASK_LOAD_LOCK:
+            job = TASK_LOAD_JOBS.get(cache_key)
+            if job is None or (job["done"] and job["error"]):
+                job = {
+                    "tasks": [], "scanned": 0, "paging_done": False,
+                    "done": False, "error": None, "note": None,
+                }
+                TASK_LOAD_JOBS[cache_key] = job
+                start_job = job
+        if start_job is not None:
+            TASK_LOAD_START(lambda: load_window(start_job))
+        tasks, message, loading = job_view(job)
+        return tasks, message, host_note, loading
 
     def _handle_ir_history(self, query: Dict[str, List[str]]) -> Dict[str, Any]:
         def first(name: str, default: Optional[str] = None) -> Optional[str]:
@@ -3493,7 +3526,7 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
             return filter_entries(entries, instance, range_info["from"], range_info["to"])
 
         stored = load_history(IR_HISTORY_FILE)
-        remote, remote_error, host_note = self._fetch_instance_tasks(base_url, instance, range_info, task_type=task_type)
+        remote, remote_error, host_note, loading = self._fetch_instance_tasks(base_url, instance, range_info, task_type=task_type)
         _, signed_token = signed_in_backend(base_url, INSTANCE_TOKENS)
         history_view = build_history_view(
             apply_filters(stored),
@@ -3509,6 +3542,7 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
             "status": "success",
             "signed_in": bool(signed_token),
             "auth_required": not signed_token,
+            "loading": loading,
             "host_note": host_note,
             "filters": {"type": task_type, "statuses": statuses, "title": title},
             **history_view,

@@ -14,7 +14,7 @@ class IrHistoryAuthFlagTests(unittest.TestCase):
     def _history(self, remote_error, signed_token):
         handler = runner_server.ReboticsRunnerHandler.__new__(runner_server.ReboticsRunnerHandler)
         with patch.object(runner_server, "signed_in_backend", return_value=("https://albtqa.rebotics.net", signed_token)), \
-             patch.object(runner_server.ReboticsRunnerHandler, "_fetch_instance_tasks", return_value=([], remote_error, None)), \
+             patch.object(runner_server.ReboticsRunnerHandler, "_fetch_instance_tasks", return_value=([], remote_error, None, False)), \
              patch.object(runner_server, "load_history", return_value=[]):
             return handler._handle_ir_history({"instance": ["albtqa"], "range": ["7d"]})
 
