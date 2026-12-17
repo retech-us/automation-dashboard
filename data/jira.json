@@ -1,16 +1,16 @@
 {
   "status": "live",
-  "lastUpdated": "2026-12-17T11:38:16.423126+00:00",
+  "lastUpdated": "2026-12-17T11:46:39.835422+00:00",
   "jiraUrl": "https://retech.atlassian.net",
   "projectKey": "REB3",
   "projectName": "Rebotics 3",
   "executedJql": "project = \"REB3\" ORDER BY updated DESC",
   "summary": {
     "totalDefects": 1000,
-    "openDefects": 173,
+    "openDefects": 172,
     "blockers": 117,
-    "inProgress": 387,
-    "inQa": 62,
+    "inProgress": 390,
+    "inQa": 60,
     "resolvedThisWeek": 8,
     "resolvedTotal": 378
   },
@@ -22,11 +22,11 @@
     "Lowest": 0
   },
   "byComponent": {
+    "ANDR": 256,
     "BE REBM": 225,
     "General": 151,
     "IOS": 233,
     "PARENT-WORK-ITEM": 25,
-    "ANDR": 256,
     "MOBILE": 7,
     "HAWKEYE": 28,
     "FE REBM": 11,
@@ -39,14 +39,14 @@
     "Customer": 1
   },
   "byStatus": {
-    "Waiting for clarification": 48,
-    "To  Do": 125,
-    "QA": 62,
+    "QA": 60,
+    "UAT": 216,
     "Code Review": 17,
+    "Dev Complete": 11,
+    "Waiting for clarification": 48,
+    "To  Do": 124,
     "Staging": 57,
-    "UAT": 214,
     "In Progress": 36,
-    "Dev Complete": 10,
     "Invalid": 55,
     "Done": 323,
     "PRODUCTION READY": 53
@@ -221,6 +221,165 @@
     ]
   },
   "issues": [
+    {
+      "key": "REB3-21239",
+      "summary": "[ANDR] Firebase Issues",
+      "project": "Rebotics 3",
+      "projectKey": "REB3",
+      "fixVersion": "SI 2026.03.51 IR HF ALBT_KRCS_HARR",
+      "isReleased": false,
+      "releaseStatus": "Unreleased",
+      "type": "Bug",
+      "epic": "None",
+      "status": "QA",
+      "statusCategory": "indeterminate",
+      "priority": "Medium",
+      "component": "ANDR",
+      "assignee": "Hemant Singh",
+      "assigneeAvatar": "https://secure.gravatar.com/avatar/ff268d3b2cc2f54b61539134edf3ef53?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FHS-0.png",
+      "tester": "Hemant Singh",
+      "reporter": "Hemant Singh",
+      "created": "2026-11-15T23:31:58.158-0800",
+      "updated": "2026-12-17T03:44:21.595-0800",
+      "ageDays": 31,
+      "staleDays": 0,
+      "labels": [],
+      "url": "https://retech.atlassian.net/browse/REB3-21239"
+    },
+    {
+      "key": "REB3-20359",
+      "summary": "[VAPT] [ANDR] Improper session expiration",
+      "project": "Rebotics 3",
+      "projectKey": "REB3",
+      "fixVersion": "SI 2027.1",
+      "isReleased": false,
+      "releaseStatus": "Unreleased",
+      "type": "Task",
+      "epic": "REB3-18944 - Store Intelligence - Maintenance & Optimization",
+      "status": "QA",
+      "statusCategory": "indeterminate",
+      "priority": "Medium",
+      "component": "ANDR",
+      "assignee": "Rohit Mahajan",
+      "assigneeAvatar": "https://secure.gravatar.com/avatar/92bc2584e645a62df2a38c6e1f805a5d?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FRM-3.png",
+      "tester": "Brijesh Bhatt",
+      "reporter": "Brijesh Bhatt",
+      "created": "2026-08-12T06:57:07.920-0700",
+      "updated": "2026-12-17T03:44:13.661-0800",
+      "ageDays": 126,
+      "staleDays": 0,
+      "labels": [
+        "ANDR",
+        "SHIELD"
+      ],
+      "url": "https://retech.atlassian.net/browse/REB3-20359"
+    },
+    {
+      "key": "REB3-21246",
+      "summary": "[ANDR]  TaskListViewModel$getActiveTaskAcrossStores$2.invokeSuspend",
+      "project": "Rebotics 3",
+      "projectKey": "REB3",
+      "fixVersion": "Unversioned",
+      "isReleased": false,
+      "releaseStatus": "Unreleased",
+      "type": "Sub-task",
+      "epic": "REB3-21239 - [ANDR] Firebase Issues",
+      "status": "UAT",
+      "statusCategory": "indeterminate",
+      "priority": "Medium",
+      "component": "ANDR",
+      "assignee": "Hemant Singh",
+      "assigneeAvatar": "https://secure.gravatar.com/avatar/ff268d3b2cc2f54b61539134edf3ef53?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FHS-0.png",
+      "tester": "Hemant Singh",
+      "reporter": "Hemant Singh",
+      "created": "2026-11-16T00:34:05.591-0800",
+      "updated": "2026-12-17T03:42:47.312-0800",
+      "ageDays": 31,
+      "staleDays": 0,
+      "labels": [
+        "ANDR"
+      ],
+      "url": "https://retech.atlassian.net/browse/REB3-21246"
+    },
+    {
+      "key": "REB3-21240",
+      "summary": "[ANDR]  InternalServerErrorInterceptor.intercept",
+      "project": "Rebotics 3",
+      "projectKey": "REB3",
+      "fixVersion": "Unversioned",
+      "isReleased": false,
+      "releaseStatus": "Unreleased",
+      "type": "Sub-task",
+      "epic": "REB3-21239 - [ANDR] Firebase Issues",
+      "status": "UAT",
+      "statusCategory": "indeterminate",
+      "priority": "Medium",
+      "component": "ANDR",
+      "assignee": "Hemant Singh",
+      "assigneeAvatar": "https://secure.gravatar.com/avatar/ff268d3b2cc2f54b61539134edf3ef53?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FHS-0.png",
+      "tester": "Hemant Singh",
+      "reporter": "Hemant Singh",
+      "created": "2026-11-15T23:32:30.122-0800",
+      "updated": "2026-12-17T03:41:41.871-0800",
+      "ageDays": 31,
+      "staleDays": 0,
+      "labels": [
+        "ANDR"
+      ],
+      "url": "https://retech.atlassian.net/browse/REB3-21240"
+    },
+    {
+      "key": "REB3-21407",
+      "summary": "[BE]Conflicting Reduce Facing and Wandering Actions Cause Reintroduction of Overfacing",
+      "project": "Rebotics 3",
+      "projectKey": "REB3",
+      "fixVersion": "SI 2026.03.51 IR HF ALBT_KRCS_HARR",
+      "isReleased": false,
+      "releaseStatus": "Unreleased",
+      "type": "Bug",
+      "epic": "None",
+      "status": "Code Review",
+      "statusCategory": "indeterminate",
+      "priority": "Medium",
+      "component": "BE REBM",
+      "assignee": "Naveen Satyarthi",
+      "assigneeAvatar": "https://secure.gravatar.com/avatar/69db3c1a96c77121c120be6b598ab9d5?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FNS-0.png",
+      "tester": "Rohan Patil",
+      "reporter": "Rohan Patil",
+      "created": "2026-12-11T04:52:43.750-0800",
+      "updated": "2026-12-17T03:41:24.349-0800",
+      "ageDays": 5,
+      "staleDays": 0,
+      "labels": [],
+      "url": "https://retech.atlassian.net/browse/REB3-21407"
+    },
+    {
+      "key": "REB3-21402",
+      "summary": "[BE]Duplicate Increase Facing Action Generated Alongside Move Action for Same Destination Width Correction",
+      "project": "Rebotics 3",
+      "projectKey": "REB3",
+      "fixVersion": "SI 2026.03.51 IR HF ALBT_KRCS_HARR",
+      "isReleased": false,
+      "releaseStatus": "Unreleased",
+      "type": "Bug",
+      "epic": "None",
+      "status": "Dev Complete",
+      "statusCategory": "indeterminate",
+      "priority": "High",
+      "component": "BE REBM",
+      "assignee": "Naveen Satyarthi",
+      "assigneeAvatar": "https://secure.gravatar.com/avatar/69db3c1a96c77121c120be6b598ab9d5?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FNS-0.png",
+      "tester": "Rohan Patil",
+      "reporter": "Rohan Patil",
+      "created": "2026-12-10T21:40:18.754-0800",
+      "updated": "2026-12-17T03:40:58.772-0800",
+      "ageDays": 6,
+      "staleDays": 0,
+      "labels": [
+        "BE"
+      ],
+      "url": "https://retech.atlassian.net/browse/REB3-21402"
+    },
     {
       "key": "REB3-21430",
       "summary": "[BE]Incorrect Products Marked OK Due to Missing Price Tags on the Last Shelf",
@@ -678,33 +837,6 @@
       "staleDays": 0,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-21428"
-    },
-    {
-      "key": "REB3-21402",
-      "summary": "[BE]Duplicate Increase Facing Action Generated Alongside Move Action for Same Destination Width Correction",
-      "project": "Rebotics 3",
-      "projectKey": "REB3",
-      "fixVersion": "SI 2026.03.51 IR HF ALBT_KRCS_HARR",
-      "isReleased": false,
-      "releaseStatus": "Unreleased",
-      "type": "Bug",
-      "epic": "None",
-      "status": "Code Review",
-      "statusCategory": "indeterminate",
-      "priority": "High",
-      "component": "BE REBM",
-      "assignee": "Naveen Satyarthi",
-      "assigneeAvatar": "https://secure.gravatar.com/avatar/69db3c1a96c77121c120be6b598ab9d5?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FNS-0.png",
-      "tester": "Rohan Patil",
-      "reporter": "Rohan Patil",
-      "created": "2026-12-10T21:40:18.754-0800",
-      "updated": "2026-12-16T22:49:15.027-0800",
-      "ageDays": 6,
-      "staleDays": 0,
-      "labels": [
-        "BE"
-      ],
-      "url": "https://retech.atlassian.net/browse/REB3-21402"
     },
     {
       "key": "REB3-21426",
@@ -1568,85 +1700,6 @@
       "url": "https://retech.atlassian.net/browse/REB3-21408"
     },
     {
-      "key": "REB3-21239",
-      "summary": "[ANDR] Firebase Issues",
-      "project": "Rebotics 3",
-      "projectKey": "REB3",
-      "fixVersion": "SI 2026.03.51 IR HF ALBT_KRCS_HARR",
-      "isReleased": false,
-      "releaseStatus": "Unreleased",
-      "type": "Bug",
-      "epic": "None",
-      "status": "QA",
-      "statusCategory": "indeterminate",
-      "priority": "Medium",
-      "component": "ANDR",
-      "assignee": "Hemant Singh",
-      "assigneeAvatar": "https://secure.gravatar.com/avatar/ff268d3b2cc2f54b61539134edf3ef53?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FHS-0.png",
-      "tester": "Hemant Singh",
-      "reporter": "Hemant Singh",
-      "created": "2026-11-15T23:31:58.158-0800",
-      "updated": "2026-12-14T22:12:42.578-0800",
-      "ageDays": 31,
-      "staleDays": 2,
-      "labels": [],
-      "url": "https://retech.atlassian.net/browse/REB3-21239"
-    },
-    {
-      "key": "REB3-21240",
-      "summary": "[ANDR]  InternalServerErrorInterceptor.intercept",
-      "project": "Rebotics 3",
-      "projectKey": "REB3",
-      "fixVersion": "Unversioned",
-      "isReleased": false,
-      "releaseStatus": "Unreleased",
-      "type": "Sub-task",
-      "epic": "REB3-21239 - [ANDR] Firebase Issues",
-      "status": "QA",
-      "statusCategory": "indeterminate",
-      "priority": "Medium",
-      "component": "ANDR",
-      "assignee": "Hemant Singh",
-      "assigneeAvatar": "https://secure.gravatar.com/avatar/ff268d3b2cc2f54b61539134edf3ef53?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FHS-0.png",
-      "tester": "Hemant Singh",
-      "reporter": "Hemant Singh",
-      "created": "2026-11-15T23:32:30.122-0800",
-      "updated": "2026-12-14T22:12:10.548-0800",
-      "ageDays": 31,
-      "staleDays": 2,
-      "labels": [
-        "ANDR"
-      ],
-      "url": "https://retech.atlassian.net/browse/REB3-21240"
-    },
-    {
-      "key": "REB3-21246",
-      "summary": "[ANDR]  TaskListViewModel$getActiveTaskAcrossStores$2.invokeSuspend",
-      "project": "Rebotics 3",
-      "projectKey": "REB3",
-      "fixVersion": "Unversioned",
-      "isReleased": false,
-      "releaseStatus": "Unreleased",
-      "type": "Sub-task",
-      "epic": "REB3-21239 - [ANDR] Firebase Issues",
-      "status": "QA",
-      "statusCategory": "indeterminate",
-      "priority": "Medium",
-      "component": "ANDR",
-      "assignee": "Hemant Singh",
-      "assigneeAvatar": "https://secure.gravatar.com/avatar/ff268d3b2cc2f54b61539134edf3ef53?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FHS-0.png",
-      "tester": "Hemant Singh",
-      "reporter": "Hemant Singh",
-      "created": "2026-11-16T00:34:05.591-0800",
-      "updated": "2026-12-14T22:11:57.294-0800",
-      "ageDays": 31,
-      "staleDays": 2,
-      "labels": [
-        "ANDR"
-      ],
-      "url": "https://retech.atlassian.net/browse/REB3-21246"
-    },
-    {
       "key": "REB3-21258",
       "summary": "[ANDR]  ScaledLinearLayout.measurePlanogram java.lang.OutOfMemoryError ",
       "project": "Rebotics 3",
@@ -2139,34 +2192,6 @@
       "url": "https://retech.atlassian.net/browse/REB3-20308"
     },
     {
-      "key": "REB3-20359",
-      "summary": "[VAPT] [ANDR] Improper session expiration",
-      "project": "Rebotics 3",
-      "projectKey": "REB3",
-      "fixVersion": "SI 2027.1",
-      "isReleased": false,
-      "releaseStatus": "Unreleased",
-      "type": "Task",
-      "epic": "REB3-18944 - Store Intelligence - Maintenance & Optimization",
-      "status": "QA",
-      "statusCategory": "indeterminate",
-      "priority": "Medium",
-      "component": "ANDR",
-      "assignee": "Rohit Mahajan",
-      "assigneeAvatar": "https://secure.gravatar.com/avatar/92bc2584e645a62df2a38c6e1f805a5d?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FRM-3.png",
-      "tester": "Brijesh Bhatt",
-      "reporter": "Brijesh Bhatt",
-      "created": "2026-08-12T06:57:07.920-0700",
-      "updated": "2026-12-13T22:32:04.480-0800",
-      "ageDays": 126,
-      "staleDays": 3,
-      "labels": [
-        "ANDR",
-        "SHIELD"
-      ],
-      "url": "https://retech.atlassian.net/browse/REB3-20359"
-    },
-    {
       "key": "REB3-21366",
       "summary": "[iOS] Bay marked complete after completing only one action type",
       "project": "Rebotics 3",
@@ -2213,7 +2238,7 @@
       "reporter": "vikas yadav",
       "created": "2026-08-10T04:44:11.739-0700",
       "updated": "2026-12-13T21:27:28.885-0800",
-      "ageDays": 128,
+      "ageDays": 129,
       "staleDays": 3,
       "labels": [
         "SHIELD",
@@ -2700,31 +2725,6 @@
         "ANDR"
       ],
       "url": "https://retech.atlassian.net/browse/REB3-21310"
-    },
-    {
-      "key": "REB3-21407",
-      "summary": "[BE]Conflicting Reduce Facing and Wandering Actions Cause Reintroduction of Overfacing",
-      "project": "Rebotics 3",
-      "projectKey": "REB3",
-      "fixVersion": "SI 2026.03.51 IR HF ALBT_KRCS_HARR",
-      "isReleased": false,
-      "releaseStatus": "Unreleased",
-      "type": "Bug",
-      "epic": "None",
-      "status": "To  Do",
-      "statusCategory": "new",
-      "priority": "Medium",
-      "component": "BE REBM",
-      "assignee": "Raghav Galhotra",
-      "assigneeAvatar": "https://secure.gravatar.com/avatar/3d9d38d1b14302157c3417a9bbf53cf6?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FRG-4.png",
-      "tester": "Rohan Patil",
-      "reporter": "Rohan Patil",
-      "created": "2026-12-11T04:52:43.750-0800",
-      "updated": "2026-12-11T05:08:16.920-0800",
-      "ageDays": 5,
-      "staleDays": 5,
-      "labels": [],
-      "url": "https://retech.atlassian.net/browse/REB3-21407"
     },
     {
       "key": "REB3-21204",
@@ -3667,7 +3667,7 @@
       "created": "2026-10-28T05:50:34.229-0700",
       "updated": "2026-12-09T03:43:21.853-0800",
       "ageDays": 49,
-      "staleDays": 7,
+      "staleDays": 8,
       "labels": [
         "QKTP"
       ],
@@ -3694,7 +3694,7 @@
       "created": "2026-09-04T00:34:24.381-0700",
       "updated": "2026-12-09T03:43:07.483-0800",
       "ageDays": 104,
-      "staleDays": 7,
+      "staleDays": 8,
       "labels": [
         "QKTP"
       ],
@@ -3721,7 +3721,7 @@
       "created": "2026-09-04T00:24:19.920-0700",
       "updated": "2026-12-09T03:42:53.656-0800",
       "ageDays": 104,
-      "staleDays": 7,
+      "staleDays": 8,
       "labels": [
         "QKTP"
       ],
@@ -3748,7 +3748,7 @@
       "created": "2026-09-04T00:13:10.281-0700",
       "updated": "2026-12-09T03:42:39.811-0800",
       "ageDays": 104,
-      "staleDays": 7,
+      "staleDays": 8,
       "labels": [
         "QKTP"
       ],
@@ -3775,7 +3775,7 @@
       "created": "2026-10-11T23:35:49.285-0700",
       "updated": "2026-12-09T03:42:29.155-0800",
       "ageDays": 66,
-      "staleDays": 7,
+      "staleDays": 8,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-20944"
     },
@@ -3954,7 +3954,7 @@
       "created": "2026-12-07T06:36:33.891-0800",
       "updated": "2026-12-08T03:45:05.005-0800",
       "ageDays": 9,
-      "staleDays": 8,
+      "staleDays": 9,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-21378"
     },
@@ -4791,7 +4791,7 @@
       "created": "2026-11-24T00:23:08.316-0800",
       "updated": "2026-12-03T03:40:05.286-0800",
       "ageDays": 23,
-      "staleDays": 13,
+      "staleDays": 14,
       "labels": [
         "ANDR",
         "prgm"
@@ -4875,7 +4875,7 @@
       "reporter": "Brijesh Bhatt",
       "created": "2026-11-25T03:45:38.262-0800",
       "updated": "2026-12-03T03:02:54.291-0800",
-      "ageDays": 21,
+      "ageDays": 22,
       "staleDays": 14,
       "labels": [
         "ANDR",
@@ -6639,7 +6639,7 @@
       "reporter": "Ashok Pilli",
       "created": "2026-11-13T03:45:39.846-0800",
       "updated": "2026-11-30T03:04:04.231-0800",
-      "ageDays": 33,
+      "ageDays": 34,
       "staleDays": 17,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-21237"
@@ -8793,7 +8793,7 @@
       "reporter": "Swati Goel",
       "created": "2026-11-19T03:45:55.825-0800",
       "updated": "2026-11-25T23:50:23.771-0800",
-      "ageDays": 27,
+      "ageDays": 28,
       "staleDays": 21,
       "labels": [
         "ios"
@@ -9261,7 +9261,7 @@
       "created": "2026-11-23T03:04:05.460-0800",
       "updated": "2026-11-23T03:42:22.619-0800",
       "ageDays": 24,
-      "staleDays": 23,
+      "staleDays": 24,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-21268"
     },
@@ -12905,7 +12905,7 @@
       "reporter": "Gaurav Jain",
       "created": "2026-04-28T04:41:21.086-0700",
       "updated": "2026-11-12T21:00:52.553-0800",
-      "ageDays": 232,
+      "ageDays": 233,
       "staleDays": 34,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-19522"
@@ -13698,7 +13698,7 @@
       "created": "2026-09-09T01:58:27.768-0700",
       "updated": "2026-11-12T03:44:00.122-0800",
       "ageDays": 99,
-      "staleDays": 34,
+      "staleDays": 35,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-20594"
     },
@@ -13723,7 +13723,7 @@
       "created": "2026-09-09T03:15:41.742-0700",
       "updated": "2026-11-12T03:43:39.585-0800",
       "ageDays": 99,
-      "staleDays": 34,
+      "staleDays": 35,
       "labels": [
         "IOS"
       ],
@@ -20222,7 +20222,7 @@
       "reporter": "Rohan Patil",
       "created": "2026-08-06T04:40:46.243-0700",
       "updated": "2026-10-28T23:28:51.131-0700",
-      "ageDays": 132,
+      "ageDays": 133,
       "staleDays": 49,
       "labels": [],
       "url": "https://retech.atlassian.net/browse/REB3-20278"
@@ -20598,7 +20598,7 @@
       "reporter": "Dev Singh Rathore",
       "created": "2026-04-07T04:46:36.699-0700",
       "updated": "2026-10-28T23:28:48.101-0700",
-      "ageDays": 253,
+      "ageDays": 254,
       "staleDays": 49,
       "labels": [
         "ALBT"
@@ -22008,7 +22008,7 @@
       "reporter": "Vipin Nair",
       "created": "2026-06-19T04:46:09.397-0700",
       "updated": "2026-10-28T23:28:46.483-0700",
-      "ageDays": 180,
+      "ageDays": 181,
       "staleDays": 49,
       "labels": [
         "SHIELD"
@@ -22286,7 +22286,7 @@
       "reporter": "Vipin Nair",
       "created": "2026-03-18T04:39:07.357-0700",
       "updated": "2026-10-28T23:28:46.223-0700",
-      "ageDays": 273,
+      "ageDays": 274,
       "staleDays": 49,
       "labels": [
         "IOS"
