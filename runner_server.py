@@ -185,6 +185,14 @@ AGENT_RUN_RESULTS_LOCK = threading.Lock()
 SCAN_CROP_CACHE: Dict[str, bytes] = {}
 SCAN_METADATA_CACHE: Dict[int, Dict[str, Any]] = {}
 SCAN_IMAGE_BYTES_CACHE: Dict[int, bytes] = {}
+SCAN_PHOTO_CACHE_LIMIT = 8
+
+
+def remember_photo(cache: Dict[Any, Any], key: Any, value: Any) -> None:
+    """Store one photo and drop the oldest past the limit, so photo caches cannot grow without bound."""
+    cache[key] = value
+    while len(cache) > SCAN_PHOTO_CACHE_LIMIT:
+        cache.pop(next(iter(cache)))
 
 
 def load_digital_report_actions(
@@ -5329,14 +5337,18 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
             payloads = fetch_scan_payloads(
                 resolved["base_url"], resolved["token"], resolved["scan_ids"], limit=len(resolved["scan_ids"]) or 1
             )
-            images = {}
-            for payload in payloads:
-                url = scan_image_url(payload)
-                images[payload.get("id")] = download_scan_image(url) if url else None
+            # Photos are fetched one scan at a time inside compare_identifications. Downloading
+            # every photo of a task up front exhausted the server's memory on large tasks.
+            photo_urls = {payload.get("id"): scan_image_url(payload) for payload in payloads}
+
+            def fetch_photo(scan_id):
+                url = photo_urls.get(scan_id)
+                return download_scan_image(url) if url else None
+
             catalog = product_catalog_for_scans(resolved["base_url"], resolved["token"], payloads)
             report = compare_identifications(
                 payloads,
-                images,
+                fetch_photo,
                 name_reader=read_package_label if package_model_name() else (read_package_name if name_reader_name() else None),
                 catalog=catalog,
             )
@@ -5595,7 +5607,7 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
                 m_req = urllib.request.Request(merged_image_url, headers={"User-Agent": "Mozilla/5.0"})
                 with urllib.request.urlopen(m_req, context=ssl_ctx, timeout=20) as m_resp:
                     m_bytes = m_resp.read()
-                    SCAN_IMAGE_BYTES_CACHE[scan_id] = m_bytes
+                    remember_photo(SCAN_IMAGE_BYTES_CACHE, scan_id, m_bytes)
 
             full_img = Image.open(io.BytesIO(m_bytes))
             c1_0, c1_1 = float(target_coords[0][0]), float(target_coords[0][1])
@@ -5624,7 +5636,7 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
             cropped.save(out_buf, format="JPEG", quality=92)
             crop_bytes = out_buf.getvalue()
 
-            SCAN_CROP_CACHE[cache_key] = crop_bytes
+            remember_photo(SCAN_CROP_CACHE, cache_key, crop_bytes)
 
             self.send_response(200)
             self.send_header("Content-Type", "image/jpeg")

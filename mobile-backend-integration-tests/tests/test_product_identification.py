@@ -145,6 +145,55 @@ class CompareTests(unittest.TestCase):
         self.assertEqual(sections, {"1", "2"})
         self.assertEqual(stage["not_scanned"], 2)
 
+    def test_photos_are_fetched_per_scan_only_when_their_products_are_read(self):
+        import core.product_identification as identification
+        previous = identification.MAX_READS
+        identification.MAX_READS = 2
+        fetched = []
+
+        def fetch(scan_id):
+            fetched.append(scan_id)
+            return b"photo-%d" % scan_id
+
+        def payloads():
+            return [
+                {"id": 1, "section": "1", "stage": "pre_photo", "items": [
+                    _item("111111111111", "1:1", (0, 0, 10, 10)),
+                    _item("111111111111", "1:2", (0, 0, 10, 10)),
+                    _item("111111111111", "1:3", (0, 0, 10, 10)),
+                ]},
+                {"id": 2, "section": "2", "stage": "pre_photo", "items": [
+                    _item("111111111111", "2:1", (0, 0, 10, 10)),
+                ]},
+                {"id": 3, "section": "3", "stage": "pre_photo", "items": [
+                    _item("111111111111", "3:1", (0, 0, 10, 10)),
+                ]},
+            ]
+
+        try:
+            report = compare_identifications(payloads(), fetch, lambda image, box: "111111111111")
+            dict_report = compare_identifications(
+                payloads(), {1: b"photo-1", 2: b"photo-2", 3: b"photo-3"}, lambda image, box: "111111111111"
+            )
+        finally:
+            identification.MAX_READS = previous
+        # Scan 3 has no product among the first two reads, so its photo is never downloaded.
+        self.assertEqual(sorted(fetched), [1, 2])
+        self.assertEqual(report["by_stage"], dict_report["by_stage"])
+        self.assertEqual(report["by_stage"]["pre_photo"]["not_scanned"], 3)
+
+    def test_a_photo_that_cannot_be_fetched_leaves_its_products_unread(self):
+        payloads = [
+            {"id": 1, "section": "1", "stage": "pre_photo", "items": [_item("111111111111", "1:1", (0, 0, 10, 10))]},
+            {"id": 2, "section": "2", "stage": "pre_photo", "items": [_item("111111111111", "2:1", (0, 0, 10, 10))]},
+        ]
+        report = compare_identifications(
+            payloads, lambda scan_id: None if scan_id == 2 else b"photo", lambda image, box: "111111111111"
+        )
+        stage = report["by_stage"]["pre_photo"]
+        self.assertEqual(len(stage["match_items"]), 1)
+        self.assertEqual(stage["not_read"], 1)
+
     def test_a_printed_name_for_a_different_product_is_the_backend(self):
         catalog = [
             {"upc": "111111111111", "name": "Yoplait Strawberry Lowfat Yogurt"},

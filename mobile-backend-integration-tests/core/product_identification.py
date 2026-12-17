@@ -16,7 +16,7 @@ import threading
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 
 Box = Tuple[float, float, float, float]
 Reader = Callable[[bytes, Box], Optional[str]]
@@ -378,9 +378,49 @@ def _record(
         _remember(bucket, row)
 
 
+def _judge_chosen(
+    chosen: List[Any],
+    images: Any,
+    fetch: Optional[Callable[[Any], Optional[bytes]]],
+    reader: Reader,
+    name_reader: Optional[Reader],
+    catalog: Optional[List[Dict[str, str]]],
+) -> List[Tuple[Optional[str], Optional[str]]]:
+    """Read the chosen products one scan photo at a time, and return results in chosen order.
+
+    A photo is held only while its own products are read, so a task with many scans does not
+    keep every photo in memory at once. A photo that cannot be fetched leaves its products unread.
+    """
+    judged: List[Tuple[Optional[str], Optional[str]]] = [(None, None)] * len(chosen)
+    by_scan: Dict[Any, List[int]] = {}
+    for index, job in enumerate(chosen):
+        by_scan.setdefault(job[2], []).append(index)
+    # The vision model reads one crop at a time. Extra workers only queue behind it.
+    using_model = name_reader is read_package_label and bool(package_model_name())
+
+    for scan_id, indexes in by_scan.items():
+        image = fetch(scan_id) if fetch is not None else images.get(scan_id)
+        if image is None:
+            continue
+
+        def judge(index: int) -> Tuple[Optional[str], Optional[str]]:
+            box = chosen[index][3]
+            found = _safely(reader, image, box)
+            if found:
+                return found, None
+            return None, _printed_text(name_reader, image, box, catalog)
+
+        workers = 1 if using_model else min(6, len(indexes))
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            for index, result in zip(indexes, pool.map(judge, indexes)):
+                judged[index] = result
+        del image
+    return judged
+
+
 def compare_identifications(
     payloads: List[Dict[str, Any]],
-    images: Dict[Any, Optional[bytes]],
+    images: Union[Dict[Any, Optional[bytes]], Callable[[Any], Optional[bytes]]],
     reader: Reader = read_barcode,
     name_reader: Optional[Reader] = None,
     catalog: Optional[List[Dict[str, str]]] = None,
@@ -390,17 +430,22 @@ def compare_identifications(
     A readable barcode is the package itself. When the barcode is not visible, the
     printed name is matched to one product on this planogram. A shared brand, or text
     that does not single out one product, is left unchecked.
+
+    `images` is either a dict of scan id to photo bytes, or a function that fetches one
+    photo by scan id. A function is called only for scans that have products to read.
     """
+    fetch = images if callable(images) else None
     by_stage: Dict[str, Dict[str, Any]] = {}
-    groups: List[List[Tuple[Dict[str, Any], Dict[str, Any], bytes, Box]]] = []
+    groups: List[List[Tuple[Dict[str, Any], Dict[str, Any], Any, Box]]] = []
     for payload in payloads or []:
         stage = str(payload.get("stage") or "scan")
         section = str(payload.get("section") or "")
         bucket = by_stage.setdefault(
             stage, {"matched": [], "backend_misidentified": [], "not_read": [], "partial": [], "not_scanned": [], "labeled": []}
         )
-        image = images.get(payload.get("id"))
-        group: List[Tuple[Dict[str, Any], Dict[str, Any], bytes, Box]] = []
+        scan_id = payload.get("id")
+        has_photo = fetch is not None or images.get(scan_id) is not None
+        group: List[Tuple[Dict[str, Any], Dict[str, Any], Any, Box]] = []
         for item in payload.get("items") or []:
             upc = str(item.get("upc") or "")
             slot = str(item.get("on_shelf_position") or item.get("pos") or "")
@@ -416,31 +461,18 @@ def compare_identifications(
                 "item_id": item.get("id"),
             }
             box = box_of(item)
-            if image is None or box is None:
+            if not has_photo or box is None:
                 bucket["not_read"].append(row)
                 continue
-            group.append((bucket, row, image, box))
+            group.append((bucket, row, scan_id, box))
         if group:
             groups.append(group)
     chosen, skipped = _across_bays(groups, MAX_READS)
-    for bucket, row, _image, _box in skipped:
+    for bucket, row, _scan_id, _box in skipped:
         bucket["not_scanned"].append(row)
 
-    def judge(job):
-        _bucket, _row, image, box = job
-        found = _safely(reader, image, box)
-        if found:
-            return found, None
-        return None, _printed_text(name_reader, image, box, catalog)
-
-    judged = []
-    if chosen:
-        # The vision model reads one crop at a time. Extra workers only queue behind it.
-        using_model = name_reader is read_package_label and bool(package_model_name())
-        workers = 1 if using_model else min(6, len(chosen))
-        with ThreadPoolExecutor(max_workers=workers) as pool:
-            judged = list(pool.map(judge, chosen))
-    for (bucket, row, _image, _box), (found, printed_text) in zip(chosen, judged):
+    judged = _judge_chosen(chosen, images, fetch, reader, name_reader, catalog)
+    for (bucket, row, _scan_id, _box), (found, printed_text) in zip(chosen, judged):
         _record(bucket, row, found, printed_text, catalog)
     reads = len(chosen)
 
