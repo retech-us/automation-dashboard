@@ -1210,8 +1210,8 @@ def discover_ir_type_id_from_tasks(
     query = urllib.parse.urlencode({
         "limit": 50,
         "ordering": "-id",
-        "task_date_after": range_info["from"],
-        "task_date_before": range_info["to"],
+        "from_date": range_info["from"],
+        "to_date": range_info["to"],
     })
     try:
         request = urllib.request.Request(f"{base_url}/api/v1/tasks/?{query}", headers=headers)
@@ -3372,8 +3372,8 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
                 "limit": TASK_PAGE_SIZE,
                 "offset": offset,
                 "ordering": "-id",
-                "task_date_after": range_info["from"],
-                "task_date_before": range_info["to"],
+                "from_date": range_info["from"],
+                "to_date": range_info["to"],
             }
             if effective_type:
                 q_dict["type"] = effective_type
@@ -3414,8 +3414,8 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
                     break
                 scanned += row_count
                 collected.extend(entries)
-                dates = [entry["task_date"] for entry in entries if entry.get("task_date")]
-                if row_count < TASK_PAGE_SIZE or (dates and min(dates) < range_info["from"]):
+                # The backend filters by from_date/to_date, so a short page is the end of the window.
+                if row_count < TASK_PAGE_SIZE:
                     reached_start_of_range = True
                     break
             offset += TASK_PAGE_SIZE * TASK_PARALLEL_PAGES
