@@ -17,6 +17,7 @@ MAX_HISTORY_ENTRIES = 1000
 # Preset -> number of days to look back, inclusive of today.
 RANGE_PRESETS = {
     "today": (0, "Today"),
+    "3d": (2, "Last 3 days"),
     "7d": (6, "Last 7 days"),
     "14d": (13, "Last 14 days"),
     "30d": (29, "Last 30 days"),
@@ -46,7 +47,7 @@ def resolve_range(
 ) -> Dict[str, str]:
     """Turn a preset or custom pair into an inclusive, ordered date window."""
     today = today or datetime.now(timezone.utc).date()
-    key = (preset or "7d").strip().casefold()
+    key = (preset or "3d").strip().casefold()
 
     if key in RANGE_PRESETS:
         lookback, label = RANGE_PRESETS[key]

@@ -3468,7 +3468,7 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
         instance = base_url.replace("https://", "").replace("http://", "").split(".")[0]
 
         try:
-            range_info = resolve_range(first("range", "7d"), first("from"), first("to"))
+            range_info = resolve_range(first("range", "3d"), first("from"), first("to"))
         except ValueError as invalid_range:
             return {"status": "error", "message": str(invalid_range)}
 
