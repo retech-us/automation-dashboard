@@ -1130,9 +1130,11 @@ def current_task_date() -> Optional[str]:
 
 UNKNOWN_INSTANCE_SLUGS = {"", "live", "none", "localhost"}
 
-TASK_PAGE_SIZE = 50
-TASK_PAGE_LIMIT = 4
+TASK_PAGE_SIZE = 20
+TASK_PAGE_LIMIT = 10
 TASK_PARALLEL_PAGES = 1
+# The retailer answers a 50-task page slower than 8 seconds on some instances (ALBTQA).
+TASK_LIST_TIMEOUT_SECONDS = 20
 TASK_CACHE_TTL_SECONDS = 1800
 # (instance, from, to) -> (fetched_at, entries); lets filter changes re-run with no network.
 TASK_LIST_CACHE: Dict[Any, Any] = {}
@@ -3378,7 +3380,7 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
             query = urllib.parse.urlencode(q_dict)
             try:
                 request = urllib.request.Request(f"{base_url}/api/v1/tasks/?{query}", headers=headers)
-                with urllib.request.urlopen(request, context=ssl_ctx, timeout=8) as response:
+                with urllib.request.urlopen(request, context=ssl_ctx, timeout=TASK_LIST_TIMEOUT_SECONDS) as response:
                     payload = json.loads(response.read().decode("utf-8"))
             except urllib.error.HTTPError as http_error:
                 if http_error.code in (401, 403):
