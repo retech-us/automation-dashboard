@@ -55,10 +55,9 @@ from core.backend_shelf_actions import (
     shelf_slots_from_backend_actions,
     validate_backend_shelf_actions,
 )
-from core.product_identification import compare_identifications, download_scan_image, name_reader_name, package_model_name, read_package_label, read_package_name, reader_name, scan_image_url
 from core import scan_issue_investigator as _scan_investigator
 from core.xlsx_export import XLSX_MIME, build_xlsx, safe_filename
-from core.scan_issue_investigator import fetch_scan_payloads, fetch_shelf_counts, investigate_scan_problem, parse_scan_url, placement_for_task_scans, planogram_slots, product_catalog_for_scans
+from core.scan_issue_investigator import fetch_scan_payloads, fetch_shelf_counts, investigate_scan_problem, parse_scan_url, placement_for_task_scans, planogram_slots
 from core.html_report_generator import generate_html_validation_report
 from core.e2e_audit_engine import audit_task_execution, derive_why_user_performs_action
 from core.e2e_audit_report_generator import generate_e2e_audit_html_report
@@ -5323,41 +5322,6 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
         report["scan_ids"] = resolved["scan_ids"]
         return report
 
-    def _handle_ir_identification(self, query: Dict[str, List[str]]) -> Dict[str, Any]:
-        """Read barcodes on the stored scan photos and compare them with the backend UPCs."""
-        if not reader_name() and not name_reader_name() and not package_model_name():
-            return {
-                "status": "unavailable",
-                "error": "Package reading is not available on this server yet (zbar and tesseract are not installed).",
-            }
-        resolved = ReboticsRunnerHandler._resolve_task_scans(None, query)
-        if resolved.get("error"):
-            return resolved["error"]
-        try:
-            payloads = fetch_scan_payloads(
-                resolved["base_url"], resolved["token"], resolved["scan_ids"], limit=len(resolved["scan_ids"]) or 1
-            )
-            # Photos are fetched one scan at a time inside compare_identifications. Downloading
-            # every photo of a task up front exhausted the server's memory on large tasks.
-            photo_urls = {payload.get("id"): scan_image_url(payload) for payload in payloads}
-
-            def fetch_photo(scan_id):
-                url = photo_urls.get(scan_id)
-                return download_scan_image(url) if url else None
-
-            catalog = product_catalog_for_scans(resolved["base_url"], resolved["token"], payloads)
-            report = compare_identifications(
-                payloads,
-                fetch_photo,
-                name_reader=read_package_label if package_model_name() else (read_package_name if name_reader_name() else None),
-                catalog=catalog,
-            )
-        except Exception as exc:
-            return {"status": "unavailable", "error": f"Package comparison failed: {exc}"}
-        report["task_id"] = resolved["task_id"]
-        report["scan_ids"] = resolved["scan_ids"]
-        return report
-
     def _handle_task_flow(self, query: Dict[str, List[str]]) -> Dict[str, Any]:
         """Serve 10-event chronological task execution flow and action drilldown."""
         instance = (query.get("instance") or [None])[0] or EXECUTION_STATE.get("instance_slug") or "harr"
@@ -6004,12 +5968,6 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
 
         elif self.path.startswith("/api/runner/compare_tasks"):
             self._send_json(self._handle_compare_tasks(
-                urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
-            ))
-            return
-
-        elif self.path.startswith("/api/runner/ir_identification"):
-            self._send_json(self._handle_ir_identification(
                 urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             ))
             return
