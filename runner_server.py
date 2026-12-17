@@ -3506,6 +3506,7 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
         return {
             "status": "success",
             "signed_in": bool(signed_token),
+            "auth_required": not signed_token,
             "host_note": host_note,
             "filters": {"type": task_type, "statuses": statuses, "title": title},
             **history_view,

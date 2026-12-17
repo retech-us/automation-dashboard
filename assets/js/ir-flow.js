@@ -346,20 +346,44 @@
     return false;
   }
 
-  function showAuthAlertBanner(instance, message) {
+  // The banner shows the task's own sign-in problem, or the task list's problem. Only a real
+  // sign-in problem says "Authentication Required"; a slow or partly read list is a notice.
+  let taskBannerState = null;
+  let catalogBannerState = null;
+
+  function renderAuthBanner(instance) {
     const banner = byId('ir-auth-alert-banner');
     if (!banner) return;
-    const desc = byId('ir-auth-alert-desc');
-    const title = byId('ir-auth-alert-title');
+    const states = [taskBannerState, catalogBannerState].filter(Boolean);
+    const state = states.find((s) => s.auth) || states[0];
+    if (!state) {
+      banner.style.display = 'none';
+      return;
+    }
     const instName = (instance || getSelectedInstance() || 'Live Instance').toUpperCase();
-    if (title) title.textContent = `Authentication Required for ${instName}`;
-    if (desc) desc.textContent = message || `Live backend access for ${instName} requires valid credentials or a bearer token. Click below to connect.`;
+    const title = byId('ir-auth-alert-title');
+    const desc = byId('ir-auth-alert-desc');
+    const action = byId('ir-auth-alert-action');
+    if (title) title.textContent = state.auth ? `Authentication Required for ${instName}` : (state.title || 'Task list may be incomplete');
+    if (desc) desc.textContent = state.message || (state.auth ? `Live backend access for ${instName} requires valid credentials or a bearer token. Click below to connect.` : '');
+    if (action) action.style.display = state.auth ? '' : 'none';
     banner.style.display = 'flex';
   }
 
-  function hideAuthAlertBanner() {
-    const banner = byId('ir-auth-alert-banner');
-    if (banner) banner.style.display = 'none';
+  function setTaskBanner(state, instance) {
+    taskBannerState = state;
+    renderAuthBanner(instance);
+  }
+
+  function setCatalogBanner(state, instance) {
+    catalogBannerState = state;
+    renderAuthBanner(instance);
+  }
+
+  function clearAuthBanners(instance) {
+    taskBannerState = null;
+    catalogBannerState = null;
+    renderAuthBanner(instance);
   }
 
   function openCredentialsModal(instOverride) {
@@ -615,7 +639,7 @@
           mobileFrame.contentWindow.postMessage(credMsg, '*');
         }
 
-        hideAuthAlertBanner();
+        clearAuthBanners(data.instance_slug);
         checkAuthStatus(data.instance_slug);
         closeCredentialsModal();
         const signedInInstance = data.instance_slug || getSelectedInstance();
@@ -1171,18 +1195,20 @@
       } else {
         renderNoSelectedTask(data.remote_error || 'No recently performed Intelligent Reset tasks were found for this instance.');
       }
-      if (data.remote_error) {
-        showAuthAlertBanner(inst, data.remote_error);
+      if (data.auth_required) {
+        setCatalogBanner({ auth: true, message: data.remote_error }, inst);
+      } else if (data.remote_error) {
+        setCatalogBanner({ auth: false, title: 'Task list may be incomplete', message: data.remote_error }, inst);
       } else {
-        hideAuthAlertBanner();
+        setCatalogBanner(null, inst);
       }
     } catch (e) {
       console.warn('Could not load task catalog', e);
       catalogTasks = [];
       setTaskFieldState('Could not load recent tasks', false);
-      setText('ir-recent-task-status', 'Recent tasks could not be loaded. Check the instance sign-in.');
-      renderNoSelectedTask('Sign in to load recently performed Intelligent Reset tasks for this instance.');
-      showAuthAlertBanner(inst, `Sign in to ${inst.toUpperCase()} to load recent Intelligent Reset tasks.`);
+      setText('ir-recent-task-status', 'Recent tasks could not be loaded. Try Load again.');
+      renderNoSelectedTask('Recent tasks could not be loaded. Try Load again.');
+      setCatalogBanner({ auth: false, title: 'Recent tasks could not be loaded', message: 'The task list request failed. Try Load again.' }, inst);
     } finally {
       setGlobalProgressBar(false);
     }
@@ -1516,11 +1542,8 @@
       });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const data = await resp.json();
-      if (data.status === 'error' && (data.error_code === 'AUTH_REQUIRED' || (data.message && data.message.includes('Authentication')))) {
-        showAuthAlertBanner(inst, data.message);
-      } else {
-        hideAuthAlertBanner();
-      }
+      const needsSignIn = data.status === 'error' && (data.error_code === 'AUTH_REQUIRED' || (data.message && data.message.includes('Authentication')));
+      setTaskBanner(needsSignIn ? { auth: true, message: data.message } : null, inst);
       currentFlowData = data;
       if (input && data.metadata && data.metadata.task_id) {
         input.value = data.metadata.task_id;
@@ -1566,7 +1589,9 @@
       console.error('Failed to load task flow:', err);
       if (statusBadge) statusBadge.textContent = 'Ready';
       if (String(err).includes('401') || String(err).includes('Authentication')) {
-        showAuthAlertBanner(inst, `Authentication required for ${inst.toUpperCase()}. Please provide Username & Password or Auth Token.`);
+        setTaskBanner({ auth: true, message: `Authentication required for ${inst.toUpperCase()}. Please provide Username & Password or Auth Token.` }, inst);
+      } else {
+        setTaskBanner({ auth: false, title: 'Task could not be loaded', message: 'The task did not load. Try Load again.' }, inst);
       }
     } finally {
       setGlobalProgressBar(false);
