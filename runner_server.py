@@ -3331,10 +3331,12 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
         instance: str,
         range_info: Dict[str, str],
         task_type: Optional[str] = None,
+        poll: bool = False,
     ) -> Tuple[List[Dict[str, Any]], Optional[str], Optional[str], bool]:
         """Return the tasks read so far for a date window, the message, the host note, and whether reading is still going on.
 
         The first call starts a background read; later calls (the page polls while it runs) return what has arrived.
+        A poll never starts a failed read again: it reports the failure, and a new Load click retries it.
         """
         resolved_url, token = signed_in_backend(base_url, INSTANCE_TOKENS)
         host_note = None
@@ -3474,7 +3476,7 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
         start_job: Optional[Dict[str, Any]] = None
         with TASK_LOAD_LOCK:
             job = TASK_LOAD_JOBS.get(cache_key)
-            if job is None or (job["done"] and job["error"]):
+            if job is None or (job["done"] and job["error"] and not poll):
                 job = {
                     "tasks": [], "scanned": 0, "paging_done": False,
                     "done": False, "error": None, "note": None,
@@ -3526,7 +3528,10 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
             return filter_entries(entries, instance, range_info["from"], range_info["to"])
 
         stored = load_history(IR_HISTORY_FILE)
-        remote, remote_error, host_note, loading = self._fetch_instance_tasks(base_url, instance, range_info, task_type=task_type)
+        poll = first("poll", "") == "1"
+        remote, remote_error, host_note, loading = self._fetch_instance_tasks(
+            base_url, instance, range_info, task_type=task_type, poll=poll,
+        )
         _, signed_token = signed_in_backend(base_url, INSTANCE_TOKENS)
         history_view = build_history_view(
             apply_filters(stored),

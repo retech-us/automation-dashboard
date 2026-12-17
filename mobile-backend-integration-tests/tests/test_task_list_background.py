@@ -109,5 +109,39 @@ class TaskListBackgroundTests(unittest.TestCase):
         self.assertEqual([task["task_id"] for task in tasks], ["1", "2"])
 
 
+    def test_a_poll_reports_a_failed_read_and_a_load_click_retries_it(self):
+        outcomes = [Exception("The read operation timed out"), _rows(1, 2)]
+        calls = []
+
+        def fake_urlopen(request, context=None, timeout=None):
+            calls.append(request.full_url)
+            outcome = outcomes.pop(0)
+            if isinstance(outcome, Exception):
+                raise outcome
+            return _FakeResponse(outcome)
+
+        with patch.object(runner_server, "TASK_LOAD_START", lambda work: work()), \
+             patch.object(runner_server, "signed_in_backend", return_value=("https://albtqa.rebotics.net", "token")), \
+             patch.object(runner_server, "intelligent_reset_type_id", return_value="35"), \
+             patch.object(runner_server, "cache_lookup", return_value=None), \
+             patch.object(runner_server, "cache_store", lambda *a, **k: None), \
+             patch.object(runner_server, "normalize_instance_tasks", _normalize), \
+             patch.object(runner_server.urllib.request, "urlopen", side_effect=fake_urlopen):
+            self._fetch()  # the Load click starts the read, which fails
+
+            _tasks, message, _host, loading = self.handler._fetch_instance_tasks(
+                "https://albtqa.rebotics.net", "albtqa", self.range_info, poll=True
+            )
+            self.assertEqual(len(calls), 1)
+            self.assertFalse(loading)
+            self.assertIn("Could not read tasks", message)
+
+            tasks, message, _host, loading = self._fetch()  # a Load click retries it
+
+        self.assertEqual(len(calls), 2)
+        self.assertFalse(loading)
+        self.assertEqual([task["task_id"] for task in tasks], ["1", "2"])
+
+
 if __name__ == "__main__":
     unittest.main()

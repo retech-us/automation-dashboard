@@ -1137,7 +1137,8 @@
     setGlobalProgressBar(true);
     let stillLoading = false;
     try {
-      const historyUrl = `/api/runner/ir_history?instance=${encodeURIComponent(inst)}&${rangeQuery}&status=in_progress,completed,incomplete`;
+      const pollParam = isPoll ? '&poll=1' : '';
+      const historyUrl = `/api/runner/ir_history?instance=${encodeURIComponent(inst)}&${rangeQuery}&status=in_progress,completed,incomplete${pollParam}`;
       const res = await fetch(historyUrl, { cache: 'no-store' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
