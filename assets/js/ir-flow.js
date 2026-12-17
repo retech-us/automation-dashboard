@@ -11,8 +11,8 @@
   let currentSubView = 'summary'; // 'summary' | 'story' | 'history'
   let catalogTasks = [];
   let catalogStatusNote = '';
-  // Date window for the recent-task list: a preset (7d, 30d) or custom from/to dates.
-  let recentRange = { preset: '7d', from: '', to: '' };
+  // Date window for the recent-task list: a preset (3d, 7d, 30d) or custom from/to dates.
+  let recentRange = { preset: '3d', from: '', to: '' };
   let unfilteredCatalogNote = '';
   let selectedCatalogTaskId = '';
   let selectedPerformerKey = '';
@@ -1232,12 +1232,13 @@
 
   function recentRangeDescription() {
     if (recentRange.preset === '30d') return 'in the last 30 days';
+    if (recentRange.preset === '7d') return 'in the last 7 days';
     if (recentRange.preset === 'custom') {
       return recentRange.from && recentRange.to
         ? `from ${recentRange.from} to ${recentRange.to}`
         : 'in the selected dates';
     }
-    return 'in the last 7 days';
+    return 'in the last 3 days';
   }
 
   function isoDateDaysAgo(days) {
@@ -1268,7 +1269,7 @@
   }
 
   function onRangeChange(value) {
-    recentRange.preset = ['7d', '30d', 'custom'].includes(value) ? value : '7d';
+    recentRange.preset = ['3d', '7d', '30d', 'custom'].includes(value) ? value : '3d';
     if (recentRange.preset === 'custom' && (!recentRange.from || !recentRange.to)) {
       // Start from the last 30 days so the list loads at once; the user can then adjust the dates.
       recentRange.from = recentRange.from || isoDateDaysAgo(29);
