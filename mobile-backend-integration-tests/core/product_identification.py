@@ -415,7 +415,18 @@ def _judge_chosen(
             for index, result in zip(indexes, pool.map(judge, indexes)):
                 judged[index] = result
         del image
+        _return_freed_memory()
     return judged
+
+
+def _return_freed_memory() -> None:
+    """Hand freed photo buffers back to the OS, so the process does not keep the peak of a task."""
+    try:
+        import ctypes
+
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except Exception:
+        pass
 
 
 def compare_identifications(
