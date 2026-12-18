@@ -61,6 +61,7 @@ from core.backend_shelf_actions import (
 )
 from core import scan_issue_investigator as _scan_investigator
 from core.xlsx_export import XLSX_MIME, build_xlsx, safe_filename
+from core.constance_live import fetch_live_values
 from core.scan_issue_investigator import fetch_scan_payloads, fetch_shelf_counts, investigate_scan_problem, parse_scan_url, placement_for_task_scans, planogram_slots
 from core.html_report_generator import generate_html_validation_report
 from core.e2e_audit_engine import audit_task_execution, derive_why_user_performs_action
@@ -3305,7 +3306,7 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
         super().__init__(*args, directory=str(WORKSPACE_DIR), **kwargs)
 
     # Internal data that other websites must not be able to read from a browser.
-    NO_CORS_PREFIXES = ("/api/runner/constance_settings", "/api/runner/kb_search")
+    NO_CORS_PREFIXES = ("/api/runner/constance_settings", "/api/runner/constance_values", "/api/runner/kb_search")
 
     def end_headers(self):
         if not self.path.startswith(self.NO_CORS_PREFIXES):
@@ -6013,6 +6014,25 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
             self.send_header("Cache-Control", "no-cache")
             self.end_headers()
             self.wfile.write(body)
+            return
+        elif self.path.startswith("/api/runner/constance_values"):
+            # Live Constance values for one instance, read with the token the user signed in with on the
+            # Intelligent Reset tab. The token never leaves the runner. Same origin only: no CORS header.
+            qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            inst = (qs.get("instance") or qs.get("base_url") or [""])[0].strip()
+            if not inst:
+                self._send_json({"status": "error", "message": "Choose an instance first."}, status=400)
+                return
+            base_url = normalize_backend_url(inst)
+            token = INSTANCE_TOKENS.get(base_url, "")
+            if not token:
+                result = {"status": "not_signed_in",
+                          "message": "Sign in to this instance on the Intelligent Reset tab to see its live values."}
+            else:
+                result = fetch_live_values(base_url, token, ssl_context=ssl_ctx)
+                if result.pop("token_rejected", False):
+                    forget_instance_token(base_url, token)
+            self._send_json(dict(result, instance=base_url))
             return
         elif self.path.startswith("/api/runner/kb_search"):
             # Copilot answers from the daily knowledge base. Same origin only: no CORS header.

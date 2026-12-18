@@ -6,7 +6,6 @@ import sys
 import tempfile
 import threading
 import unittest
-import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
 
@@ -82,154 +81,6 @@ class ConfluenceFetch(unittest.TestCase):
         self.assertTrue(all(a == expected for a in FakeConfluence.seen_auth))
 
 
-# A Django admin stand-in: sign-in form with a CSRF token, then the Constance settings page.
-LOGIN_TOKEN = 'token-abc'
-SESSION = 'session-xyz'
-CONSTANCE_PAGE = """<!doctype html><html><body>
-<form id="changelist-form" method="post">
-<input type="hidden" name="csrfmiddlewaretoken" value="page-token">
-<input type="checkbox" name="SHOW_BANNER" checked>
-<input type="checkbox" name="SHOW_TIPS">
-<input type="text" name="BLURRY_THRESHOLD_ON_MOBILE" value="0.8">
-<textarea name="WELCOME_TEXT">
-  Hello there
-</textarea>
-<select name="MATCHING_METHOD"><option value="a">Fast</option><option value="b" selected>Exact</option></select>
-<input type="password" name="SFTP_PASSWORD" value="hunter2">
-<input type="text" name="NOT_IN_GUIDE" value="x">
-</form></body></html>"""
-
-
-def login_page(error):
-    return ('<!doctype html><html><body><form method="post" action="/admin/login/">'
-            '<input type="hidden" name="csrfmiddlewaretoken" value="%s">'
-            '<input type="text" name="username"><input type="password" name="password">'
-            '<input type="hidden" name="next" value="/admin/"></form>%s</body></html>') % (LOGIN_TOKEN, error)
-
-
-class FakeInstance(BaseHTTPRequestHandler):
-    USER = 'qa-user'
-    PASSWORD = SECRET
-
-    def _send(self, code, body, headers=()):
-        data = body.encode('utf-8')
-        self.send_response(code)
-        self.send_header('Content-Type', 'text/html; charset=utf-8')
-        self.send_header('Content-Length', str(len(data)))
-        for key, value in headers:
-            self.send_header(key, value)
-        self.end_headers()
-        self.wfile.write(data)
-
-    def do_GET(self):
-        if self.path.startswith('/admin/constance/config/'):
-            if ('sessionid=' + SESSION) in (self.headers.get('Cookie') or ''):
-                return self._send(200, CONSTANCE_PAGE)
-            return self._send(302, '', [('Location', '/admin/login/?next=/admin/constance/config/')])
-        if self.path.startswith('/admin/login/'):
-            return self._send(200, login_page(''))
-        self._send(404, 'not found')
-
-    def do_POST(self):
-        length = int(self.headers.get('Content-Length') or 0)
-        form = urllib.parse.parse_qs(self.rfile.read(length).decode('utf-8'))
-        if self.path != '/admin/login/' or form.get('csrfmiddlewaretoken', [''])[0] != LOGIN_TOKEN:
-            return self._send(403, 'forbidden')
-        if form.get('username', [''])[0] == self.USER and form.get('password', [''])[0] == self.PASSWORD:
-            return self._send(302, '', [('Location', '/admin/constance/config/'),
-                                        ('Set-Cookie', 'sessionid=%s; Path=/' % SESSION)])
-        return self._send(200, login_page('<p>Please enter the correct username and password.</p>'))
-
-    def log_message(self, *a):
-        pass
-
-
-class InstanceSignIn(unittest.TestCase):
-    NAMES = {'SHOW_BANNER', 'SHOW_TIPS', 'BLURRY_THRESHOLD_ON_MOBILE', 'WELCOME_TEXT', 'MATCHING_METHOD',
-             'SFTP_PASSWORD'}
-
-    @classmethod
-    def setUpClass(cls):
-        cls.server = ThreadingHTTPServer(('127.0.0.1', 0), FakeInstance)
-        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
-        cls.base = 'http://127.0.0.1:%d' % cls.server.server_address[1]
-
-    @classmethod
-    def tearDownClass(cls):
-        cls.server.shutdown()
-        cls.server.server_close()
-
-    def test_signs_in_and_reads_current_values_of_known_settings(self):
-        values = build_kb.read_instance_values(self.base, 'qa-user', SECRET, self.NAMES)
-        self.assertEqual(values, {'SHOW_BANNER': True, 'SHOW_TIPS': False,
-                                  'BLURRY_THRESHOLD_ON_MOBILE': '0.8', 'WELCOME_TEXT': 'Hello there',
-                                  'MATCHING_METHOD': 'b'})
-
-    def test_password_fields_and_names_outside_the_guide_are_not_stored(self):
-        values = build_kb.read_instance_values(self.base, 'qa-user', SECRET, self.NAMES)
-        self.assertNotIn('SFTP_PASSWORD', values)
-        self.assertNotIn('NOT_IN_GUIDE', values)
-
-    def test_refused_sign_in_is_reported_without_url_or_password(self):
-        with self.assertRaises(build_kb.InstanceReadError) as ctx:
-            build_kb.read_instance_values(self.base, 'qa-user', 'not-the-password', self.NAMES)
-        self.assertEqual(str(ctx.exception), 'sign-in was refused')
-
-    def test_fetch_instance_uses_the_instance_env_and_reports_ok(self):
-        env = {'KB_INSTANCE_HARR_URL': self.base, 'KB_INSTANCE_HARR_USER': 'qa-user',
-               'KB_INSTANCE_HARR_PASSWORD': SECRET}
-        with mock.patch.dict(os.environ, env):
-            result = build_kb.fetch_instance('harr', self.NAMES)
-        self.assertEqual(result['status'], 'ok')
-        self.assertEqual(result['values']['BLURRY_THRESHOLD_ON_MOBILE'], '0.8')
-        self.assertEqual(result['count'], 5)
-
-    def test_failed_instance_read_never_contains_url_or_credentials(self):
-        env = {'KB_INSTANCE_HARR_URL': self.base, 'KB_INSTANCE_HARR_USER': 'qa-user',
-               'KB_INSTANCE_HARR_PASSWORD': 'nope-' + SECRET}
-        with mock.patch.dict(os.environ, env):
-            result = build_kb.fetch_instance('harr', self.NAMES)
-        text = json.dumps(result)
-        self.assertEqual(result['status'], 'error')
-        self.assertNotIn(SECRET, text)
-        self.assertNotIn('127.0.0.1', text)
-
-    def test_unreachable_instance_reports_the_error_class_only(self):
-        env = {'KB_INSTANCE_KRCS_URL': 'http://127.0.0.1:9', 'KB_INSTANCE_KRCS_USER': 'u',
-               'KB_INSTANCE_KRCS_PASSWORD': SECRET}
-        with mock.patch.dict(os.environ, env):
-            result = build_kb.fetch_instance('krcs', self.NAMES)
-        self.assertEqual(result['status'], 'error')
-        self.assertNotIn(SECRET, json.dumps(result))
-        self.assertNotIn('127.0.0.1', json.dumps(result))
-
-    def test_page_without_known_settings_is_an_error(self):
-        with self.assertRaises(build_kb.InstanceReadError) as ctx:
-            build_kb.read_instance_values(self.base, 'qa-user', SECRET, {'SOMETHING_ELSE'})
-        self.assertEqual(str(ctx.exception), 'no Constance settings found on the settings page')
-
-    def test_unconfigured_instance_is_reported_not_read(self):
-        with mock.patch.dict(os.environ, {}, clear=False):
-            for key in ('KB_INSTANCE_WAKE_URL', 'KB_INSTANCE_WAKE_USER', 'KB_INSTANCE_WAKE_PASSWORD'):
-                os.environ.pop(key, None)
-            self.assertEqual(build_kb.fetch_instance('wake', self.NAMES), {'status': 'not_configured'})
-
-
-class FormParsing(unittest.TestCase):
-    def test_checkbox_select_textarea_and_password_fields(self):
-        parser = build_kb._parse_form(CONSTANCE_PAGE)
-        self.assertIs(parser.values['SHOW_BANNER'], True)
-        self.assertIs(parser.values['SHOW_TIPS'], False)
-        self.assertEqual(parser.values['MATCHING_METHOD'], 'b')
-        self.assertEqual(parser.values['WELCOME_TEXT'], 'Hello there')
-        self.assertNotIn('SFTP_PASSWORD', parser.values)
-        self.assertFalse(parser.has_login_form)
-        self.assertEqual(parser.hidden['csrfmiddlewaretoken'], 'page-token')
-
-    def test_login_form_is_recognised(self):
-        self.assertTrue(build_kb._parse_form(login_page('')).has_login_form)
-
-
 class BuildKeepsGoodData(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
@@ -241,7 +92,7 @@ class BuildKeepsGoodData(unittest.TestCase):
         self.out = os.path.join(self.tmp, 'kb', 'kb.json')
 
     def run_build(self, *extra):
-        argv = ['--out', self.out, '--settings', self.settings_path, '--skip-instances'] + list(extra)
+        argv = ['--out', self.out, '--settings', self.settings_path] + list(extra)
         return build_kb.main(argv)
 
     def test_failed_confluence_keeps_previous_passages_marked_stale(self):
@@ -263,24 +114,6 @@ class BuildKeepsGoodData(unittest.TestCase):
             self.assertNotIn(SECRET, fh.read())
         self.assertEqual(kb['settings'][0]['name'], 'BLUR_THRESHOLD')
         self.assertNotIn('extra', kb['settings'][0])
-
-    def test_failed_instance_keeps_previous_values_marked_stale(self):
-        os.makedirs(os.path.dirname(self.out), exist_ok=True)
-        previous = {'settings': [], 'chunks': [], 'sources': {},
-                    'instances': {'harr': {'status': 'ok', 'refreshed_at': '2026-12-17T02:00:00Z',
-                                           'values': {'BLUR_THRESHOLD': 0.8}}}}
-        with open(self.out, 'w', encoding='utf-8') as fh:
-            json.dump(previous, fh)
-        env = {'KB_INSTANCE_HARR_URL': 'http://127.0.0.1:9', 'KB_INSTANCE_HARR_USER': 'u',
-               'KB_INSTANCE_HARR_PASSWORD': SECRET}
-        with mock.patch.dict(os.environ, env, clear=True):
-            argv = ['--out', self.out, '--settings', self.settings_path, '--skip-confluence']
-            self.assertEqual(build_kb.main(argv), 0)
-        with open(self.out, encoding='utf-8') as fh:
-            kb = json.load(fh)
-        self.assertEqual(kb['instances']['harr']['status'], 'stale')
-        self.assertEqual(kb['instances']['harr']['values'], {'BLUR_THRESHOLD': 0.8})
-        self.assertNotIn(SECRET, json.dumps(kb))
 
     def test_missing_guide_file_keeps_previous_settings(self):
         os.makedirs(os.path.dirname(self.out), exist_ok=True)
