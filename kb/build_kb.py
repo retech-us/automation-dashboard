@@ -36,7 +36,7 @@ DEFAULT_OUT = '/var/lib/automation-dashboard/kb/kb.json'
 DEFAULT_SETTINGS = '/var/lib/automation-dashboard/constance-settings.json'
 DEFAULT_SPACES = ['REB', 'REB2', 'REB3', 'PROD', 'SE', 'RN', 'RTM', 'RCS']
 CHUNK_CHARS = 1200
-MAX_PAGES = 2000
+MAX_PAGES = 5000
 # Confluence can be slow on some pages: wait longer, and fetch fewer pages per request.
 HTTP_TIMEOUT = 90
 PAGE_SIZE = 25
