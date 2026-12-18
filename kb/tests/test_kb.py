@@ -5,6 +5,7 @@ import os
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
@@ -79,6 +80,40 @@ class ConfluenceFetch(unittest.TestCase):
         self.assertIn('Blurry photos are rejected', blur['text'])
         expected = 'Basic ' + base64.b64encode(b'svc@example.com:TOKEN-VALUE').decode('ascii')
         self.assertTrue(all(a == expected for a in FakeConfluence.seen_auth))
+
+
+class SlowFirstRequest(BaseHTTPRequestHandler):
+    """The first request stalls longer than the client waits; later requests answer at once."""
+    stalls_left = 1
+
+    def do_GET(self):
+        if SlowFirstRequest.stalls_left:
+            SlowFirstRequest.stalls_left -= 1
+            time.sleep(1.5)
+            return
+        data = json.dumps({'results': [page(3, 'Slow page', 'REB', '<p>Answered after a retry.</p>')], '_links': {}}).encode('utf-8')
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, *a):
+        pass
+
+
+class ConfluenceTimeoutRetry(unittest.TestCase):
+    def test_a_stalled_request_is_retried_and_the_build_continues(self):
+        server = ThreadingHTTPServer(('127.0.0.1', 0), SlowFirstRequest)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        SlowFirstRequest.stalls_left = 1
+        base = 'http://127.0.0.1:%d' % server.server_address[1]
+        with mock.patch.object(build_kb, 'HTTP_TIMEOUT', 0.5), mock.patch.object(build_kb.time, 'sleep'):
+            chunks, pages = build_kb.fetch_confluence(base, 'svc@example.com', 'TOKEN-VALUE', ['REB'])
+        self.assertEqual(pages, 1)
+        self.assertEqual(chunks[0]['title'], 'Slow page')
 
 
 class BuildKeepsGoodData(unittest.TestCase):

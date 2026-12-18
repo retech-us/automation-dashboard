@@ -37,7 +37,9 @@ DEFAULT_SETTINGS = '/var/lib/automation-dashboard/constance-settings.json'
 DEFAULT_SPACES = ['REB', 'REB2', 'REB3', 'PROD', 'SE', 'RN', 'RTM', 'RCS']
 CHUNK_CHARS = 1200
 MAX_PAGES = 2000
-HTTP_TIMEOUT = 30
+# Confluence can be slow on some pages: wait longer, and fetch fewer pages per request.
+HTTP_TIMEOUT = 90
+PAGE_SIZE = 25
 
 
 def utc_now():
@@ -144,7 +146,7 @@ def _confluence_get(url, auth_header):
                 time.sleep(int(err.headers.get('Retry-After', '5') or 5))
                 continue
             raise RuntimeError(f'Confluence returned HTTP {err.code}')
-        except urllib.error.URLError:
+        except OSError:  # URLError, and socket timeouts while the body is read
             if attempt < 3:
                 time.sleep(2 ** attempt)
                 continue
@@ -158,7 +160,7 @@ def fetch_confluence(base_url, email, token, spaces, max_pages=MAX_PAGES):
     auth = 'Basic ' + base64.b64encode(f'{email}:{token}'.encode('utf-8')).decode('ascii')
     space_list = ', '.join('"%s"' % s for s in spaces)
     cql = f'type = page AND space in ({space_list})'
-    query = urllib.parse.urlencode({'cql': cql, 'limit': 50, 'start': 0,
+    query = urllib.parse.urlencode({'cql': cql, 'limit': PAGE_SIZE, 'start': 0,
                                     'expand': 'space,version,body.view'})
     url = f'{base}/wiki/rest/api/content/search?{query}'
     chunks, pages = [], 0

@@ -47,6 +47,7 @@
     inst: '',
     live: {}, // { slug: { status, values: {NAME: value}, fetchedAt, message, at } }, read from the instance
     promptShown: {}, // instances whose sign-in box has been opened once on this page
+    conf: {}, // setting name -> Confluence section HTML, read once per page load
   };
   let searchTimer = null;
 
@@ -247,14 +248,16 @@
       <div class="cg-sec"><h5>What it does</h5><p class="cg-plain">${esc(r.plain)}</p></div>
       <div class="cg-sec cg-impact"><span class="cg-impact__lbl">What changes in the flow</span><p>${esc(r.impact)}</p></div>
       <div class="cg-sec"><h5>Used in</h5><div class="cg-areas">${areas}</div></div>
-      <div class="cg-sec cg-tech"><h5>Technical details</h5>
+      <div class="cg-sec cg-conf" data-conf="${esc(r.name)}"><h5>From Confluence</h5><div class="cg-conf__body">${S.conf[r.name] || '<p class="cg-conf__note">Looking for Confluence pages about this setting…</p>'}</div></div>
+      <details class="cg-sec cg-tech">
+        <summary>Technical details <span class="cg-tech__hint">for developers: help text, code default, where it is read</span></summary>
         <div class="cg-tech__body">
           <div><h5>Developer help text</h5>${esc(r.help || '(none)')}</div>
           <div><h5>Code default</h5><span class="val">${esc(r.default_text)}</span> &middot; group ${esc(r.group)}</div>
           <div><h5>Read in code (${r.read_count})</h5>${reads}</div>
           <div><h5>Linked to (${r.links.length})</h5>${links}</div>
         </div>
-      </div>`;
+      </details>`;
   }
 
   // ---------- filtering and rendering ----------
@@ -319,6 +322,33 @@
       return;
     }
     pane.innerHTML = '<button type="button" class="btn btn--ghost btn--sm cg-back" data-back>&larr; Back to list</button>' + detailHtml(r);
+    loadConfluence(r);
+  }
+  // Confluence pages that share words with the setting's title, from the copilot's knowledge base on the runner.
+  // Read once per page load. Each page is listed with its own link, so the reader can check it.
+  function loadConfluence(r) {
+    if (S.conf[r.name]) return;
+    fetch(`/api/runner/kb_search?q=${encodeURIComponent(r.title || r.name)}`, { cache: 'no-store' })
+      .then(res => res.json().catch(() => ({})))
+      .then(body => {
+        let html;
+        if (!Array.isArray(body.passages)) {
+          html = '<p class="cg-conf__note">Confluence is not connected on this runner yet, so only the guide is shown.</p>';
+        } else {
+          const hits = body.passages.filter(p => p.matched && p.matched.length).slice(0, 3);
+          html = hits.length
+            ? hits.map(p => `<div class="cg-conf__hit"><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.title)}</a> <span class="cg-conf__space">${esc(p.space || '')}${p.updated ? ' · updated ' + esc(String(p.updated).slice(0, 10)) : ''}</span><p>${esc(p.snippet || '')}</p></div>`).join('') +
+              '<p class="cg-conf__note">These pages share words with the setting title. Read them before relying on them.</p>'
+            : '<p class="cg-conf__note">No Confluence page mentions this setting yet.</p>';
+        }
+        S.conf[r.name] = html;
+        const box = document.querySelector(`#cg-detail .cg-conf[data-conf="${CSS.escape(r.name)}"] .cg-conf__body`);
+        if (box) box.innerHTML = html;
+      })
+      .catch(() => {
+        const box = document.querySelector(`#cg-detail .cg-conf[data-conf="${CSS.escape(r.name)}"] .cg-conf__body`);
+        if (box) box.innerHTML = '<p class="cg-conf__note">The runner could not be reached for Confluence pages.</p>';
+      });
   }
   function render() {
     renderCats();
