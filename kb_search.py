@@ -80,6 +80,45 @@ def load(path):
         return _cache
 
 
+# A setting name as it is written in Confluence: upper case, digits and underscores.
+NAME_WORD = re.compile(r'\b[A-Z][A-Z0-9_]{2,}\b')
+MAX_PAGES_PER_SETTING = 5
+_index_cache = {'key': None, 'value': None}
+
+
+def _around(text, word, width=110):
+    at = text.find(word)
+    if at < 0:
+        return ''
+    start, end = max(0, at - width), min(len(text), at + len(word) + width)
+    return ('…' if start else '') + ' '.join(text[start:end].split()) + ('…' if end < len(text) else '')
+
+
+def settings_index(path):
+    """Map each setting name to the Confluence pages that write it out in full (exact name, upper case).
+
+    Built once per knowledge-base file; the result is reused until the file changes.
+    """
+    mtime = os.path.getmtime(path)
+    key = (path, mtime)
+    if _index_cache['key'] == key:
+        return _index_cache['value']
+    cache = load(path)
+    names = {rec['name'] for rec, _ in cache['settings'][0]}
+    pages = {}
+    for rec, _ in cache['chunks'][0]:
+        text = rec.get('text') or ''
+        for word in set(NAME_WORD.findall(text)) & names:
+            found = pages.setdefault(word, [])
+            if len(found) >= MAX_PAGES_PER_SETTING or any(p['url'] == rec.get('url') for p in found):
+                continue
+            found.append({'title': rec.get('title'), 'space': rec.get('space'), 'url': rec.get('url'),
+                          'updated': rec.get('updated'), 'snippet': _around(text, word)})
+    value = {'built_at': cache['kb'].get('built_at'), 'sources': cache['kb'].get('sources') or {}, 'pages': pages}
+    _index_cache.update({'key': key, 'value': value})
+    return value
+
+
 def _expand(qterms, vocab):
     """Map each query word to {index word: factor} for every index word it matches."""
     return {q: {t: f for t in vocab for f in [_variant(q, t)] if f} for q in qterms}

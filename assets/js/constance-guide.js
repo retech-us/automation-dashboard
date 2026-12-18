@@ -47,6 +47,9 @@
     inst: '',
     live: {}, // { slug: { status, values: {NAME: value}, fetchedAt, message, at } }, read from the instance
     promptShown: {}, // instances whose sign-in box has been opened once on this page
+    confIndex: null, // setting name -> Confluence pages that write it out in full; null until read
+    confSources: {}, // what the knowledge base says about Confluence (status, error)
+    confErr: '', // the index could not be read
   };
   let searchTimer = null;
 
@@ -217,9 +220,11 @@
     const c = compare(r);
     const dot = (c.state === 'changed' || c.state === 'unknown')
       ? '<span class="cg-dot" title="Differs from your instance value"></span>' : '';
+    const pages = (S.confIndex && S.confIndex[r.name]) || [];
+    const conf = pages.length ? `<span class="cg-conf-badge" title="Named in ${pages.length} Confluence page(s)">Confluence ${pages.length}</span>` : '';
     return `<button type="button" class="cg-row" data-sel="${esc(r.name)}" aria-current="${active ? 'true' : 'false'}">
       <span class="cg-row__main"><span class="cg-row__title">${esc(r.title)}</span><span class="cg-row__name">${nameHtml(r.name)}</span></span>
-      <span class="cg-row__end">${kindBadge(r)}${dot}</span>
+      <span class="cg-row__end">${conf}${kindBadge(r)}${dot}</span>
     </button>`;
   }
   function detailHtml(r) {
@@ -247,14 +252,16 @@
       <div class="cg-sec"><h5>What it does</h5><p class="cg-plain">${esc(r.plain)}</p></div>
       <div class="cg-sec cg-impact"><span class="cg-impact__lbl">What changes in the flow</span><p>${esc(r.impact)}</p></div>
       <div class="cg-sec"><h5>Used in</h5><div class="cg-areas">${areas}</div></div>
-      <div class="cg-sec cg-tech"><h5>Technical details</h5>
+      <div class="cg-sec cg-conf"><h5>In Confluence</h5><div class="cg-conf__body">${confHtml(r)}</div></div>
+      <details class="cg-sec cg-tech">
+        <summary>Technical details <span class="cg-tech__hint">for developers: help text, code default, where it is read</span></summary>
         <div class="cg-tech__body">
           <div><h5>Developer help text</h5>${esc(r.help || '(none)')}</div>
           <div><h5>Code default</h5><span class="val">${esc(r.default_text)}</span> &middot; group ${esc(r.group)}</div>
           <div><h5>Read in code (${r.read_count})</h5>${reads}</div>
           <div><h5>Linked to (${r.links.length})</h5>${links}</div>
         </div>
-      </div>`;
+      </details>`;
   }
 
   // ---------- filtering and rendering ----------
@@ -320,6 +327,48 @@
     }
     pane.innerHTML = '<button type="button" class="btn btn--ghost btn--sm cg-back" data-back>&larr; Back to list</button>' + detailHtml(r);
   }
+  // The knowledge base lists, for each setting, the Confluence pages that write its name out in full.
+  // Read once per page load. A setting with no such page says so; nothing is guessed from similar words.
+  function confHtml(r) {
+    if (S.confIndex === null) {
+      return S.confErr ? `<p class="cg-conf__note">${esc(S.confErr)}</p>` : '<p class="cg-conf__note">Looking for Confluence pages about this setting…</p>';
+    }
+    const pages = S.confIndex[r.name] || [];
+    if (pages.length) {
+      return pages.map(p => `<div class="cg-conf__hit"><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.title)}</a>
+        <span class="cg-conf__space">${esc(p.space || '')}${p.updated ? ' · updated ' + esc(String(p.updated).slice(0, 10)) : ''}</span>
+        <p>${esc(p.snippet || '')}</p></div>`).join('') +
+        '<p class="cg-conf__note">These pages write the setting name out in full, so they are about this setting.</p>';
+    }
+    const c = S.confSources.confluence;
+    if (c && c.status !== 'ok') {
+      return `<p class="cg-conf__note">Confluence pages are not loaded on this runner yet${c.error ? ' (' + esc(c.error) + ')' : ''}. The guide is shown without them.</p>`;
+    }
+    return '<p class="cg-conf__note">No Confluence page names this setting yet.</p>';
+  }
+  function loadConfIndex() {
+    fetch('/api/runner/kb_settings_index', { cache: 'no-store' })
+      .then(res => res.json().catch(() => ({})))
+      .then(body => {
+        if (body.pages) {
+          S.confIndex = body.pages;
+          S.confSources = body.sources || {};
+          S.confErr = '';
+        } else {
+          S.confIndex = {};
+          S.confSources = {};
+          S.confErr = 'Confluence is not connected on this runner yet, so only the guide is shown.';
+        }
+        render();
+      })
+      .catch(() => {
+        S.confIndex = {};
+        S.confSources = {};
+        S.confErr = 'The runner could not be reached for Confluence pages.';
+        render();
+      });
+  }
+
   function render() {
     renderCats();
     renderChips();
@@ -535,6 +584,7 @@
     if (!$('cg-list')) buildShell();
     // Opening the tab reads the selected instance's values again, when a sign-in is kept for it.
     load().then(() => autoRead(S.inst));
+    if (S.confIndex === null) loadConfIndex();
   }
 
   window.ConstanceGuide = { init, open: openSetting };

@@ -5,6 +5,7 @@ import os
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
@@ -79,6 +80,86 @@ class ConfluenceFetch(unittest.TestCase):
         self.assertIn('Blurry photos are rejected', blur['text'])
         expected = 'Basic ' + base64.b64encode(b'svc@example.com:TOKEN-VALUE').decode('ascii')
         self.assertTrue(all(a == expected for a in FakeConfluence.seen_auth))
+
+
+class SlowFirstRequest(BaseHTTPRequestHandler):
+    """The first request stalls longer than the client waits; later requests answer at once."""
+    stalls_left = 1
+
+    def do_GET(self):
+        if SlowFirstRequest.stalls_left:
+            SlowFirstRequest.stalls_left -= 1
+            time.sleep(1.5)
+            return
+        data = json.dumps({'results': [page(3, 'Slow page', 'REB', '<p>Answered after a retry.</p>')], '_links': {}}).encode('utf-8')
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, *a):
+        pass
+
+
+class SettingsIndex(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.path = os.path.join(self.tmp, 'kb.json')
+        kb = {
+            'built_at': '2026-12-18T02:00:00Z',
+            'settings': [
+                {'name': 'BLURRY_THRESHOLD_ON_MOBILE', 'title': 'Blurry threshold on mobile', 'plain': 'Blur limit.'},
+                {'name': 'SHOW_BANNER', 'title': 'Show banner', 'plain': 'Banner switch.'},
+            ],
+            'chunks': [
+                {'id': 'confluence:1:0', 'type': 'confluence', 'title': 'Blur settings', 'space': 'REB',
+                 'url': 'https://x.example/wiki/spaces/REB/pages/1', 'updated': '2026-12-17',
+                 'text': 'Set BLURRY_THRESHOLD_ON_MOBILE to 0.8. Photos above it are rejected. UNKNOWN_THING is not a setting.'},
+                {'id': 'confluence:1:1', 'type': 'confluence', 'title': 'Blur settings', 'space': 'REB',
+                 'url': 'https://x.example/wiki/spaces/REB/pages/1', 'updated': '2026-12-17',
+                 'text': 'Second part of the same page mentions BLURRY_THRESHOLD_ON_MOBILE again.'},
+                {'id': 'confluence:2:0', 'type': 'confluence', 'title': 'Banner', 'space': 'PROD',
+                 'url': 'https://x.example/wiki/spaces/PROD/pages/2', 'updated': '2026-12-10',
+                 'text': 'The store banner is controlled by SHOW_BANNER. blurry_threshold_on_mobile in lower case is not a name.'},
+            ],
+        }
+        with open(self.path, 'w', encoding='utf-8') as fh:
+            json.dump(kb, fh)
+
+    def test_names_map_to_the_pages_that_write_them_out(self):
+        index = kb_search.settings_index(self.path)
+        self.assertEqual(index['built_at'], '2026-12-18T02:00:00Z')
+        pages = index['pages']
+        self.assertEqual([p['title'] for p in pages['BLURRY_THRESHOLD_ON_MOBILE']], ['Blur settings'])
+        self.assertEqual([p['title'] for p in pages['SHOW_BANNER']], ['Banner'])
+
+    def test_a_page_listed_once_with_a_snippet_around_the_name(self):
+        pages = kb_search.settings_index(self.path)['pages']
+        blur = pages['BLURRY_THRESHOLD_ON_MOBILE']
+        self.assertEqual(len(blur), 1)
+        self.assertEqual(blur[0]['url'], 'https://x.example/wiki/spaces/REB/pages/1')
+        self.assertIn('BLURRY_THRESHOLD_ON_MOBILE to 0.8', blur[0]['snippet'])
+        self.assertEqual(blur[0]['space'], 'REB')
+
+    def test_words_that_are_not_settings_or_differ_in_case_are_ignored(self):
+        pages = kb_search.settings_index(self.path)['pages']
+        self.assertNotIn('UNKNOWN_THING', pages)
+        self.assertEqual(len(pages['BLURRY_THRESHOLD_ON_MOBILE']), 1)
+
+
+class ConfluenceTimeoutRetry(unittest.TestCase):
+    def test_a_stalled_request_is_retried_and_the_build_continues(self):
+        server = ThreadingHTTPServer(('127.0.0.1', 0), SlowFirstRequest)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        SlowFirstRequest.stalls_left = 1
+        base = 'http://127.0.0.1:%d' % server.server_address[1]
+        with mock.patch.object(build_kb, 'HTTP_TIMEOUT', 0.5), mock.patch.object(build_kb.time, 'sleep'):
+            chunks, pages = build_kb.fetch_confluence(base, 'svc@example.com', 'TOKEN-VALUE', ['REB'])
+        self.assertEqual(pages, 1)
+        self.assertEqual(chunks[0]['title'], 'Slow page')
 
 
 class BuildKeepsGoodData(unittest.TestCase):
