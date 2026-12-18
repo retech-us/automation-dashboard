@@ -334,6 +334,10 @@
         let html;
         if (!Array.isArray(body.passages)) {
           html = '<p class="cg-conf__note">Confluence is not connected on this runner yet, so only the guide is shown.</p>';
+        } else if (!body.passages.length && (body.sources || {}).confluence && body.sources.confluence.status !== 'ok') {
+          // No pages yet because the last Confluence read failed or has not run: say so, not "no page mentions it".
+          const why = body.sources.confluence.error ? ` (${body.sources.confluence.error})` : '';
+          html = `<p class="cg-conf__note">Confluence pages are not loaded on this runner yet${esc(why)}. The guide is shown without them.</p>`;
         } else {
           const hits = body.passages.filter(p => p.matched && p.matched.length).slice(0, 3);
           html = hits.length
