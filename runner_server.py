@@ -3311,6 +3311,7 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
         "/api/runner/constance_read",
         "/api/runner/constance_forget",
         "/api/runner/kb_search",
+        "/api/runner/kb_settings_index",
     )
 
     def end_headers(self):
@@ -6019,6 +6020,17 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
             self.send_header("Cache-Control", "no-cache")
             self.end_headers()
             self.wfile.write(body)
+            return
+        elif self.path.startswith("/api/runner/kb_settings_index"):
+            # Which Confluence pages name each setting, for the Constance guide. Same origin only.
+            if not KB_PATH.exists():
+                self._send_json({"status": "error", "message": "The knowledge base has not been built on this runner yet."}, status=404)
+                return
+            try:
+                import kb_search
+                self._send_json(kb_search.settings_index(str(KB_PATH)))
+            except (OSError, ValueError):
+                self._send_json({"status": "error", "message": "The knowledge base file could not be read."}, status=500)
             return
         elif self.path.startswith("/api/runner/kb_search"):
             # Copilot answers from the daily knowledge base. Same origin only: no CORS header.
