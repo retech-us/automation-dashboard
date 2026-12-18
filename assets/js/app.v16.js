@@ -12,7 +12,7 @@ const REPO_DISPLAY = {
   api: { icon: '🔌', label: 'API', color: '#f59e0b' },
 };
 
-const DASHBOARD_TABS = ['overview', 'attention', 'trends', 'suites', 'jira', 'ir', 'sentry', 'ir-studio', 'shelf-mobile'];
+const DASHBOARD_TABS = ['overview', 'attention', 'trends', 'suites', 'jira', 'ir', 'sentry', 'constance', 'ir-studio', 'shelf-mobile'];
 // Old tab ids kept working for bookmarks and saved state.
 const LEGACY_TAB_ALIASES = { ai: 'trends' };
 let CURRENT_RESULTS = [];
@@ -3159,6 +3159,9 @@ function setActiveTab(tab, { persist = true, updateUrl = true } = {}) {
   }
   if (tab === 'sentry' && window.SentryUsage) {
     window.SentryUsage.render();
+  }
+  if (tab === 'constance' && window.ConstanceGuide) {
+    window.ConstanceGuide.init();
   }
   if (tab === 'shelf-mobile') {
     const frame = document.getElementById('iframe-shelf-mobile');

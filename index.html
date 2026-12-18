@@ -13,6 +13,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;0,9..40,700;0,9..40,800;1,9..40,400&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="assets/css/dashboard.v16.css?v=20261210i" />
+  <link rel="stylesheet" href="assets/css/constance-guide.css?v=20261217b" />
   <script>
     (function() {
       try {
@@ -107,6 +108,7 @@
       <button type="button" class="tab-btn" role="tab" id="tab-jira" data-tab="jira" aria-controls="panel-jira" aria-selected="false">🎯 Jira Quality &amp; Delivery</button>
       <button type="button" class="tab-btn" role="tab" id="tab-ir" data-tab="ir" aria-controls="panel-ir" aria-selected="false">🛒 Intelligent Reset</button>
       <button type="button" class="tab-btn" role="tab" id="tab-sentry" data-tab="sentry" aria-controls="panel-sentry" aria-selected="false">🔭 Sentry</button>
+      <button type="button" class="tab-btn" role="tab" id="tab-constance" data-tab="constance" aria-controls="panel-constance" aria-selected="false">📘 Constance Settings</button>
       <button type="button" class="tab-btn tab-btn--runner-tab" role="tab" id="tab-ir-studio" data-tab="ir-studio" aria-controls="panel-ir-studio" aria-selected="false" title="Open Intelligent Reset Studio">
         🏬 IR Studio
       </button>
@@ -1609,6 +1611,11 @@
       </section>
     </div>
 
+    <!-- Constance settings guide (data loads when the tab opens; see assets/js/constance-guide.js) -->
+    <div id="panel-constance" class="tab-panel" role="tabpanel" aria-labelledby="tab-constance" hidden>
+      <div id="constance-root" class="cg"></div>
+    </div>
+
     <!-- Embedded IR Studio Tab Panel (In Same Tab) -->
     <div id="panel-ir-studio" class="tab-panel" role="tabpanel" aria-labelledby="tab-ir-studio" hidden>
       <section class="panel" style="padding:0; overflow:hidden; border-radius:16px;">
@@ -1872,6 +1879,7 @@
   <script src="assets/js/ir-flow.js?v=20261217c"></script>
   <script src="assets/js/agent-center.js?v=20261012f"></script>
   <script src="assets/js/sentry-usage.js?v=20261012c"></script>
-  <script src="assets/js/app.v16.js?v=20261210i"></script>
+  <script src="assets/js/constance-guide.js?v=20261217b"></script>
+  <script src="assets/js/app.v16.js?v=20261217a"></script>
 </body>
 </html>

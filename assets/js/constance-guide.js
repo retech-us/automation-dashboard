@@ -1,0 +1,444 @@
+/* Constance settings guide, shown as the "Constance Settings" dashboard tab.
+ *
+ * Data: assets/data/constance-settings.json (plain-language explanations checked against the code).
+ * Instances: the same list as the Intelligent Reset instance picker (#ir-instance-picker), so both
+ * tabs name the instances the same way. Choosing an instance here does not change the Intelligent
+ * Reset tab, and it does not load any tasks.
+ * "My instance values" are kept in this browser only, one set per instance.
+ */
+(function (window, document) {
+  'use strict';
+
+  // Served by the automation runner, not as a static file: the repo is published to GitHub Pages.
+  const DATA_URL = '/api/runner/constance_settings';
+  const VALUES_KEY = 'automation-dashboard.constance.values.v1';
+  const MOBILE_QUERY = '(max-width: 900px)';
+  const KIND_LABEL = { switch: 'On / Off', number: 'Number', text: 'Text', list: 'List', secret: 'Secret', other: 'Setting' };
+  const CHIPS = [
+    ['switch', 'On / Off only'], ['number', 'Numbers only'], ['text', 'Text'],
+    ['read', 'Read by the code'], ['linked', 'Linked to other settings'], ['changed', 'Changed for my instance'],
+  ];
+  const GLOSSARY = [
+    ['Setting', 'One option the system reads. The name is shown in grey under the title.'],
+    ['On / Off', 'A switch. On turns the feature on, Off turns it off.'],
+    ['Number or threshold', 'A limit or cut-off. A threshold is the level a value must pass before the system acts.'],
+    ['Default', 'The value the system uses when nobody has changed it.'],
+    ['Planogram', 'The planned layout of products on a shelf, used as the reference for checks.'],
+    ['Bay', 'One fixed section of shelving in an aisle.'],
+    ['Scan / capture', 'A set of photos taken of a shelf, which the system then analyses.'],
+    ['OOS / OSA', 'Out of stock, and on-shelf availability (is the product on the shelf when it should be).'],
+    ['Task', 'A piece of work for a store visit, such as checking one shelf or one category.'],
+    ['Wandering / invader', 'A product found in a place it does not belong on the planned layout.'],
+    ['SFTP', 'A file-transfer connection used to send reports to another system.'],
+    ['Feature vector (FV)', "A stored fingerprint of a product's look, used to recognise it again in photos."],
+  ];
+
+  const S = {
+    loaded: false,
+    loading: null,
+    settings: [],
+    byName: {},
+    cats: [],
+    cat: 'all',
+    q: '',
+    chips: new Set(),
+    sel: null,
+    mobileOpen: false,
+    inst: '',
+    values: {}, // { slug: { values: {NAME: value}, savedAt } }
+  };
+  let searchTimer = null;
+
+  // ---------- small helpers ----------
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+  // Break long setting names only after underscores so they stay readable in narrow boxes.
+  function nameHtml(n) { return esc(n).replace(/_/g, '_\u200B'); }
+  function fmtVal(v) { return typeof v === 'string' ? v : JSON.stringify(v); }
+  function isMobile() { return window.matchMedia(MOBILE_QUERY).matches; }
+  function $(id) { return document.getElementById(id); }
+  function counts() {
+    const c = {};
+    S.settings.forEach(r => { c[r.category] = (c[r.category] || 0) + 1; });
+    return c;
+  }
+
+  // ---------- instances (shared with the Intelligent Reset picker) ----------
+  function instanceOptions() {
+    const src = $('ir-instance-picker');
+    if (!src) return [];
+    return [...src.options].filter(o => o.value && o.value !== 'custom').map(o => ({ value: o.value, label: o.textContent.trim() }));
+  }
+  function instLabel() {
+    const o = instanceOptions().find(x => x.value === S.inst);
+    return o ? o.label : (S.inst || 'Instance');
+  }
+  function setupInstances() {
+    const opts = instanceOptions();
+    const src = $('ir-instance-picker');
+    const preferred = src && src.value && src.value !== 'custom' ? src.value : '';
+    S.inst = opts.some(o => o.value === S.inst) ? S.inst : (opts.some(o => o.value === preferred) ? preferred : (opts[0] ? opts[0].value : ''));
+    $('cg-inst').innerHTML = opts.map(o => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join('');
+    $('cg-inst').value = S.inst;
+  }
+  function loadValues() {
+    try { S.values = JSON.parse(window.localStorage.getItem(VALUES_KEY)) || {}; } catch (e) { S.values = {}; }
+  }
+  function saveValuesToStore() {
+    try { window.localStorage.setItem(VALUES_KEY, JSON.stringify(S.values)); } catch (e) { /* storage full or blocked */ }
+  }
+  function instValues() { return (S.values[S.inst] && S.values[S.inst].values) || {}; }
+  function compare(r) {
+    const vals = instValues();
+    if (!(r.name in vals)) return { state: 'none' };
+    const v = vals[r.name];
+    if (r.kind === 'secret') return { state: 'hidden', v: '(hidden)' };
+    if (r.default_value === null || r.default_value === undefined) return { state: 'unknown', v };
+    return { state: JSON.stringify(r.default_value) === JSON.stringify(v) ? 'same' : 'changed', v };
+  }
+  function instanceBadge(r) {
+    const c = compare(r);
+    if (c.state === 'none') return '';
+    if (c.state === 'hidden') return `<span class="badge">Your value: hidden</span>`;
+    if (c.state === 'unknown') return `<span class="badge changed">Your value: ${esc(fmtVal(c.v))}</span>`;
+    if (c.state === 'same') return `<span class="badge same">Same as default</span>`;
+    return `<span class="badge changed">Changed: ${esc(fmtVal(c.v))}</span>`;
+  }
+  function renderValuesStatus(message, isError) {
+    const el = $('cg-status');
+    if (!el) return;
+    if (message) {
+      el.textContent = message;
+      el.classList.toggle('cg-status--err', !!isError);
+      return;
+    }
+    const vals = instValues();
+    const keys = Object.keys(vals);
+    const known = keys.filter(k => S.byName[k]);
+    const unknown = keys.filter(k => !S.byName[k]);
+    const differ = known.filter(k => { const c = compare(S.byName[k]); return c.state === 'changed' || c.state === 'unknown'; });
+    let txt = keys.length
+      ? `${instLabel()}: ${keys.length} value(s), ${differ.length} differ from the default or cannot be compared.`
+      : `No values saved for ${instLabel()}. Settings show the default only.`;
+    if (unknown.length) txt += `\nNot in this guide: ${unknown.slice(0, 10).join(', ')}${unknown.length > 10 ? ' ...' : ''}`;
+    el.textContent = txt;
+    el.classList.toggle('cg-status--err', unknown.length > 0);
+  }
+
+  // ---------- markup pieces ----------
+  function kindBadge(r) {
+    if (r.kind === 'switch') return `<span class="badge ${r.default_value ? 'on' : 'off'}">${KIND_LABEL.switch}</span>`;
+    const cls = r.kind === 'secret' ? 'secret' : (r.kind === 'number' ? 'num' : '');
+    return `<span class="badge ${cls}">${esc(KIND_LABEL[r.kind] || 'Setting')}</span>`;
+  }
+  function defaultHtml(r) {
+    if (r.kind === 'secret') return `<span class="val">(hidden)</span>`;
+    if (r.kind === 'switch') return `<span class="val ${r.default_value ? 'on' : 'off'}">${r.default_value ? 'On' : 'Off'}</span>`;
+    const empty = r.default_text === "''" || r.default_text === '""' || r.default_text === '';
+    return `<span class="val">${empty ? '(empty)' : esc(r.default_text)}</span>`;
+  }
+  function rowHtml(r, active) {
+    const c = compare(r);
+    const dot = (c.state === 'changed' || c.state === 'unknown')
+      ? '<span class="cg-dot" title="Differs from your instance value"></span>' : '';
+    return `<button type="button" class="cg-row" data-sel="${esc(r.name)}" aria-current="${active ? 'true' : 'false'}">
+      <span class="cg-row__main"><span class="cg-row__title">${esc(r.title)}</span><span class="cg-row__name">${nameHtml(r.name)}</span></span>
+      <span class="cg-row__end">${kindBadge(r)}${dot}</span>
+    </button>`;
+  }
+  function detailHtml(r) {
+    const reads = r.reads.length
+      ? r.reads.map(x => `<div class="cg-snip">${esc(x.file)}:${x.line}\n${esc(x.code)}</div>`).join('') +
+        (r.read_count > r.reads.length ? `<div>+ ${r.read_count - r.reads.length} more read(s) not shown</div>` : '')
+      : '<div>No direct read found by the scanner. It may be used another way, so check before deciding it is unused.</div>';
+    const links = r.links.length
+      ? r.links.map(l => `<button type="button" class="cg-link" data-jump="${esc(l.name)}" title="${l.same_condition ? 'Read in the same condition' : 'Read in the same statement'}">${esc(l.name)}</button>`).join('')
+      : '<div>No linked setting found in the code.</div>';
+    const areas = r.areas.length
+      ? r.areas.map(a => `<span class="cg-area">${esc(a)}</span>`).join('')
+      : '<span class="cg-area cg-area--none">Area not found</span>';
+    const c = compare(r);
+    const yours = c.state === 'none' ? ''
+      : `<div class="cg-sec"><h5>Your instance value</h5><div class="cg-line">${instanceBadge(r)}</div></div>`;
+    return `
+      <div class="cg-d-head">
+        <h3>${esc(r.title)}</h3>
+        <div class="cg-line">${kindBadge(r)}<span class="badge">${r.repo === 'hawkeye' ? 'Hawkeye' : 'Management'}</span></div>
+        <div class="cg-name"><span class="cg-cname"><span class="cg-cname__nm">${nameHtml(r.name)}</span> <button type="button" class="cg-copy" data-copy="${esc(r.name)}">copy</button></span></div>
+      </div>
+      <div class="cg-sec"><h5>Default</h5><div class="cg-line">${defaultHtml(r)}</div></div>
+      ${yours}
+      <div class="cg-sec"><h5>What it does</h5><p class="cg-plain">${esc(r.plain)}</p></div>
+      <div class="cg-sec cg-impact"><span class="cg-impact__lbl">What changes in the flow</span><p>${esc(r.impact)}</p></div>
+      <div class="cg-sec"><h5>Used in</h5><div class="cg-areas">${areas}</div></div>
+      <div class="cg-sec cg-tech"><h5>Technical details</h5>
+        <div class="cg-tech__body">
+          <div><h5>Developer help text</h5>${esc(r.help || '(none)')}</div>
+          <div><h5>Code default</h5><span class="val">${esc(r.default_text)}</span> &middot; group ${esc(r.group)}</div>
+          <div><h5>Read in code (${r.read_count})</h5>${reads}</div>
+          <div><h5>Linked to (${r.links.length})</h5>${links}</div>
+        </div>
+      </div>`;
+  }
+
+  // ---------- filtering and rendering ----------
+  function passes(r) {
+    if (S.cat !== 'all' && r.category !== S.cat) return false;
+    if (S.chips.has('switch') && r.kind !== 'switch') return false;
+    if (S.chips.has('number') && r.kind !== 'number') return false;
+    if (S.chips.has('text') && r.kind !== 'text') return false;
+    if (S.chips.has('read') && !r.read_count) return false;
+    if (S.chips.has('linked') && !r.links.length) return false;
+    if (S.chips.has('changed') && compare(r).state !== 'changed') return false;
+    if (!S.q) return true;
+    const hay = [r.name, r.title, r.plain, r.impact, r.help, r.category_title, r.areas.join(' '), r.group].join(' ').toLowerCase();
+    return S.q.split(/\s+/).every(w => hay.includes(w));
+  }
+  function renderCats() {
+    const c = counts();
+    const items = [{ id: 'all', title: 'All settings', icon: '\u2630', n: S.settings.length }]
+      .concat(S.cats.filter(x => c[x.id]).map(x => ({ id: x.id, title: x.title, icon: x.icon, n: c[x.id] })));
+    $('cg-cats').innerHTML = '<h4 class="cg-cats__title">Categories</h4>' + items.map(x => `
+      <button type="button" class="cg-cat ${S.cat === x.id ? 'active' : ''}" data-cat="${x.id}" aria-pressed="${S.cat === x.id}">
+        <span class="cg-cat__ico">${x.icon}</span><span class="cg-cat__name">${esc(x.title)}</span><span class="cg-cat__n">${x.n}</span>
+      </button>`).join('');
+  }
+  function renderChips() {
+    $('cg-chips').innerHTML = CHIPS.map(([k, label]) =>
+      `<button type="button" class="cg-chip" data-chip="${k}" aria-pressed="${S.chips.has(k)}">${label}</button>`).join('');
+  }
+  function renderHero(list) {
+    const cat = S.cats.find(c => c.id === S.cat);
+    if (!cat) {
+      $('cg-hero').innerHTML = `<section class="panel cg-hero"><h2>All settings</h2><p>Every setting in the guide, grouped by what it affects. Use the categories on the left or search above.</p><div class="cg-meta">${S.settings.length} settings across ${S.cats.length} categories</div></section>`;
+      return;
+    }
+    const extra = cat.id === 'match'
+      ? `<div class="cg-callout"><strong>About confidence and product identification.</strong> There is no single setting called "confidence for identifying products". The settings that decide how products are recognised and matched are listed here: matching thresholds, similarity thresholds and matching methods. <em>Enable retech confidence calculation</em> is the switch that turns on the confidence score itself.</div>`
+      : '';
+    $('cg-hero').innerHTML = `<section class="panel cg-hero"><h2>${cat.icon} ${esc(cat.title)}</h2><p>${esc(cat.desc)}</p><div class="cg-meta">${list.length} of ${counts()[cat.id] || 0} settings shown</div>${extra}</section>`;
+  }
+  function renderList(list) {
+    if (!list.length) return '<div class="cg-empty">No settings match these filters. Clear the search or pick another category.</div>';
+    if (S.cat !== 'all') return list.map(r => rowHtml(r, r.name === S.sel)).join('');
+    return S.cats.map(c => {
+      const items = list.filter(r => r.category === c.id);
+      if (!items.length) return '';
+      return `<div class="cg-group"><h3>${c.icon} ${esc(c.title)}</h3><span>${items.length}</span></div>` +
+        items.map(r => rowHtml(r, r.name === S.sel)).join('');
+    }).join('');
+  }
+  function renderDetail() {
+    const pane = $('cg-detail');
+    const r = S.sel ? S.byName[S.sel] : null;
+    pane.classList.toggle('open', S.mobileOpen && !!r);
+    if (!r) {
+      pane.innerHTML = '<div class="cg-empty">Pick a setting from the list to see what it does and what changes when it is changed.</div>';
+      return;
+    }
+    pane.innerHTML = '<button type="button" class="btn btn--ghost btn--sm cg-back" data-back>&larr; Back to list</button>' + detailHtml(r);
+  }
+  function render() {
+    renderCats();
+    renderChips();
+    const list = S.settings.filter(passes);
+    $('cg-total').textContent = `${list.length} setting${list.length === 1 ? '' : 's'} shown.`;
+    if (!list.some(r => r.name === S.sel)) S.sel = list.length ? list[0].name : null;
+    renderHero(list);
+    $('cg-list').innerHTML = renderList(list);
+    renderDetail();
+    renderValuesStatus();
+  }
+  function setHash() {
+    try {
+      window.history.replaceState(null, '', S.sel ? '#setting=' + encodeURIComponent(S.sel) : window.location.pathname + window.location.search);
+    } catch (e) { /* file:// or blocked history */ }
+  }
+  function selectSetting(name, scrollRow) {
+    S.sel = name;
+    if (isMobile()) S.mobileOpen = true;
+    document.querySelectorAll('#cg-list .cg-row').forEach(el => el.setAttribute('aria-current', String(el.dataset.sel === name)));
+    renderDetail();
+    $('cg-detail').scrollTop = 0;
+    setHash();
+    if (scrollRow) {
+      const el = document.querySelector(`#cg-list [data-sel="${CSS.escape(name)}"]`);
+      if (el) el.scrollIntoView({ block: 'center' });
+    }
+  }
+
+  // ---------- events ----------
+  function wireEvents() {
+    $('cg-cats').addEventListener('click', e => {
+      const b = e.target.closest('[data-cat]');
+      if (!b) return;
+      S.cat = b.dataset.cat;
+      render();
+    });
+    $('cg-chips').addEventListener('click', e => {
+      const b = e.target.closest('[data-chip]');
+      if (!b) return;
+      const k = b.dataset.chip;
+      S.chips.has(k) ? S.chips.delete(k) : S.chips.add(k);
+      render();
+    });
+    $('cg-list').addEventListener('click', e => {
+      const b = e.target.closest('[data-sel]');
+      if (b) selectSetting(b.dataset.sel, false);
+    });
+    $('cg-detail').addEventListener('click', e => {
+      if (e.target.closest('[data-back]')) { S.mobileOpen = false; renderDetail(); return; }
+      const copy = e.target.closest('[data-copy]');
+      if (copy) {
+        try {
+          navigator.clipboard.writeText(copy.dataset.copy);
+          copy.textContent = 'copied';
+          setTimeout(() => { copy.textContent = 'copy'; }, 1200);
+        } catch (err) { /* clipboard blocked */ }
+        return;
+      }
+      const jump = e.target.closest('[data-jump]');
+      if (!jump) return;
+      const target = jump.dataset.jump;
+      const r = S.byName[target];
+      if (!r) return;
+      S.q = '';
+      $('cg-q').value = '';
+      S.cat = r.category;
+      S.chips.clear();
+      S.sel = target;
+      render();
+      selectSetting(target, true);
+    });
+    $('cg-q').addEventListener('input', e => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => { S.q = e.target.value.trim().toLowerCase(); render(); }, 120);
+    });
+    $('cg-inst').addEventListener('change', e => {
+      S.inst = e.target.value;
+      $('cg-values-json').value = Object.keys(instValues()).length ? JSON.stringify(instValues(), null, 2) : '';
+      render();
+    });
+    $('cg-values-btn').addEventListener('click', () => {
+      const box = $('cg-values');
+      const open = box.hidden;
+      box.hidden = !open;
+      $('cg-values-btn').setAttribute('aria-expanded', String(open));
+      if (open) $('cg-values-json').value = Object.keys(instValues()).length ? JSON.stringify(instValues(), null, 2) : '';
+    });
+    $('cg-values-save').addEventListener('click', () => {
+      let parsed;
+      try { parsed = JSON.parse($('cg-values-json').value.trim() || '{}'); } catch (e) {
+        renderValuesStatus(`Not valid JSON: ${e.message}`, true);
+        return;
+      }
+      if (typeof parsed !== 'object' || Array.isArray(parsed) || parsed === null) {
+        renderValuesStatus('Paste a JSON object like {"NAME": value}.', true);
+        return;
+      }
+      if (Object.keys(parsed).length) S.values[S.inst] = { values: parsed, savedAt: new Date().toISOString() };
+      else delete S.values[S.inst];
+      saveValuesToStore();
+      render();
+    });
+    $('cg-values-clear').addEventListener('click', () => {
+      delete S.values[S.inst];
+      saveValuesToStore();
+      $('cg-values-json').value = '';
+      render();
+    });
+    document.addEventListener('keydown', e => {
+      const panel = $('panel-constance');
+      if (!panel || panel.hidden) return;
+      if (e.target.matches('input, textarea, select')) return;
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      const rows = [...document.querySelectorAll('#cg-list .cg-row')];
+      if (!rows.length) return;
+      const i = rows.findIndex(x => x.dataset.sel === S.sel);
+      const j = Math.min(rows.length - 1, Math.max(0, i + (e.key === 'ArrowDown' ? 1 : -1)));
+      e.preventDefault();
+      selectSetting(rows[j].dataset.sel, false);
+      rows[j].scrollIntoView({ block: 'nearest' });
+    });
+  }
+
+  // ---------- shell and start-up ----------
+  function buildShell() {
+    const root = $('constance-root');
+    const glossary = GLOSSARY.map(([t, d]) => `<div><dt>${esc(t)}</dt><dd>${esc(d)}</dd></div>`).join('');
+    root.innerHTML = `
+      <section class="panel cg-head">
+        <div class="panel__header">
+          <h2>📘 Constance settings guide</h2>
+          <p>What each Constance setting does, in plain words, what changes in the app when it is changed, and the technical details for developers. <span id="cg-total"></span></p>
+        </div>
+        <div class="cg-toolbar">
+          <input id="cg-q" class="cg-search" type="search" placeholder="Search by what you want to change, e.g. &quot;blurry photos&quot;, &quot;compliance&quot;, &quot;SFTP&quot;" aria-label="Search settings">
+          <label class="cg-inst-label">Instance
+            <select id="cg-inst" class="ir-flow-input" aria-label="Instance used for my values"></select>
+          </label>
+          <button type="button" class="btn btn--ghost btn--sm" id="cg-values-btn" aria-expanded="false" aria-controls="cg-values">My instance values</button>
+        </div>
+        <div id="cg-values" class="cg-values" hidden>
+          <p>Paste the values for the selected instance as a JSON object, for example <code>{"TASKS_COMPLIANCE_THRESHOLD": 0.9}</code>. Each setting then shows your value next to the default. Values are kept in this browser only, one set per instance.</p>
+          <textarea id="cg-values-json" spellcheck="false" placeholder='{ "SETTING_NAME": value }'></textarea>
+          <div class="cg-row-btns">
+            <button type="button" class="btn btn--sm" id="cg-values-save">Save values</button>
+            <button type="button" class="btn btn--ghost btn--sm" id="cg-values-clear">Clear for this instance</button>
+          </div>
+          <div class="cg-status" id="cg-status"></div>
+        </div>
+        <details class="cg-intro">
+          <summary>New here? How to read this page</summary>
+          <p>Pick a category on the left, or search for what you want to change. Click a setting to open its details on the right: what it does, what changes in the app, and the technical part for developers at the bottom. Use the arrow keys to move through the list.</p>
+          <dl class="cg-glossary">${glossary}</dl>
+        </details>
+        <div class="cg-chips" id="cg-chips"></div>
+      </section>
+      <div class="cg-body">
+        <nav class="panel cg-cats" id="cg-cats" aria-label="Categories"></nav>
+        <div class="cg-main">
+          <div id="cg-hero"></div>
+          <div class="cg-explorer">
+            <section class="panel cg-list" id="cg-list" aria-label="Settings in this category"></section>
+            <section class="panel cg-detail" id="cg-detail" aria-live="polite"></section>
+          </div>
+        </div>
+      </div>`;
+    wireEvents();
+  }
+
+  function load() {
+    if (S.loaded || S.loading) return S.loading;
+    S.loading = fetch(DATA_URL, { cache: 'no-cache' })
+      .then(res => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
+      .then(json => {
+        S.settings = json.settings || [];
+        S.cats = json.categories || [];
+        S.byName = Object.fromEntries(S.settings.map(r => [r.name, r]));
+        S.loaded = true;
+        // A link such as #setting=NAME opens that setting directly.
+        let startName = '';
+        try { startName = decodeURIComponent((window.location.hash.match(/setting=([^&]+)/) || [])[1] || ''); } catch (e) { /* bad encoding */ }
+        if (S.byName[startName]) { S.sel = startName; S.cat = S.byName[startName].category; }
+        loadValues();
+        setupInstances();
+        $('cg-values-json').value = Object.keys(instValues()).length ? JSON.stringify(instValues(), null, 2) : '';
+        render();
+      })
+      .catch(err => {
+        S.loading = null;
+        $('cg-list').innerHTML = `<div class="cg-empty">The guide reads its data from the automation runner, which this copy of the dashboard cannot reach (${esc(err.message)}). Open the dashboard on the runner server to use it.</div>`;
+      });
+    return S.loading;
+  }
+
+  function init() {
+    if (!$('constance-root')) return;
+    if (!$('cg-list')) buildShell();
+    load();
+  }
+
+  window.ConstanceGuide = { init };
+})(window, document);

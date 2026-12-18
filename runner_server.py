@@ -30,6 +30,8 @@ from typing import Dict, Any, List, Tuple, Optional
 import sys
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else int(os.environ.get("RUNNER_PORT", os.environ.get("PORT", 8085)))
+# Constance guide data lives outside the web root: the repo is published to GitHub Pages, so the file must never be in it.
+CONSTANCE_SETTINGS_PATH = Path(os.environ.get("CONSTANCE_SETTINGS_PATH", "/var/lib/automation-dashboard/constance-settings.json"))
 WORKSPACE_DIR = Path(__file__).resolve().parent
 ANDROID_REPO = Path("/Users/vipin.nair1/sympohonyworkspace/android-rebotics")
 IOS_REPO = Path("/Users/vipin.nair1/sympohonyworkspace/ios-rebotics")
@@ -5993,6 +5995,19 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
             ))
             return
 
+        elif self.path.startswith("/api/runner/constance_settings"):
+            # Served by the runner only. No CORS header: the dashboard reads it from its own origin.
+            if not CONSTANCE_SETTINGS_PATH.exists():
+                self._send_json({"status": "error", "message": "Constance guide data is not installed on this runner."}, status=404)
+                return
+            body = CONSTANCE_SETTINGS_PATH.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-cache")
+            self.end_headers()
+            self.wfile.write(body)
+            return
         elif self.path.startswith("/api/runner/auth_status"):
             qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             inst = (qs.get("instance") or qs.get("base_url") or ["harr"])[0]
