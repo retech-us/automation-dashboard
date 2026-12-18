@@ -111,8 +111,10 @@ def build(rows, explanations):
             )
         if not impact:
             impact = FALLBACK_IMPACT
+        extra = {k: exp[k] for k in ("example", "risk") if (exp.get(k) or "").strip()}
         settings.append(
             {
+                **extra,
                 "name": r["name"],
                 "title": fix_title(r["title"]),
                 "repo": r["repo"],

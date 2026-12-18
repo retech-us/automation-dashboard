@@ -66,6 +66,14 @@ class BuildGuideTests(unittest.TestCase):
         )
         self.assertEqual(missing, ["C_SETTING"])
 
+    def test_example_and_risk_are_passed_through_when_given(self):
+        data, _, _ = bg.build([row("A_SETTING"), row("B_SETTING")], {
+            "A_SETTING": {"plain": "p", "example": "E", "risk": "R"}})
+        by_name = {s["name"]: s for s in data["settings"]}
+        self.assertEqual(by_name["A_SETTING"]["example"], "E")
+        self.assertEqual(by_name["A_SETTING"]["risk"], "R")
+        self.assertNotIn("example", by_name["B_SETTING"])
+
     def test_stale_explanation_is_reported_not_written(self):
         data, _, stale = bg.build(
             [row("A_SETTING")],
