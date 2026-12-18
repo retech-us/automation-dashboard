@@ -4,8 +4,8 @@
  * Instances: the same list as the Intelligent Reset instance picker (#ir-instance-picker), so both
  * tabs name the instances the same way. Choosing an instance here does not change the Intelligent
  * Reset tab, and it does not load any tasks.
- * Instance values are read live from the instance, with the sign-in used on the Intelligent Reset tab.
- * Nothing about them is stored in the browser or on the server.
+ * Instance values are read live from the instance when someone enters that instance's username and
+ * password. Nothing about them is stored in the browser or on the server.
  */
 (function (window, document) {
   'use strict';
@@ -83,14 +83,19 @@
     $('cg-inst').value = S.inst;
   }
   function instValues() { return (S.live[S.inst] && S.live[S.inst].values) || {}; }
-  // Read the selected instance's values live, with the token the user signed in with on the
-  // Intelligent Reset tab. Nothing is stored in the browser or on the server.
-  function loadLive(slug) {
-    if (!slug) return Promise.resolve();
+  // Read the selected instance's values live. The username and password are sent once, for this read
+  // only: the runner signs in, reads the Constance page and returns the values. Nothing is stored here
+  // or on the server, and the values stay in this page until it is reloaded.
+  function readLive(slug, username, password) {
     const previous = S.live[slug] || {};
     S.live[slug] = { status: 'loading', values: previous.values || {}, fetchedAt: previous.fetchedAt || '', message: '' };
     renderValuesStatus();
-    return fetch(`/api/runner/constance_values?instance=${encodeURIComponent(slug)}`, { cache: 'no-cache' })
+    return fetch('/api/runner/constance_read', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ instance: slug, username, password }),
+      cache: 'no-store',
+    })
       .then(res => res.json().catch(() => ({ status: 'error', message: `The runner answered HTTP ${res.status}.` })))
       .catch(() => ({ status: 'error', message: 'The automation runner cannot be reached from this copy of the dashboard.' }))
       .then(body => {
@@ -127,7 +132,12 @@
       return;
     }
     const live = S.live[S.inst];
-    if (!live || live.status === 'loading') {
+    if (!live) {
+      el.textContent = `Enter the username and password for ${instLabel()}, then Read values, to see its live values.`;
+      el.classList.remove('cg-status--err');
+      return;
+    }
+    if (live.status === 'loading') {
       el.textContent = `Reading live values for ${instLabel()}…`;
       el.classList.remove('cg-status--err');
       return;
@@ -144,7 +154,7 @@
     const differ = known.filter(k => { const c = compare(S.byName[k]); return c.state === 'changed' || c.state === 'unknown'; });
     const when = fmtTime(live.fetchedAt);
     let txt = `${instLabel()}: live values read${when ? ' ' + when : ''}. ${keys.length} value(s), ${differ.length} differ from the default or cannot be compared.`;
-    if (unknown.length) txt += `\nNot in this guide: ${unknown.slice(0, 10).join(', ')}${unknown.length > 10 ? ' ...' : ''}`;
+    if (unknown.length) txt += `\nOn this instance but not in the guide yet (${unknown.length}): ${unknown.slice(0, 10).join(', ')}${unknown.length > 10 ? ' ...' : ''}. The guide needs text for them.`;
     el.textContent = txt;
     el.classList.toggle('cg-status--err', unknown.length > 0);
   }
@@ -359,16 +369,24 @@
     $('cg-inst').addEventListener('change', e => {
       S.inst = e.target.value;
       render();
-      loadLive(S.inst);
     });
     $('cg-values-btn').addEventListener('click', () => {
       const box = $('cg-values');
       const open = box.hidden;
       box.hidden = !open;
       $('cg-values-btn').setAttribute('aria-expanded', String(open));
-      if (open) loadLive(S.inst);
     });
-    $('cg-values-refresh').addEventListener('click', () => loadLive(S.inst));
+    $('cg-values-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const user = $('cg-values-user').value.trim();
+      const pass = $('cg-values-pass').value;
+      $('cg-values-pass').value = ''; // never keep the password in the page after it is sent
+      if (!user || !pass) {
+        renderValuesStatus('Enter the username and password for this instance.', true);
+        return;
+      }
+      readLive(S.inst, user, pass);
+    });
     document.addEventListener('keydown', e => {
       const panel = $('panel-constance');
       if (!panel || panel.hidden) return;
@@ -402,10 +420,12 @@
           <button type="button" class="btn btn--ghost btn--sm" id="cg-values-btn" aria-expanded="false" aria-controls="cg-values">Live values</button>
         </div>
         <div id="cg-values" class="cg-values" hidden>
-          <p>The values shown next to each setting are read live from the selected instance, using the sign-in you already use on the Intelligent Reset tab for it. They are read each time this tab opens. Nothing is stored in this browser or on the server.</p>
-          <div class="cg-row-btns">
-            <button type="button" class="btn btn--sm" id="cg-values-refresh">Refresh values</button>
-          </div>
+          <p>Read the values for the selected instance to see them next to each setting. Use the same username and password you sign in to that instance with. They are sent once, for this read only. Nothing is stored in this browser or on the server, and the values stay on this page until you reload it.</p>
+          <form id="cg-values-form" class="cg-values__form" autocomplete="on">
+            <label>Username <input id="cg-values-user" type="text" autocomplete="username" required></label>
+            <label>Password <input id="cg-values-pass" type="password" autocomplete="current-password" required></label>
+            <button type="submit" class="btn btn--sm" id="cg-values-read">Read values</button>
+          </form>
           <div class="cg-status" id="cg-status"></div>
         </div>
         <details class="cg-intro">
@@ -454,7 +474,6 @@
         if (S.byName[startName]) { S.sel = startName; S.cat = S.byName[startName].category; }
         setupInstances();
         render();
-        loadLive(S.inst);
       })
       .catch(err => {
         S.loading = null;
@@ -467,8 +486,6 @@
     if (!$('constance-root')) return;
     if (!$('cg-list')) buildShell();
     load();
-    // Each time the tab opens, read the values again so they are the latest.
-    if (S.loaded) loadLive(S.inst);
   }
 
   window.ConstanceGuide = { init, open: openSetting };

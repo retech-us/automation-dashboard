@@ -161,11 +161,11 @@
       if (!inst.stored) return `<div class="cg-ask-meta">Not in the daily snapshot for ${label}, so the default applies.</div>`;
       return `<div class="cg-ask-meta">${label} value: <code>${esc(inst.value)}</code>${inst.changed ? ' (differs from default' : ' (same as default'}, daily snapshot), as of ${esc(inst.refreshed_at || 'unknown')}${inst.status === 'stale' ? ' — stale, last good read' : ''}</div>`;
     }
-    if (inst.status === 'unknown') return `<div class="cg-ask-meta">Sign in on the Intelligent Reset tab to read the live value for ${label}.</div>`;
+    if (inst.status === 'unknown') return `<div class="cg-ask-meta">Read live values for ${label} in the Constance tab to see its current value.</div>`;
     return `<div class="cg-ask-meta">Live values for ${label} are not available (${esc(inst.status)}).</div>`;
   }
 
-  // Live values read from the instance (the guide does this with the sign-in from the Intelligent Reset tab).
+  // Live values the guide has read from the instance (username and password entered in the Constance tab).
   function liveSnapshot() {
     return api && api.instanceLive ? api.instanceLive() : null;
   }
@@ -180,7 +180,7 @@
   }
   function liveNote(slug) {
     const live = liveSnapshot();
-    if (!live) return `<div class="cg-ask-meta">Sign in on the Intelligent Reset tab to read live values for ${esc(slug)}.</div>`;
+    if (!live) return `<div class="cg-ask-meta">Read live values for ${esc(slug)} in the Constance tab (Live values) to see its current values.</div>`;
     if (live.status === 'loading') return `<div class="cg-ask-meta">Reading live values for ${esc(slug)}…</div>`;
     if (live.status !== 'ok') return `<div class="cg-ask-meta">${esc(live.message || 'Live values are not available.')}</div>`;
     return `<div class="cg-ask-meta">Live values for ${esc(slug)} read ${esc(live.fetchedAt || 'just now')}.</div>`;
