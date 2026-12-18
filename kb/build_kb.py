@@ -154,41 +154,54 @@ def _confluence_get(url, auth_header):
     raise RuntimeError('Confluence request failed')
 
 
+def _confluence_space_ids(base, auth, spaces):
+    """Map each space's numeric id to its key, for the spaces we were asked for."""
+    query = urllib.parse.urlencode({'keys': ','.join(spaces), 'limit': 50})
+    data = _confluence_get(f'{base}/wiki/api/v2/spaces?{query}', auth)
+    found = {s['id']: s['key'] for s in data.get('results', []) if s.get('id') and s.get('key')}
+    missing = set(spaces) - set(found.values())
+    if missing:
+        log('Confluence spaces not found: ' + ', '.join(sorted(missing)))
+    return found
+
+
 def fetch_confluence(base_url, email, token, spaces, max_pages=MAX_PAGES):
-    """Return (chunks, page_count). Each chunk has id, title, space, url, updated, text."""
+    """Return (chunks, page_count). Each chunk has id, title, space, url, updated, text.
+
+    Reads the v2 pages API one space at a time. The older v1 search slowed to minutes
+    per request on deep result pages and timed out during the EC2 build.
+    """
     base = base_url.rstrip('/')
     auth = 'Basic ' + base64.b64encode(f'{email}:{token}'.encode('utf-8')).decode('ascii')
-    space_list = ', '.join('"%s"' % s for s in spaces)
-    cql = f'type = page AND space in ({space_list})'
-    query = urllib.parse.urlencode({'cql': cql, 'limit': PAGE_SIZE, 'start': 0,
-                                    'expand': 'space,version,body.view'})
-    url = f'{base}/wiki/rest/api/content/search?{query}'
     chunks, pages = [], 0
-    while url and pages < max_pages:
-        data = _confluence_get(url, auth)
-        for item in data.get('results', []):
-            pages += 1
-            body = ((item.get('body') or {}).get('view') or {}).get('value', '')
-            text = html_to_text(body)
-            if not text:
-                continue
-            page_url = base + '/wiki' + ((item.get('_links') or {}).get('webui') or '')
-            space = (item.get('space') or {}).get('key', '')
-            updated = ((item.get('version') or {}).get('when') or '')
-            for i, piece in enumerate(chunk_text(text)):
-                chunks.append({
-                    'id': f"confluence:{item.get('id')}:{i}",
-                    'type': 'confluence',
-                    'title': item.get('title', ''),
-                    'space': space,
-                    'url': page_url,
-                    'updated': updated,
-                    'text': piece,
-                })
-            if pages >= max_pages:
-                break
-        nxt = (data.get('_links') or {}).get('next')
-        url = (base + '/wiki' + nxt) if nxt else None
+    for space_id, space in _confluence_space_ids(base, auth, spaces).items():
+        query = urllib.parse.urlencode({'space-id': space_id, 'limit': PAGE_SIZE, 'body-format': 'storage'})
+        url = f'{base}/wiki/api/v2/pages?{query}'
+        while url and pages < max_pages:
+            data = _confluence_get(url, auth)
+            for item in data.get('results', []):
+                pages += 1
+                body = (((item.get('body') or {}).get('storage') or {}).get('value') or '')
+                # Code macros keep their text inside CDATA sections; keep the text, drop the markers.
+                text = html_to_text(body.replace('<![CDATA[', '').replace(']]>', ''))
+                if not text:
+                    continue
+                page_url = base + '/wiki' + ((item.get('_links') or {}).get('webui') or '')
+                updated = (item.get('version') or {}).get('createdAt') or ''
+                for i, piece in enumerate(chunk_text(text)):
+                    chunks.append({
+                        'id': f"confluence:{item.get('id')}:{i}",
+                        'type': 'confluence',
+                        'title': item.get('title', ''),
+                        'space': space,
+                        'url': page_url,
+                        'updated': updated,
+                        'text': piece,
+                    })
+                if pages >= max_pages:
+                    break
+            nxt = (data.get('_links') or {}).get('next')
+            url = (base + nxt) if nxt else None
     return chunks, pages
 
 
