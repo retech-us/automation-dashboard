@@ -1,0 +1,10 @@
+# Runs the knowledge-base refresh every day at 02:00 server time.
+[Unit]
+Description=Daily refresh of the automation dashboard knowledge base
+
+[Timer]
+OnCalendar=*-*-* 02:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
