@@ -1,11 +1,8 @@
 {
-  "generated_at": "2026-12-18T01:19:45+00:00",
+  "generated_at": "2026-12-18T01:32:34+00:00",
   "org": "retech-labs",
   "source": "sentry-api",
-  "errors": [
-    "error_outcomes_30d: HTTP Error 504: Gateway Timeout",
-    "projects_period: HTTP Error 504: Gateway Timeout"
-  ],
+  "errors": [],
   "billing_period": {
     "start": "2026-11-25",
     "end": "2026-12-24",
@@ -555,19 +552,19 @@
       "date": "2026-12-16",
       "accepted": 0,
       "quota_dropped": 33588389,
-      "dropped": 61379632
+      "dropped": 61379676
     },
     {
       "date": "2026-12-17",
       "accepted": 0,
       "quota_dropped": 32558084,
-      "dropped": 61098764
+      "dropped": 61099286
     },
     {
       "date": "2026-12-18",
       "accepted": 0,
-      "quota_dropped": 934600,
-      "dropped": 1808794
+      "quota_dropped": 1022295,
+      "dropped": 2022970
     }
   ],
   "months": [
@@ -596,18 +593,18 @@
       "month": "2026-12",
       "days_covered": 18,
       "accepted_total": 213582033,
-      "quota_dropped": 130333650,
-      "all_dropped": 779785613
+      "quota_dropped": 130421345,
+      "all_dropped": 780000355
     }
   ],
   "span_drop_reasons_90d": {
-    "rate_limited/span_usage_exceeded": 4506731893,
-    "client_discard/ratelimit_backoff": 3257758053,
-    "client_discard/sample_rate": 1226154656,
+    "rate_limited/span_usage_exceeded": 4506819588,
+    "client_discard/ratelimit_backoff": 3257776074,
+    "client_discard/sample_rate": 1226261501,
     "invalid/too_large:transaction": 1073463306,
     "rate_limited/spike_protection": 259983983,
-    "client_discard/backpressure": 133180624,
-    "client_discard/network_error": 4631566,
+    "client_discard/backpressure": 133182803,
+    "client_discard/network_error": 4631568,
     "client_discard/send_error": 2548332,
     "filtered/web-crawlers": 889708,
     "client_discard/before_send": 511341,
@@ -621,9 +618,9 @@
     "filtered/legacy-browsers": 2237
   },
   "period_usage": {
-    "error": 592842,
+    "error": 592882,
     "log_byte": 5001331566,
-    "replay": 174944,
+    "replay": 174982,
     "span": 251711662,
     "attachment": 26515435,
     "profile_duration_ui": 295.57,
@@ -631,6 +628,43 @@
     "monitor_seat": 0,
     "uptime": 0
   },
+  "error_outcomes_30d": {
+    "filtered": 78,
+    "accepted": 755307,
+    "invalid": 218,
+    "rate_limited": 1380,
+    "client_discard": 2767018
+  },
+  "projects_period": [
+    {
+      "project": "rebm",
+      "accepted": 198010084
+    },
+    {
+      "project": "rebotics-frontend",
+      "accepted": 16992637
+    },
+    {
+      "project": "hawkeye",
+      "accepted": 11913827
+    },
+    {
+      "project": "android",
+      "accepted": 11093421
+    },
+    {
+      "project": "ios",
+      "accepted": 10238846
+    },
+    {
+      "project": "race-platform",
+      "accepted": 3462704
+    },
+    {
+      "project": "fvm",
+      "accepted": 143
+    }
+  ],
   "environments_30d": [
     {
       "project": "rebm",
