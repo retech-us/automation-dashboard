@@ -61,6 +61,7 @@ from core.backend_shelf_actions import (
 )
 from core import scan_issue_investigator as _scan_investigator
 from core.xlsx_export import XLSX_MIME, build_xlsx, safe_filename
+from core.constance_live import ReadError, read_constance_values
 from core.scan_issue_investigator import fetch_scan_payloads, fetch_shelf_counts, investigate_scan_problem, parse_scan_url, placement_for_task_scans, planogram_slots
 from core.html_report_generator import generate_html_validation_report
 from core.e2e_audit_engine import audit_task_execution, derive_why_user_performs_action
@@ -3305,7 +3306,7 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
         super().__init__(*args, directory=str(WORKSPACE_DIR), **kwargs)
 
     # Internal data that other websites must not be able to read from a browser.
-    NO_CORS_PREFIXES = ("/api/runner/constance_settings", "/api/runner/kb_search")
+    NO_CORS_PREFIXES = ("/api/runner/constance_settings", "/api/runner/constance_read", "/api/runner/kb_search")
 
     def end_headers(self):
         if not self.path.startswith(self.NO_CORS_PREFIXES):
@@ -6564,6 +6565,25 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
             payload = json.loads(post_data)
         except Exception:
             payload = {}
+
+        if self.path.startswith("/api/runner/constance_read"):
+            # Reads one instance's Constance page with the username and password typed in the Constance tab.
+            # They are used for this request only: not stored, not logged, not returned. Same origin only.
+            instance = str(payload.get("instance") or "").strip()
+            username = str(payload.get("username") or "").strip()
+            password = str(payload.get("password") or "")
+            payload.pop("password", None)
+            if not (instance and username and password):
+                self._send_json({"status": "error", "message": "Enter the username and password for this instance."}, status=400)
+                return
+            base_url = normalize_backend_url(instance)
+            try:
+                result = read_constance_values(base_url, username, password, ssl_context=ssl_ctx)
+            except ReadError as err:
+                result = {"status": err.status, "message": err.message}
+            password = ""
+            self._send_json(dict(result, instance=base_url))
+            return
 
         if self.path.startswith("/api/runner/export_xlsx"):
             self._send_xlsx(payload)

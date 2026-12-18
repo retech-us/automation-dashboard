@@ -4,14 +4,14 @@
  * Instances: the same list as the Intelligent Reset instance picker (#ir-instance-picker), so both
  * tabs name the instances the same way. Choosing an instance here does not change the Intelligent
  * Reset tab, and it does not load any tasks.
- * "My instance values" are kept in this browser only, one set per instance.
+ * Instance values are read live from the instance when someone enters that instance's username and
+ * password. Nothing about them is stored in the browser or on the server.
  */
 (function (window, document) {
   'use strict';
 
   // Served by the automation runner, not as a static file: the repo is published to GitHub Pages.
   const DATA_URL = '/api/runner/constance_settings';
-  const VALUES_KEY = 'automation-dashboard.constance.values.v1';
   const MOBILE_QUERY = '(max-width: 900px)';
   const KIND_LABEL = { switch: 'On / Off', number: 'Number', text: 'Text', list: 'List', secret: 'Secret', other: 'Setting' };
   const CHIPS = [
@@ -45,7 +45,7 @@
     sel: null,
     mobileOpen: false,
     inst: '',
-    values: {}, // { slug: { values: {NAME: value}, savedAt } }
+    live: {}, // { slug: { status, values: {NAME: value}, fetchedAt, message } }, read from the instance
   };
   let searchTimer = null;
 
@@ -82,13 +82,31 @@
     $('cg-inst').innerHTML = opts.map(o => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join('');
     $('cg-inst').value = S.inst;
   }
-  function loadValues() {
-    try { S.values = JSON.parse(window.localStorage.getItem(VALUES_KEY)) || {}; } catch (e) { S.values = {}; }
+  function instValues() { return (S.live[S.inst] && S.live[S.inst].values) || {}; }
+  // Read the selected instance's values live. The username and password are sent once, for this read
+  // only: the runner signs in, reads the Constance page and returns the values. Nothing is stored here
+  // or on the server, and the values stay in this page until it is reloaded.
+  function readLive(slug, username, password) {
+    const previous = S.live[slug] || {};
+    S.live[slug] = { status: 'loading', values: previous.values || {}, fetchedAt: previous.fetchedAt || '', message: '' };
+    renderValuesStatus();
+    return fetch('/api/runner/constance_read', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ instance: slug, username, password }),
+      cache: 'no-store',
+    })
+      .then(res => res.json().catch(() => ({ status: 'error', message: `The runner answered HTTP ${res.status}.` })))
+      .catch(() => ({ status: 'error', message: 'The automation runner cannot be reached from this copy of the dashboard.' }))
+      .then(body => {
+        S.live[slug] = { status: body.status || 'error', values: body.values || {}, fetchedAt: body.fetched_at || '', message: body.message || '' };
+        render();
+      });
   }
-  function saveValuesToStore() {
-    try { window.localStorage.setItem(VALUES_KEY, JSON.stringify(S.values)); } catch (e) { /* storage full or blocked */ }
+  function fmtTime(iso) {
+    const d = new Date(iso);
+    return isNaN(d) ? '' : d.toLocaleString();
   }
-  function instValues() { return (S.values[S.inst] && S.values[S.inst].values) || {}; }
   function compare(r) {
     const vals = instValues();
     if (!(r.name in vals)) return { state: 'none' };
@@ -113,15 +131,30 @@
       el.classList.toggle('cg-status--err', !!isError);
       return;
     }
+    const live = S.live[S.inst];
+    if (!live) {
+      el.textContent = `Enter the username and password for ${instLabel()}, then Read values, to see its live values.`;
+      el.classList.remove('cg-status--err');
+      return;
+    }
+    if (live.status === 'loading') {
+      el.textContent = `Reading live values for ${instLabel()}…`;
+      el.classList.remove('cg-status--err');
+      return;
+    }
+    if (live.status !== 'ok') {
+      el.textContent = `${instLabel()}: ${live.message || 'Live values are not available.'}`;
+      el.classList.add('cg-status--err');
+      return;
+    }
     const vals = instValues();
     const keys = Object.keys(vals);
     const known = keys.filter(k => S.byName[k]);
     const unknown = keys.filter(k => !S.byName[k]);
     const differ = known.filter(k => { const c = compare(S.byName[k]); return c.state === 'changed' || c.state === 'unknown'; });
-    let txt = keys.length
-      ? `${instLabel()}: ${keys.length} value(s), ${differ.length} differ from the default or cannot be compared.`
-      : `No values saved for ${instLabel()}. Settings show the default only.`;
-    if (unknown.length) txt += `\nNot in this guide: ${unknown.slice(0, 10).join(', ')}${unknown.length > 10 ? ' ...' : ''}`;
+    const when = fmtTime(live.fetchedAt);
+    let txt = `${instLabel()}: live values read${when ? ' ' + when : ''}. ${keys.length} value(s), ${differ.length} differ from the default or cannot be compared.`;
+    if (unknown.length) txt += `\nOn this instance but not in the guide yet (${unknown.length}): ${unknown.slice(0, 10).join(', ')}${unknown.length > 10 ? ' ...' : ''}. The guide needs text for them.`;
     el.textContent = txt;
     el.classList.toggle('cg-status--err', unknown.length > 0);
   }
@@ -335,7 +368,6 @@
     });
     $('cg-inst').addEventListener('change', e => {
       S.inst = e.target.value;
-      $('cg-values-json').value = Object.keys(instValues()).length ? JSON.stringify(instValues(), null, 2) : '';
       render();
     });
     $('cg-values-btn').addEventListener('click', () => {
@@ -343,28 +375,17 @@
       const open = box.hidden;
       box.hidden = !open;
       $('cg-values-btn').setAttribute('aria-expanded', String(open));
-      if (open) $('cg-values-json').value = Object.keys(instValues()).length ? JSON.stringify(instValues(), null, 2) : '';
     });
-    $('cg-values-save').addEventListener('click', () => {
-      let parsed;
-      try { parsed = JSON.parse($('cg-values-json').value.trim() || '{}'); } catch (e) {
-        renderValuesStatus(`Not valid JSON: ${e.message}`, true);
+    $('cg-values-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const user = $('cg-values-user').value.trim();
+      const pass = $('cg-values-pass').value;
+      $('cg-values-pass').value = ''; // never keep the password in the page after it is sent
+      if (!user || !pass) {
+        renderValuesStatus('Enter the username and password for this instance.', true);
         return;
       }
-      if (typeof parsed !== 'object' || Array.isArray(parsed) || parsed === null) {
-        renderValuesStatus('Paste a JSON object like {"NAME": value}.', true);
-        return;
-      }
-      if (Object.keys(parsed).length) S.values[S.inst] = { values: parsed, savedAt: new Date().toISOString() };
-      else delete S.values[S.inst];
-      saveValuesToStore();
-      render();
-    });
-    $('cg-values-clear').addEventListener('click', () => {
-      delete S.values[S.inst];
-      saveValuesToStore();
-      $('cg-values-json').value = '';
-      render();
+      readLive(S.inst, user, pass);
     });
     document.addEventListener('keydown', e => {
       const panel = $('panel-constance');
@@ -394,17 +415,17 @@
         <div class="cg-toolbar">
           <input id="cg-q" class="cg-search" type="search" placeholder="Search by what you want to change, e.g. &quot;blurry photos&quot;, &quot;compliance&quot;, &quot;SFTP&quot;" aria-label="Search settings">
           <label class="cg-inst-label">Instance
-            <select id="cg-inst" class="ir-flow-input" aria-label="Instance used for my values"></select>
+            <select id="cg-inst" class="ir-flow-input" aria-label="Instance for live values"></select>
           </label>
-          <button type="button" class="btn btn--ghost btn--sm" id="cg-values-btn" aria-expanded="false" aria-controls="cg-values">My instance values</button>
+          <button type="button" class="btn btn--ghost btn--sm" id="cg-values-btn" aria-expanded="false" aria-controls="cg-values">Live values</button>
         </div>
         <div id="cg-values" class="cg-values" hidden>
-          <p>Paste the values for the selected instance as a JSON object, for example <code>{"TASKS_COMPLIANCE_THRESHOLD": 0.9}</code>. Each setting then shows your value next to the default. Values are kept in this browser only, one set per instance.</p>
-          <textarea id="cg-values-json" spellcheck="false" placeholder='{ "SETTING_NAME": value }'></textarea>
-          <div class="cg-row-btns">
-            <button type="button" class="btn btn--sm" id="cg-values-save">Save values</button>
-            <button type="button" class="btn btn--ghost btn--sm" id="cg-values-clear">Clear for this instance</button>
-          </div>
+          <p>Read the values for the selected instance to see them next to each setting. Use the same username and password you sign in to that instance with. They are sent once, for this read only. Nothing is stored in this browser or on the server, and the values stay on this page until you reload it.</p>
+          <form id="cg-values-form" class="cg-values__form" autocomplete="on">
+            <label>Username <input id="cg-values-user" type="text" autocomplete="username" required></label>
+            <label>Password <input id="cg-values-pass" type="password" autocomplete="current-password" required></label>
+            <button type="submit" class="btn btn--sm" id="cg-values-read">Read values</button>
+          </form>
           <div class="cg-status" id="cg-status"></div>
         </div>
         <details class="cg-intro">
@@ -432,6 +453,7 @@
         instanceSlug: () => S.inst,
         instanceName: instLabel,
         instanceValues: instValues,
+        instanceLive: () => S.live[S.inst] || null,
       });
     }
   }
@@ -450,9 +472,7 @@
         let startName = '';
         try { startName = decodeURIComponent((window.location.hash.match(/setting=([^&]+)/) || [])[1] || ''); } catch (e) { /* bad encoding */ }
         if (S.byName[startName]) { S.sel = startName; S.cat = S.byName[startName].category; }
-        loadValues();
         setupInstances();
-        $('cg-values-json').value = Object.keys(instValues()).length ? JSON.stringify(instValues(), null, 2) : '';
         render();
       })
       .catch(err => {

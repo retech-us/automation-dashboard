@@ -152,10 +152,38 @@
     const inst = item.instance;
     if (!inst) return '';
     const label = esc(inst.slug);
-    if (inst.status === 'not_configured') return `<div class="cg-ask-meta">Live values for ${label} are not connected yet.</div>`;
-    if (inst.status !== 'ok' && inst.status !== 'stale') return `<div class="cg-ask-meta">Live values for ${label} are not available (${esc(inst.status)}).</div>`;
-    if (!inst.stored) return `<div class="cg-ask-meta">Not stored in ${label}, so the default applies.</div>`;
-    return `<div class="cg-ask-meta">${esc(inst.slug)} value: <code>${esc(inst.value)}</code>${inst.changed ? ' (differs from default)' : ' (same as default)'}, as of ${esc(inst.refreshed_at || 'unknown')}${inst.status === 'stale' ? ' — stale, last good read' : ''}</div>`;
+    if (inst.live) {
+      if (!inst.stored) return `<div class="cg-ask-meta">Not set in ${label} (live), so the default applies.</div>`;
+      return `<div class="cg-ask-meta">${label} value (live): <code>${esc(inst.value)}</code>${inst.changed ? ' (differs from default)' : ' (same as default)'}, read ${esc(inst.refreshed_at || 'just now')}</div>`;
+    }
+    if (inst.status === 'ok' || inst.status === 'stale') {
+      // Older daily snapshot: shown only when live values are not available, and labelled as such.
+      if (!inst.stored) return `<div class="cg-ask-meta">Not in the daily snapshot for ${label}, so the default applies.</div>`;
+      return `<div class="cg-ask-meta">${label} value: <code>${esc(inst.value)}</code>${inst.changed ? ' (differs from default' : ' (same as default'}, daily snapshot), as of ${esc(inst.refreshed_at || 'unknown')}${inst.status === 'stale' ? ' — stale, last good read' : ''}</div>`;
+    }
+    if (inst.status === 'unknown') return `<div class="cg-ask-meta">Read live values for ${label} in the Constance tab to see its current value.</div>`;
+    return `<div class="cg-ask-meta">Live values for ${label} are not available (${esc(inst.status)}).</div>`;
+  }
+
+  // Live values the guide has read from the instance (username and password entered in the Constance tab).
+  function liveSnapshot() {
+    return api && api.instanceLive ? api.instanceLive() : null;
+  }
+  function withLive(item) {
+    const live = liveSnapshot();
+    if (!live || live.status !== 'ok' || !item.instance) return item;
+    const stored = Object.prototype.hasOwnProperty.call(live.values, item.name);
+    const value = stored ? fmtVal(live.values[item.name]) : '';
+    const changed = stored && value.trim().toLowerCase() !== String(item.default || '').trim().toLowerCase();
+    const instance = { slug: item.instance.slug, status: 'ok', live: true, stored, value, changed, refreshed_at: live.fetchedAt };
+    return Object.assign({}, item, { instance });
+  }
+  function liveNote(slug) {
+    const live = liveSnapshot();
+    if (!live) return `<div class="cg-ask-meta">Read live values for ${esc(slug)} in the Constance tab (Live values) to see its current values.</div>`;
+    if (live.status === 'loading') return `<div class="cg-ask-meta">Reading live values for ${esc(slug)}…</div>`;
+    if (live.status !== 'ok') return `<div class="cg-ask-meta">${esc(live.message || 'Live values are not available.')}</div>`;
+    return `<div class="cg-ask-meta">Live values for ${esc(slug)} read ${esc(live.fetchedAt || 'just now')}.</div>`;
   }
 
   function kbSettingCard(item) {
@@ -180,11 +208,13 @@
   }
 
   function renderKb(data, q) {
-    const footer = '<div class="cg-ask-meta">Answers come only from the knowledge base. No AI language model is used.</div>';
+    const footer = '<div class="cg-ask-meta">Answers come only from the knowledge base and the instance\u2019s live values. No AI language model is used.</div>';
+    data = Object.assign({}, data, { settings: (data.settings || []).map(withLive) });
     const conf = (data.sources || {}).confluence || {};
     const built = data.built_at ? `Knowledge base built ${esc(data.built_at)}` : 'Knowledge base';
     const confNote = conf.status === 'ok' ? '' : ` · Confluence ${esc(conf.status || 'unknown')}`;
-    const head = `<div class="cg-ask-meta">${built}${confNote}</div>`;
+    const slug = api && api.instanceSlug ? api.instanceSlug() : '';
+    const head = `<div class="cg-ask-meta">${built}${confNote}</div>` + (slug ? liveNote(slug) : '');
     if (data.empty) {
       return head + `<div class="cg-ask-card"><p>Nothing in the knowledge base matches those words. Try words from a setting title or a Confluence page title.</p></div>` + footer;
     }
