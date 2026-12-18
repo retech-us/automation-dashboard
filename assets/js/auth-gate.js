@@ -12,9 +12,7 @@
   const MAX_ATTEMPTS = 5;
   const LOCKOUT_MS = 15 * 60 * 1000; // 15 minutes lockout
 
-  // Allowed SHA-256 hashes:
-  // 1. RetechQA2026!  -> ce77f54ddf439389a8401a88c0e2ce3699afc983851585d5c7de898e134702e6
-  // 2. SymphonyQA2026! -> e7493b1c5a0fc5d33056d70624b250b9abf341989d9eb80298c7ae8ea11413f1
+  // SHA-256 hashes of the allowed team passkeys. The plain-text passkeys are not stored in this repo.
   const VALID_HASHES = [
     'ce77f54ddf439389a8401a88c0e2ce3699afc983851585d5c7de898e134702e6',
     'e7493b1c5a0fc5d33056d70624b250b9abf341989d9eb80298c7ae8ea11413f1'
