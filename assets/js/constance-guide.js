@@ -45,7 +45,8 @@
     sel: null,
     mobileOpen: false,
     inst: '',
-    live: {}, // { slug: { status, values: {NAME: value}, fetchedAt, message } }, read from the instance
+    live: {}, // { slug: { status, values: {NAME: value}, fetchedAt, message, at } }, read from the instance
+    promptShown: {}, // instances whose sign-in box has been opened once on this page
   };
   let searchTimer = null;
 
@@ -83,23 +84,46 @@
     $('cg-inst').value = S.inst;
   }
   function instValues() { return (S.live[S.inst] && S.live[S.inst].values) || {}; }
-  // Read the selected instance's values live. The username and password are sent once, for this read
-  // only: the runner signs in, reads the Constance page and returns the values. Nothing is stored here
-  // or on the server, and the values stay in this page until it is reloaded.
-  function readLive(slug, username, password) {
+  // Read the selected instance's values live. With a username and password the runner signs in, reads the
+  // Constance page and returns the values. Without them it reuses the sign-in it already holds for the
+  // instance. The password and verification code are sent for this read only and are never kept here.
+  function readLive(slug, username, password, code) {
     const previous = S.live[slug] || {};
-    S.live[slug] = { status: 'loading', values: previous.values || {}, fetchedAt: previous.fetchedAt || '', message: '' };
+    S.live[slug] = { status: 'loading', values: previous.values || {}, fetchedAt: previous.fetchedAt || '', message: '', at: Date.now() };
     renderValuesStatus();
+    const body = { instance: slug };
+    if (username) Object.assign(body, { username, password, verification_code: code || '' });
     return fetch('/api/runner/constance_read', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ instance: slug, username, password }),
+      body: JSON.stringify(body),
       cache: 'no-store',
     })
       .then(res => res.json().catch(() => ({ status: 'error', message: `The runner answered HTTP ${res.status}.` })))
       .catch(() => ({ status: 'error', message: 'The automation runner cannot be reached from this copy of the dashboard.' }))
-      .then(body => {
-        S.live[slug] = { status: body.status || 'error', values: body.values || {}, fetchedAt: body.fetched_at || '', message: body.message || '' };
+      .then(res => {
+        S.live[slug] = { status: res.status || 'error', values: res.values || {}, fetchedAt: res.fetched_at || '', message: res.message || '', at: Date.now() };
+        render();
+      });
+  }
+  // Read the values when an instance is opened, if no read is running and the last one is over a minute old.
+  function autoRead(slug) {
+    if (!slug) return;
+    const live = S.live[slug];
+    if (live && live.status === 'loading') return;
+    if (live && live.at && Date.now() - live.at < 60000) return;
+    readLive(slug);
+  }
+  function signOut(slug) {
+    fetch('/api/runner/constance_forget', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ instance: slug }),
+      cache: 'no-store',
+    })
+      .catch(() => { /* the runner cannot be reached: nothing to end */ })
+      .then(() => {
+        S.live[slug] = { status: 'sign_in_needed', values: {}, fetchedAt: '', message: 'Signed out. Sign in again to read this instance\'s live values.', at: Date.now() };
         render();
       });
   }
@@ -126,15 +150,33 @@
   function renderValuesStatus(message, isError) {
     const el = $('cg-status');
     if (!el) return;
+    const live = S.live[S.inst];
+    const signOutBtn = $('cg-values-signout');
+    if (signOutBtn) signOutBtn.hidden = !(live && live.status === 'ok');
     if (message) {
       el.textContent = message;
       el.classList.toggle('cg-status--err', !!isError);
       return;
     }
-    const live = S.live[S.inst];
-    if (!live) {
-      el.textContent = `Enter the username and password for ${instLabel()}, then Read values, to see its live values.`;
+    if (!S.inst) {
+      el.textContent = 'Choose an instance to read its live values.';
       el.classList.remove('cg-status--err');
+      return;
+    }
+    if (!live) {
+      el.textContent = `Reading live values for ${instLabel()}…`;
+      el.classList.remove('cg-status--err');
+      return;
+    }
+    if (live.status === 'sign_in_needed') {
+      // Not an error: the instance has no sign-in kept yet. Open the sign-in box once per instance.
+      el.textContent = `${instLabel()}: ${live.message || 'Sign in to read its live values.'}`;
+      el.classList.remove('cg-status--err');
+      if (!S.promptShown[S.inst]) {
+        S.promptShown[S.inst] = true;
+        $('cg-values').hidden = false;
+        $('cg-values-btn').setAttribute('aria-expanded', 'true');
+      }
       return;
     }
     if (live.status === 'loading') {
@@ -369,6 +411,7 @@
     $('cg-inst').addEventListener('change', e => {
       S.inst = e.target.value;
       render();
+      autoRead(S.inst);
     });
     $('cg-values-btn').addEventListener('click', () => {
       const box = $('cg-values');
@@ -380,13 +423,16 @@
       e.preventDefault();
       const user = $('cg-values-user').value.trim();
       const pass = $('cg-values-pass').value;
-      $('cg-values-pass').value = ''; // never keep the password in the page after it is sent
+      const code = $('cg-values-code').value.trim();
+      $('cg-values-pass').value = ''; // never keep the password or code in the page after it is sent
+      $('cg-values-code').value = '';
       if (!user || !pass) {
         renderValuesStatus('Enter the username and password for this instance.', true);
         return;
       }
-      readLive(S.inst, user, pass);
+      readLive(S.inst, user, pass, code);
     });
+    $('cg-values-signout').addEventListener('click', () => signOut(S.inst));
     document.addEventListener('keydown', e => {
       const panel = $('panel-constance');
       if (!panel || panel.hidden) return;
@@ -420,11 +466,13 @@
           <button type="button" class="btn btn--ghost btn--sm" id="cg-values-btn" aria-expanded="false" aria-controls="cg-values">Live values</button>
         </div>
         <div id="cg-values" class="cg-values" hidden>
-          <p>Read the values for the selected instance to see them next to each setting. Use the same username and password you sign in to that instance with. They are sent once, for this read only. Nothing is stored in this browser or on the server, and the values stay on this page until you reload it.</p>
+          <p>The values of the selected instance are shown next to each setting. Sign in with the same username and password you use for that instance. The password is used for the sign-in only and is not kept. The runner keeps the sign-in for up to 8 hours, so the values are read again on their own until then. Nothing is stored in this browser.</p>
           <form id="cg-values-form" class="cg-values__form" autocomplete="on">
             <label>Username <input id="cg-values-user" type="text" autocomplete="username" required></label>
             <label>Password <input id="cg-values-pass" type="password" autocomplete="current-password" required></label>
-            <button type="submit" class="btn btn--sm" id="cg-values-read">Read values</button>
+            <label>Verification code <span class="cg-hint">(only if this account asks for one)</span> <input id="cg-values-code" type="text" inputmode="numeric" autocomplete="one-time-code"></label>
+            <button type="submit" class="btn btn--sm" id="cg-values-read">Sign in and read values</button>
+            <button type="button" class="btn btn--ghost btn--sm" id="cg-values-signout" hidden>Sign out of this instance</button>
           </form>
           <div class="cg-status" id="cg-status"></div>
         </div>
@@ -485,7 +533,8 @@
   function init() {
     if (!$('constance-root')) return;
     if (!$('cg-list')) buildShell();
-    load();
+    // Opening the tab reads the selected instance's values again, when a sign-in is kept for it.
+    load().then(() => autoRead(S.inst));
   }
 
   window.ConstanceGuide = { init, open: openSetting };

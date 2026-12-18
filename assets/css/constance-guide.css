@@ -173,3 +173,29 @@
 .cg-values__form { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin: 8px 0; }
 .cg-values__form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
 .cg-values__form input { min-width: 180px; padding: 6px 8px; }
+
+/* Live values: the sign-in fields and the sign-out button */
+.cg-hint { color: var(--muted); font-weight: 400; }
+.cg-values__form button[hidden] { display: none; }
+
+/* On the Constance tab the copilot takes the Agent Center's place at the bottom right, so the
+   Agent Center button and panel are hidden while this tab is showing. Other tabs keep the Agent Center. */
+body:has(#panel-constance:not([hidden])) #agent-center-toggle,
+body:has(#panel-constance:not([hidden])) #agent-center-panel {
+  display: none !important;
+}
+
+/* The copilot panel is always dark, like the Agent Center panel. Its text and answer cards use fixed
+   colours so they read the same in light and dark mode. */
+#cg-copilot-panel h2 { color: #f1f5f9; }
+#cg-copilot-panel p,
+#cg-copilot-panel label { color: #e2e8f0; }
+#cg-copilot-panel .chat-kicker,
+#cg-copilot-panel .cg-ask-meta { color: #94a3b8; }
+#cg-copilot-panel .cg-ask-card { background: #1e293b; border-color: rgba(148, 163, 184, .25); color: #e2e8f0; }
+#cg-copilot-panel .cg-ask-card h4 { color: #f1f5f9; }
+#cg-copilot-panel .cg-ask-card p { color: #e2e8f0; }
+#cg-copilot-panel .cg-ask-card .cg-ask-meta { color: #94a3b8; }
+#cg-copilot-panel .cg-chip { color: #e2e8f0; border-color: rgba(148, 163, 184, .35); background: transparent; }
+#cg-copilot-panel .cg-copilot__examples { color: #94a3b8; }
+#cg-copilot-panel .agent-center-question { background: #0f172a; color: #f1f5f9; border-color: rgba(148, 163, 184, .35); }
