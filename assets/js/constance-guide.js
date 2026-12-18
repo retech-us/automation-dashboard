@@ -251,6 +251,8 @@
       ${yours}
       <div class="cg-sec"><h5>What it does</h5><p class="cg-plain">${esc(r.plain)}</p></div>
       <div class="cg-sec cg-impact"><span class="cg-impact__lbl">What changes in the flow</span><p>${esc(r.impact)}</p></div>
+      ${r.example ? `<div class="cg-sec cg-example"><h5>Example</h5><p>${esc(r.example)}</p></div>` : ''}
+      ${r.risk ? `<div class="cg-sec cg-risk"><h5>Who should decide</h5><p>${esc(r.risk)}</p></div>` : ''}
       <div class="cg-sec"><h5>Used in</h5><div class="cg-areas">${areas}</div></div>
       <div class="cg-sec cg-conf"><h5>In Confluence</h5><div class="cg-conf__body">${confHtml(r)}</div></div>
       <details class="cg-sec cg-tech">

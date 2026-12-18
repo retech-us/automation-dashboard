@@ -36,31 +36,47 @@ class HtmlAndChunks(unittest.TestCase):
         self.assertIn('short para', pieces[-1])
 
 
+SPACE_IDS = {'REB': '10', 'PROD': '20'}
+
+
+def reply(handler, body):
+    data = json.dumps(body).encode('utf-8')
+    handler.send_response(200)
+    handler.send_header('Content-Type', 'application/json')
+    handler.send_header('Content-Length', str(len(data)))
+    handler.end_headers()
+    handler.wfile.write(data)
+
+
+def v2_page(pid, title, space_id, storage):
+    """One page as the v2 pages API returns it (body in storage format)."""
+    return {'id': str(pid), 'title': title, 'spaceId': space_id, 'status': 'current',
+            'version': {'number': 1, 'createdAt': '2026-12-17T10:00:00.000Z'},
+            'body': {'storage': {'value': storage}},
+            '_links': {'webui': '/spaces/%s/pages/%d' % ('REB' if space_id == '10' else 'PROD', pid)}}
+
+
 class FakeConfluence(BaseHTTPRequestHandler):
     seen_auth = []
 
     def do_GET(self):
         FakeConfluence.seen_auth.append(self.headers.get('Authorization'))
-        if 'start=0' in self.path:
-            body = {'results': [page(1, 'Blur rules', 'REB', '<p>Blurry photos are rejected above the threshold.</p>')],
-                    '_links': {'next': '/rest/api/content/search?cql=x&start=50'}}
+        path = self.path
+        if path.startswith('/wiki/api/v2/spaces'):
+            return reply(self, {'results': [{'id': i, 'key': k} for k, i in SPACE_IDS.items()], '_links': {}})
+        if 'space-id=10' in path and 'cursor=next' not in path:
+            body = {'results': [v2_page(1, 'Blur rules', '10',
+                                        '<p>Blurry photos are rejected above the threshold.</p>')],
+                    '_links': {'next': '/wiki/api/v2/pages?space-id=10&cursor=next'}}
+        elif 'cursor=next' in path:
+            body = {'results': [v2_page(4, 'Blur tuning', '10', '<p>Tune it with <code>CDATA</code>.</p>')],
+                    '_links': {}}
         else:
-            body = {'results': [page(2, 'SFTP setup', 'PROD', '<p>Configure the SFTP host.</p>')], '_links': {}}
-        data = json.dumps(body).encode('utf-8')
-        self.send_response(200)
-        self.send_header('Content-Type', 'application/json')
-        self.send_header('Content-Length', str(len(data)))
-        self.end_headers()
-        self.wfile.write(data)
+            body = {'results': [v2_page(2, 'SFTP setup', '20', '<p>Configure the SFTP host.</p>')], '_links': {}}
+        reply(self, body)
 
     def log_message(self, *a):
         pass
-
-
-def page(pid, title, space, html):
-    return {'id': str(pid), 'title': title, 'space': {'key': space},
-            'version': {'when': '2026-12-17T10:00:00.000Z'}, 'body': {'view': {'value': html}},
-            '_links': {'webui': '/spaces/%s/pages/%d' % (space, pid)}}
 
 
 class ConfluenceFetch(unittest.TestCase):
@@ -72,12 +88,15 @@ class ConfluenceFetch(unittest.TestCase):
         base = 'http://127.0.0.1:%d' % server.server_address[1]
         FakeConfluence.seen_auth = []
         chunks, pages = build_kb.fetch_confluence(base, 'svc@example.com', 'TOKEN-VALUE', ['REB', 'PROD'])
-        self.assertEqual(pages, 2)
-        self.assertEqual({c['title'] for c in chunks}, {'Blur rules', 'SFTP setup'})
+        self.assertEqual(pages, 3)
+        self.assertEqual({c['title'] for c in chunks}, {'Blur rules', 'Blur tuning', 'SFTP setup'})
         blur = next(c for c in chunks if c['title'] == 'Blur rules')
         self.assertEqual(blur['space'], 'REB')
+        self.assertEqual(blur['updated'], '2026-12-17T10:00:00.000Z')
         self.assertTrue(blur['url'].endswith('/wiki/spaces/REB/pages/1'))
         self.assertIn('Blurry photos are rejected', blur['text'])
+        tuning = next(c for c in chunks if c['title'] == 'Blur tuning')
+        self.assertIn('Tune it with CDATA.', tuning['text'])
         expected = 'Basic ' + base64.b64encode(b'svc@example.com:TOKEN-VALUE').decode('ascii')
         self.assertTrue(all(a == expected for a in FakeConfluence.seen_auth))
 
@@ -91,12 +110,9 @@ class SlowFirstRequest(BaseHTTPRequestHandler):
             SlowFirstRequest.stalls_left -= 1
             time.sleep(1.5)
             return
-        data = json.dumps({'results': [page(3, 'Slow page', 'REB', '<p>Answered after a retry.</p>')], '_links': {}}).encode('utf-8')
-        self.send_response(200)
-        self.send_header('Content-Type', 'application/json')
-        self.send_header('Content-Length', str(len(data)))
-        self.end_headers()
-        self.wfile.write(data)
+        if self.path.startswith('/wiki/api/v2/spaces'):
+            return reply(self, {'results': [{'id': '10', 'key': 'REB'}], '_links': {}})
+        reply(self, {'results': [v2_page(3, 'Slow page', '10', '<p>Answered after a retry.</p>')], '_links': {}})
 
     def log_message(self, *a):
         pass
