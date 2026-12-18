@@ -1,15 +1,18 @@
 """Read one instance's Constance settings page with the username and password the user types in.
 
-The dashboard sends the username and password once, for this read only. This module signs in the
-way a person does (the Django admin login form), reads the Constance settings page and returns the
-values. The password, the session cookies and the CSRF token are never returned, stored or logged.
-Nothing is written on the instance.
+The dashboard sends the username and password once, for a sign-in. This module signs in the way a
+person does (the Django admin login form), reads the Constance settings page and returns the values.
+The password is never stored, returned or logged. After a successful sign-in the session cookies
+Django issues are kept in memory, for up to SESSION_TTL_S, so later reads can run without the
+password. They are never written to disk. Nothing is written on the instance.
 """
 
 import datetime
 import html.parser
 import http.cookiejar
 import re
+import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -17,6 +20,8 @@ import urllib.request
 LOGIN_PATH = "/admin/login/"
 CONSTANCE_PATH = "/admin/constance/config/"
 TIMEOUT_S = 25
+SESSION_TTL_S = 8 * 3600
+SIGN_IN_NEEDED = "Sign in with this instance's username and password to read its live values."
 # Names that look like secrets are never returned, even if the page shows them.
 SECRET_NAME = re.compile(r"PASSWORD|SECRET|TOKEN|API_KEY|PRIVATE|CREDENTIAL", re.IGNORECASE)
 
@@ -100,7 +105,20 @@ def _parse(markup):
     return parser
 
 
+# Signed-in sessions, keyed by instance URL. Holds the cookie jar only, never the password.
+_SESSIONS = {}
+_SESSIONS_LOCK = threading.Lock()
+
+
+def _new_opener(ssl_context=None):
+    handlers = [urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())]
+    if ssl_context is not None:
+        handlers.append(urllib.request.HTTPSHandler(context=ssl_context))
+    return urllib.request.build_opener(*handlers)
+
+
 def _request(opener, url, form=None, referer=None, timeout=TIMEOUT_S):
+    """Return (page text, URL the request ended on, after any redirects)."""
     headers = {"Accept": "text/html"}
     if referer:
         headers["Referer"] = referer
@@ -108,7 +126,7 @@ def _request(opener, url, form=None, referer=None, timeout=TIMEOUT_S):
     req = urllib.request.Request(url, data=body, headers=headers)
     try:
         with opener.open(req, timeout=timeout) as resp:
-            return resp.read().decode("utf-8", "replace")
+            return resp.read().decode("utf-8", "replace"), resp.geturl()
     except urllib.error.HTTPError as err:
         if err.code == 404:
             raise ReadError("not_available", "This instance has no Constance settings page at " + CONSTANCE_PATH + ".")
@@ -117,39 +135,35 @@ def _request(opener, url, form=None, referer=None, timeout=TIMEOUT_S):
         raise ReadError("error", "The instance could not be reached.")
 
 
-def read_constance_values(instance_url, username, password, ssl_context=None):
-    """Sign in to one instance's admin and return its current Constance values.
+def _path(url):
+    return urllib.parse.urlsplit(url).path.rstrip("/")
 
-    Returns {'status': 'ok', 'values': {...}, 'count': n, 'fetched_at': iso}, or raises ReadError.
-    """
-    base = str(instance_url).rstrip("/")
-    handlers = [urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())]
-    if ssl_context is not None:
-        handlers.append(urllib.request.HTTPSHandler(context=ssl_context))
-    opener = urllib.request.build_opener(*handlers)
 
-    login_url = base + LOGIN_PATH
-    try:
-        token = _parse(_request(opener, login_url)).hidden.get("csrfmiddlewaretoken")
-        if not token:
-            raise ReadError("not_available", "This instance has no sign-in page at " + LOGIN_PATH + ".")
-        _request(
-            opener,
-            login_url,
-            form={"csrfmiddlewaretoken": token, "username": username, "password": password, "next": CONSTANCE_PATH},
-            referer=login_url,
-        )
-        page = _parse(_request(opener, base + CONSTANCE_PATH))
-    except ReadError:
-        raise
-    except Exception as exc:  # report the class only; messages can echo the URL or credentials
-        raise ReadError("error", f"The read failed ({type(exc).__name__}).")
-
-    if page.has_login_form:
+def _login_token(opener, base):
+    text, final = _request(opener, base + LOGIN_PATH)
+    if _path(final) != LOGIN_PATH.rstrip("/"):
+        # Typical when the admin pages are only reachable from some networks: the server is sent to another page.
         raise ReadError(
-            "sign_in_refused",
-            "The instance refused this username and password, or this account cannot open its admin.",
+            "not_available",
+            "The sign-in page at " + LOGIN_PATH + " sent this server to another page. The admin pages are reachable "
+            "only from the VPN, so sign-in must run from a runner on a computer connected to the VPN.",
         )
+    token = _parse(text).hidden.get("csrfmiddlewaretoken")
+    if not token:
+        raise ReadError("not_available", "This instance has no sign-in page at " + LOGIN_PATH + ".")
+    return token
+
+
+def _read_page(opener, base):
+    """The Constance page, or None when the session is not signed in (the instance sent it to sign-in)."""
+    text, final = _request(opener, base + CONSTANCE_PATH)
+    page = _parse(text)
+    if page.has_login_form or _path(final) == LOGIN_PATH.rstrip("/"):
+        return None
+    return page
+
+
+def _result(page):
     values = {name: value for name, value in page.values.items() if not SECRET_NAME.search(name)}
     if not values:
         raise ReadError("error", "The Constance page had no settings in it.")
@@ -159,3 +173,75 @@ def read_constance_values(instance_url, username, password, ssl_context=None):
         "count": len(values),
         "fetched_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
+
+
+def _store_session(base, opener):
+    with _SESSIONS_LOCK:
+        _SESSIONS[base] = {"opener": opener, "expires": time.time() + SESSION_TTL_S}
+
+
+def _live_session(base):
+    with _SESSIONS_LOCK:
+        session = _SESSIONS.get(base)
+        if session is not None and session["expires"] <= time.time():
+            _SESSIONS.pop(base, None)
+            session = None
+    return session
+
+
+def forget_session(instance_url):
+    """Drop the sign-in kept for an instance. Returns True if there was one."""
+    base = str(instance_url).rstrip("/")
+    with _SESSIONS_LOCK:
+        return _SESSIONS.pop(base, None) is not None
+
+
+def read_constance_values(instance_url, username, password, ssl_context=None, verification_code=""):
+    """Sign in to one instance's admin and return its current Constance values.
+
+    Returns {'status': 'ok', 'values': {...}, 'count': n, 'fetched_at': iso} and keeps the sign-in for
+    later reads, or raises ReadError. A new sign-in replaces any sign-in kept before.
+    """
+    base = str(instance_url).rstrip("/")
+    forget_session(base)
+    opener = _new_opener(ssl_context)
+    try:
+        token = _login_token(opener, base)
+        form = {"csrfmiddlewaretoken": token, "username": username, "password": password, "next": CONSTANCE_PATH}
+        if verification_code:
+            form["verification_code"] = verification_code
+        _request(opener, base + LOGIN_PATH, form=form, referer=base + LOGIN_PATH)
+        page = _read_page(opener, base)
+    except ReadError:
+        raise
+    except Exception as exc:  # report the class only; messages can echo the URL or credentials
+        raise ReadError("error", f"The read failed ({type(exc).__name__}).")
+    if page is None:
+        raise ReadError(
+            "sign_in_refused",
+            "The instance refused this username and password, or this account cannot open its admin. "
+            "If the account uses a verification code, enter the current code and try again.",
+        )
+    _store_session(base, opener)
+    return _result(page)
+
+
+def read_cached_values(instance_url):
+    """Read the values again with the sign-in this process already holds for the instance.
+
+    Raises ReadError('sign_in_needed') when there is no sign-in, or it has ended.
+    """
+    base = str(instance_url).rstrip("/")
+    session = _live_session(base)
+    if session is None:
+        raise ReadError("sign_in_needed", SIGN_IN_NEEDED)
+    try:
+        page = _read_page(session["opener"], base)
+    except ReadError:
+        raise
+    except Exception as exc:
+        raise ReadError("error", f"The read failed ({type(exc).__name__}).")
+    if page is None:
+        forget_session(base)
+        raise ReadError("sign_in_needed", "The sign-in for this instance has ended. Sign in again to read its values.")
+    return _result(page)

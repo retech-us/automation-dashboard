@@ -45,7 +45,8 @@ def login_page(error=''):
 
 class FakeAdmin(BaseHTTPRequestHandler):
     """A Django admin stand-in: sign-in form with a CSRF token, then the Constance settings page."""
-    mode = 'ok'  # 'ok', 'no_constance', 'no_login_form'
+    mode = 'ok'  # 'ok', 'no_constance', 'no_login_form', 'login_redirect', 'needs_code'
+    session_valid = True  # False: the signed-in cookie is no longer accepted
 
     def _send(self, code, body, headers=()):
         data = body.encode('utf-8')
@@ -58,15 +59,19 @@ class FakeAdmin(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
+        if self.path == '/home/':
+            return self._send(200, '<html>home page</html>')
         if self.path.startswith('/admin/constance/config/'):
             if FakeAdmin.mode == 'no_constance':
                 return self._send(404, 'not found')
-            if ('sessionid=' + SESSION) in (self.headers.get('Cookie') or ''):
+            if FakeAdmin.session_valid and ('sessionid=' + SESSION) in (self.headers.get('Cookie') or ''):
                 return self._send(200, CONSTANCE_PAGE)
             return self._send(302, '', [('Location', '/admin/login/?next=/admin/constance/config/')])
         if self.path.startswith('/admin/login/'):
             if FakeAdmin.mode == 'no_login_form':
                 return self._send(200, '<html>no form here</html>')
+            if FakeAdmin.mode == 'login_redirect':
+                return self._send(302, '', [('Location', '/home/')])
             return self._send(200, login_page())
         self._send(404, 'not found')
 
@@ -75,7 +80,8 @@ class FakeAdmin(BaseHTTPRequestHandler):
         form = urllib.parse.parse_qs(self.rfile.read(length).decode('utf-8'))
         if self.path != '/admin/login/' or form.get('csrfmiddlewaretoken', [''])[0] != LOGIN_TOKEN:
             return self._send(403, 'forbidden')
-        if form.get('username', [''])[0] == USER and form.get('password', [''])[0] == SECRET:
+        code_ok = FakeAdmin.mode != 'needs_code' or form.get('verification_code', [''])[0] == '123456'
+        if code_ok and form.get('username', [''])[0] == USER and form.get('password', [''])[0] == SECRET:
             return self._send(302, '', [('Location', '/admin/constance/config/'),
                                         ('Set-Cookie', 'sessionid=%s; Path=/' % SESSION)])
         return self._send(200, login_page('<p>Please enter the correct username and password.</p>'))
@@ -98,6 +104,8 @@ class ReadConstanceValues(unittest.TestCase):
 
     def setUp(self):
         FakeAdmin.mode = 'ok'
+        FakeAdmin.session_valid = True
+        constance_live._SESSIONS.clear()
 
     def test_signs_in_and_returns_current_values_including_new_settings(self):
         result = constance_live.read_constance_values(self.base, USER, SECRET)
@@ -136,6 +144,57 @@ class ReadConstanceValues(unittest.TestCase):
         with self.assertRaises(constance_live.ReadError) as ctx:
             constance_live.read_constance_values(self.base, USER, SECRET)
         self.assertEqual(ctx.exception.status, 'not_available')
+
+    def test_sign_in_page_that_redirects_away_is_explained(self):
+        FakeAdmin.mode = 'login_redirect'
+        with self.assertRaises(constance_live.ReadError) as ctx:
+            constance_live.read_constance_values(self.base, USER, SECRET)
+        self.assertEqual(ctx.exception.status, 'not_available')
+        self.assertIn('another page', ctx.exception.message)
+        self.assertNotIn('127.0.0.1', ctx.exception.message)
+
+    def test_verification_code_is_sent_when_given(self):
+        FakeAdmin.mode = 'needs_code'
+        with self.assertRaises(constance_live.ReadError) as ctx:
+            constance_live.read_constance_values(self.base, USER, SECRET)
+        self.assertEqual(ctx.exception.status, 'sign_in_refused')
+        result = constance_live.read_constance_values(self.base, USER, SECRET, verification_code='123456')
+        self.assertEqual(result['status'], 'ok')
+
+    def test_signed_in_session_is_reused_without_the_password(self):
+        constance_live.read_constance_values(self.base, USER, SECRET)
+        result = constance_live.read_cached_values(self.base)
+        self.assertEqual(result['status'], 'ok')
+        self.assertEqual(result['values']['BLURRY_THRESHOLD_ON_MOBILE'], '0.8')
+        self.assertNotIn(SECRET, repr(constance_live._SESSIONS))
+
+    def test_no_session_means_sign_in_is_needed(self):
+        with self.assertRaises(constance_live.ReadError) as ctx:
+            constance_live.read_cached_values(self.base)
+        self.assertEqual(ctx.exception.status, 'sign_in_needed')
+
+    def test_session_that_instance_ended_is_dropped(self):
+        constance_live.read_constance_values(self.base, USER, SECRET)
+        FakeAdmin.session_valid = False
+        with self.assertRaises(constance_live.ReadError) as ctx:
+            constance_live.read_cached_values(self.base)
+        self.assertEqual(ctx.exception.status, 'sign_in_needed')
+        self.assertNotIn(self.base, constance_live._SESSIONS)
+
+    def test_forget_session_ends_the_sign_in(self):
+        constance_live.read_constance_values(self.base, USER, SECRET)
+        self.assertTrue(constance_live.forget_session(self.base))
+        self.assertFalse(constance_live.forget_session(self.base))
+        with self.assertRaises(constance_live.ReadError) as ctx:
+            constance_live.read_cached_values(self.base)
+        self.assertEqual(ctx.exception.status, 'sign_in_needed')
+
+    def test_expired_session_is_not_used(self):
+        constance_live.read_constance_values(self.base, USER, SECRET)
+        constance_live._SESSIONS[self.base]['expires'] = 0
+        with self.assertRaises(constance_live.ReadError) as ctx:
+            constance_live.read_cached_values(self.base)
+        self.assertEqual(ctx.exception.status, 'sign_in_needed')
 
     def test_unreachable_instance_error_does_not_echo_url_or_password(self):
         with self.assertRaises(constance_live.ReadError) as ctx:

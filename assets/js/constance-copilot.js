@@ -242,7 +242,7 @@
     if (!q) { out.innerHTML = ''; return; }
     if (!ready) { out.innerHTML = '<div class="cg-ask-meta">The guide data is still loading. Try again in a moment.</div>'; return; }
     const seq = ++askSeq;
-    out.innerHTML = '<div class="cg-ask-meta">Searching…</div>';
+    out.innerHTML = '<div class="cg-ask-meta">Looking up the answer…</div>';
     const slug = api.instanceSlug ? api.instanceSlug() : '';
     const url = `/api/runner/kb_search?q=${encodeURIComponent(q)}&instance=${encodeURIComponent(slug)}`;
     fetch(url, { cache: 'no-cache' })
@@ -261,36 +261,66 @@
       });
   }
 
+  // The copilot is a floating button and panel, placed like the Agent Center. Its box takes a question,
+  // so it is a plain text box, not a search field.
   function mount(target, options) {
     slot = target;
     api = options || {};
+    const chips = EXAMPLES.map(e => `<button type="button" class="cg-chip" data-ex="${esc(e)}">${esc(e)}</button>`).join(' ');
     slot.innerHTML = `
-      <section class="panel cg-copilot" aria-label="Ask the settings copilot">
-        <div class="cg-copilot__head">
-          <h3>🤖 Ask the copilot</h3>
-          <p>Ask in your own words about any setting, for example what a setting changes or what it is set to. The answer comes from the settings guide.</p>
-        </div>
-        <form class="cg-copilot__form" id="cg-ask-form" role="search">
-          <input id="cg-ask" class="cg-search" type="search" placeholder="e.g. what happens to blurry photos?" aria-label="Ask a question about the settings">
-          <button type="submit" class="btn btn--sm">Ask</button>
+      <button type="button" class="agent-center-toggle" id="cg-copilot-toggle" aria-expanded="false" aria-controls="cg-copilot-panel">🤖 Ask the copilot</button>
+      <aside class="agent-center-panel" id="cg-copilot-panel" hidden aria-label="Ask the settings copilot">
+        <header class="agent-center-panel__header">
+          <div>
+            <p class="chat-kicker">Settings copilot</p>
+            <h2>Ask the copilot</h2>
+            <p>Ask in your own words about any setting, for example what a setting changes or what it is set to. The answer comes from the settings guide.</p>
+          </div>
+          <button id="cg-copilot-close" class="btn btn--ghost" type="button">Close</button>
+        </header>
+        <form class="agent-center-controls" id="cg-ask-form">
+          <label for="cg-ask">Your question</label>
+          <textarea id="cg-ask" class="ir-flow-input agent-center-question" rows="2" placeholder="e.g. what happens to blurry photos?"></textarea>
+          <div class="cg-copilot__examples">Try: ${chips}</div>
+          <button type="submit" class="btn btn--primary">Ask</button>
         </form>
-        <div class="cg-copilot__examples">Try: ${EXAMPLES.map(e => `<button type="button" class="cg-chip" data-ex="${esc(e)}">${esc(e)}</button>`).join(' ')}</div>
-        <div id="cg-ask-answer" class="cg-copilot__answer" aria-live="polite"></div>
-      </section>`;
+        <div id="cg-ask-answer" class="cg-copilot__answer agent-center-result" aria-live="polite"></div>
+      </aside>`;
+
+    const panel = slot.querySelector('#cg-copilot-panel');
+    const toggle = slot.querySelector('#cg-copilot-toggle');
+    const box = slot.querySelector('#cg-ask');
+    function setOpen(open) {
+      panel.hidden = !open;
+      toggle.setAttribute('aria-expanded', String(open));
+      if (open) box.focus();
+    }
+    toggle.addEventListener('click', () => setOpen(panel.hidden));
+    slot.querySelector('#cg-copilot-close').addEventListener('click', () => { setOpen(false); toggle.focus(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) setOpen(false); });
 
     slot.querySelector('#cg-ask-form').addEventListener('submit', e => {
       e.preventDefault();
-      answer(slot.querySelector('#cg-ask').value);
+      answer(box.value);
+    });
+    box.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        answer(box.value);
+      }
     });
     slot.addEventListener('click', e => {
       const ex = e.target.closest('[data-ex]');
       if (ex) {
-        slot.querySelector('#cg-ask').value = ex.dataset.ex;
+        box.value = ex.dataset.ex;
         answer(ex.dataset.ex);
         return;
       }
       const open = e.target.closest('[data-open]');
-      if (open && api.open) api.open(open.dataset.open);
+      if (open && api.open) {
+        setOpen(false);
+        api.open(open.dataset.open);
+      }
     });
   }
 
