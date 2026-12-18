@@ -423,6 +423,7 @@
     if (window.ConstanceCopilot) {
       window.ConstanceCopilot.mount($('cg-copilot-slot'), {
         open: openSetting,
+        instanceSlug: () => S.inst,
         instanceName: instLabel,
         instanceValues: instValues,
       });

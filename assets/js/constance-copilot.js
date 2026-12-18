@@ -128,24 +128,89 @@
     </article>`;
   }
 
-  function answer(raw) {
-    const q = String(raw || '').trim();
-    const out = slot.querySelector('#cg-ask-answer');
-    if (!q) { out.innerHTML = ''; return; }
-    if (!ready) { out.innerHTML = '<div class="cg-ask-meta">The guide data is still loading. Try again in a moment.</div>'; return; }
+  function safeUrl(u) { return /^https?:\/\//i.test(String(u || '')) ? String(u) : ''; }
+
+  function kbInstanceLine(item) {
+    const inst = item.instance;
+    if (!inst) return '';
+    const label = esc(inst.slug);
+    if (inst.status === 'not_configured') return `<div class="cg-ask-meta">Live values for ${label} are not connected yet.</div>`;
+    if (inst.status !== 'ok' && inst.status !== 'stale') return `<div class="cg-ask-meta">Live values for ${label} are not available (${esc(inst.status)}).</div>`;
+    if (!inst.stored) return `<div class="cg-ask-meta">Not stored in ${label}, so the default applies.</div>`;
+    return `<div class="cg-ask-meta">${esc(inst.slug)} value: <code>${esc(inst.value)}</code>${inst.changed ? ' (differs from default)' : ' (same as default)'}, as of ${esc(inst.refreshed_at || 'unknown')}${inst.status === 'stale' ? ' — stale, last good read' : ''}</div>`;
+  }
+
+  function kbSettingCard(item) {
+    return `<article class="cg-ask-card">
+      <h4>${esc(item.title)}</h4>
+      <div class="cg-ask-meta"><code>${esc(item.name)}</code> · ${esc(item.category)} · default <code>${esc(item.default)}</code></div>
+      <p>${esc(clip(item.explanation, 400))}</p>
+      <p><strong>Changes in the app:</strong> ${esc(clip(item.impact, 400))}</p>
+      ${kbInstanceLine(item)}
+      <button type="button" class="btn btn--ghost btn--sm" data-open="${esc(item.name)}">Open full details</button>
+    </article>`;
+  }
+
+  function kbPassageCard(p) {
+    const link = safeUrl(p.url);
+    const title = link ? `<a href="${esc(link)}" target="_blank" rel="noopener">${esc(p.title)}</a>` : esc(p.title);
+    return `<article class="cg-ask-card">
+      <h4>${title}</h4>
+      <div class="cg-ask-meta">Confluence${p.space ? ' · ' + esc(p.space) : ''}${p.updated ? ' · updated ' + esc(String(p.updated).slice(0, 10)) : ''}</div>
+      <p>${esc(p.snippet)}</p>
+    </article>`;
+  }
+
+  function renderKb(data, q) {
+    const footer = '<div class="cg-ask-meta">Answers come only from the knowledge base. No AI language model is used.</div>';
+    const conf = (data.sources || {}).confluence || {};
+    const built = data.built_at ? `Knowledge base built ${esc(data.built_at)}` : 'Knowledge base';
+    const confNote = conf.status === 'ok' ? '' : ` · Confluence ${esc(conf.status || 'unknown')}`;
+    const head = `<div class="cg-ask-meta">${built}${confNote}</div>`;
+    if (data.empty) {
+      return head + `<div class="cg-ask-card"><p>Nothing in the knowledge base matches those words. Try words from a setting title or a Confluence page title.</p></div>` + footer;
+    }
+    const parts = [head];
+    if (data.settings.length) parts.push(`<div class="cg-ask-meta">Settings for <strong>${esc(q)}</strong>:</div>`, ...data.settings.map(kbSettingCard));
+    if (data.passages.length) parts.push(`<div class="cg-ask-meta">Confluence passages:</div>`, ...data.passages.map(kbPassageCard));
+    return parts.join('') + footer;
+  }
+
+  function answerLocal(q, note) {
     const res = search(q);
     const footer = '<div class="cg-ask-meta">Answers come only from the guide\u2019s records. No AI language model is used.</div>';
-    if (res.exact) {
-      out.innerHTML = exactCard(res.exact) + footer;
-      return;
-    }
+    if (res.exact) return note + exactCard(res.exact) + footer;
     if (!res.hits.length) {
-      out.innerHTML = `<div class="cg-ask-card"><p>No setting matches those words. Try words from a setting title, such as ${EXAMPLES.map(e => `<em>${esc(e)}</em>`).join(', ')}, or a setting name.</p></div>${footer}`;
-      return;
+      return note + `<div class="cg-ask-card"><p>No setting matches those words. Try words from a setting title, such as ${EXAMPLES.map(e => `<em>${esc(e)}</em>`).join(', ')}, or a setting name.</p></div>${footer}`;
     }
     const more = res.total > res.hits.length ? ` (showing the top ${res.hits.length} of ${res.total})` : '';
-    out.innerHTML = `<div class="cg-ask-meta">Best matches for <strong>${esc(q)}</strong>${more}:</div>`
-      + res.hits.map(hitCard).join('') + footer;
+    return note + `<div class="cg-ask-meta">Best matches for <strong>${esc(q)}</strong>${more}:</div>` + res.hits.map(hitCard).join('') + footer;
+  }
+
+  let askSeq = 0;
+  function answer(raw) {
+    const out = slot.querySelector('#cg-ask-answer');
+    const q = String(raw || '').trim();
+    if (!q) { out.innerHTML = ''; return; }
+    if (!ready) { out.innerHTML = '<div class="cg-ask-meta">The guide data is still loading. Try again in a moment.</div>'; return; }
+    const seq = ++askSeq;
+    out.innerHTML = '<div class="cg-ask-meta">Searching…</div>';
+    const slug = api.instanceSlug ? api.instanceSlug() : '';
+    const url = `/api/runner/kb_search?q=${encodeURIComponent(q)}&instance=${encodeURIComponent(slug)}`;
+    fetch(url, { cache: 'no-cache' })
+      .then(res => res.json().then(body => ({ ok: res.ok, status: res.status, body })))
+      .then(({ ok, status, body }) => {
+        if (seq !== askSeq) return;
+        if (ok) { out.innerHTML = renderKb(body, q); return; }
+        const note = status === 404
+          ? '<div class="cg-ask-meta">The knowledge base is not built on this runner yet, so only the guide records are searched.</div>'
+          : `<div class="cg-ask-meta">${esc(body.message || 'The knowledge base could not answer.')} Showing guide records only.</div>`;
+        out.innerHTML = answerLocal(q, note);
+      })
+      .catch(() => {
+        if (seq !== askSeq) return;
+        out.innerHTML = answerLocal(q, '<div class="cg-ask-meta">The runner cannot be reached from this copy of the dashboard. Showing guide records only.</div>');
+      });
   }
 
   function mount(target, options) {

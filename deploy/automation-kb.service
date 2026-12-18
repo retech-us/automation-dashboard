@@ -1,0 +1,11 @@
+# Daily knowledge-base refresh for the dashboard copilot. Install on the runner (not run from the repo).
+[Unit]
+Description=Automation dashboard copilot knowledge base refresh
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=ec2-user
+WorkingDirectory=/var/www/automation-dashboard
+EnvironmentFile=/etc/automation-dashboard/kb.env
+ExecStart=/usr/bin/python3 /var/www/automation-dashboard/kb/build_kb.py --env-file /etc/automation-dashboard/kb.env

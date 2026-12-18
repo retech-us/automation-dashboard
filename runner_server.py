@@ -32,6 +32,8 @@ import sys
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else int(os.environ.get("RUNNER_PORT", os.environ.get("PORT", 8085)))
 # Constance guide data lives outside the web root: the repo is published to GitHub Pages, so the file must never be in it.
 CONSTANCE_SETTINGS_PATH = Path(os.environ.get("CONSTANCE_SETTINGS_PATH", "/var/lib/automation-dashboard/constance-settings.json"))
+# Knowledge base written once a day by kb/build_kb.py. Holds internal Confluence text and values: never in the repo.
+KB_PATH = Path(os.environ.get("KB_PATH", "/var/lib/automation-dashboard/kb/kb.json"))
 WORKSPACE_DIR = Path(__file__).resolve().parent
 ANDROID_REPO = Path("/Users/vipin.nair1/sympohonyworkspace/android-rebotics")
 IOS_REPO = Path("/Users/vipin.nair1/sympohonyworkspace/ios-rebotics")
@@ -3302,10 +3304,14 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(WORKSPACE_DIR), **kwargs)
 
+    # Internal data that other websites must not be able to read from a browser.
+    NO_CORS_PREFIXES = ("/api/runner/constance_settings", "/api/runner/kb_search")
+
     def end_headers(self):
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS, PATCH")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
+        if not self.path.startswith(self.NO_CORS_PREFIXES):
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS, PATCH")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
         super().end_headers()
 
     def _send_json(self, data: Dict[str, Any], status: int = 200, compact: bool = False) -> None:
@@ -6001,6 +6007,28 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
                 self._send_json({"status": "error", "message": "Constance guide data is not installed on this runner."}, status=404)
                 return
             body = CONSTANCE_SETTINGS_PATH.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-cache")
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        elif self.path.startswith("/api/runner/kb_search"):
+            # Copilot answers from the daily knowledge base. Same origin only: no CORS header.
+            qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            question = (qs.get("q") or [""])[0]
+            instance = (qs.get("instance") or [""])[0]
+            if not KB_PATH.exists():
+                self._send_json({"status": "error", "message": "The knowledge base has not been built on this runner yet."}, status=404)
+                return
+            try:
+                import kb_search
+                result = kb_search.search(str(KB_PATH), question, instance)
+            except (OSError, ValueError):
+                self._send_json({"status": "error", "message": "The knowledge base file could not be read."}, status=500)
+                return
+            body = json.dumps(result, ensure_ascii=False).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
