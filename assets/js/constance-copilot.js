@@ -28,6 +28,16 @@
     return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
   function stem(t) { return t.length > 4 && t.endsWith('s') && !t.endsWith('ss') ? t.slice(0, -1) : t; }
+  // The same word, or two words that share their start (blurry / blur / blurriness). Same rule as kb_search.py.
+  const MIN_SHARED = 4;
+  const VARIANT_WEIGHT = 0.6;
+  function wordVariant(q, t) {
+    if (q === t) return 1;
+    const n = Math.min(q.length, t.length);
+    let p = 0;
+    while (p < n && q[p] === t[p]) p++;
+    return p >= MIN_SHARED && p >= n - 2 ? VARIANT_WEIGHT : 0;
+  }
   function tokens(text) {
     return String(text == null ? '' : text).toLowerCase()
       .split(/[^a-z0-9]+/)
@@ -80,16 +90,24 @@
     const exact = exactName(raw);
     const qTerms = [...new Set(tokens(raw))];
     const N = docs.length || 1;
+    // Each question word maps to the index words it matches (itself, and variants such as blur for blurry).
+    const vocab = [...df.keys()];
+    const expansion = new Map(qTerms.map(q => {
+      const found = new Map();
+      vocab.forEach(t => { const f = wordVariant(q, t); if (f) found.set(t, f); });
+      return [q, found];
+    }));
     const hits = [];
     docs.forEach(d => {
       let score = 0;
       const matched = [];
-      qTerms.forEach(t => {
-        const w = d.terms.get(t);
-        if (w) {
-          score += w * Math.log(1 + N / df.get(t));
-          matched.push(t);
-        }
+      expansion.forEach((found, q) => {
+        let best = 0;
+        d.terms.forEach((w, t) => {
+          const f = found.get(t);
+          if (f) best = Math.max(best, w * f * Math.log(1 + N / df.get(t)));
+        });
+        if (best > 0) { score += best; matched.push(q); }
       });
       if (score > 0) hits.push({ rec: d.rec, score, matched });
     });
@@ -251,5 +269,5 @@
     ready = true;
   }
 
-  window.ConstanceCopilot = { mount, setData };
+  window.ConstanceCopilot = { mount, setData, wordVariant };
 })(window, document);

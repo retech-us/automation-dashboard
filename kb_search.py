@@ -18,16 +18,29 @@ STOP = {
 }
 CHUNK_FIELDS = {'title': 4, 'text': 1}
 SETTING_FIELDS = {'title': 4, 'name': 3, 'category_title': 2, 'areas': 2, 'plain': 2, 'impact': 2, 'help': 1}
+VARIANT_WEIGHT = 0.6  # a word that shares its start with a query word counts this much (blurry / blur)
+MIN_SHARED = 4  # letters the two words must share for a variant match
 MAX_PASSAGES = 4
 MAX_SETTINGS = 5
 SNIPPET = 320
 
 _lock = threading.Lock()
-_cache = {'path': None, 'mtime': None, 'kb': None, 'chunks': None, 'settings': None}
+_cache = {'path': None, 'mtime': None, 'kb': None, 'chunks': None, 'settings': None, 'vocab': None}
 
 
 def _stem(t):
     return t[:-1] if len(t) > 4 and t.endswith('s') and not t.endswith('ss') else t
+
+
+def _variant(q, t):
+    """1.0 for the same word; VARIANT_WEIGHT when the words share their start (blurry, blur, blurriness)."""
+    if q == t:
+        return 1.0
+    n = min(len(q), len(t))
+    p = 0
+    while p < n and q[p] == t[p]:
+        p += 1
+    return VARIANT_WEIGHT if p >= MIN_SHARED and p >= n - 2 else 0.0
 
 
 def tokens(text):
@@ -61,19 +74,30 @@ def load(path):
             kb = json.load(fh)
         chunks = _index(kb.get('chunks', []), CHUNK_FIELDS)
         settings = _index(kb.get('settings', []), SETTING_FIELDS)
-        _cache.update({'path': path, 'mtime': mtime, 'kb': kb, 'chunks': chunks, 'settings': settings})
+        vocab = set(chunks[1]) | set(settings[1])
+        _cache.update({'path': path, 'mtime': mtime, 'kb': kb, 'chunks': chunks, 'settings': settings,
+                       'vocab': vocab})
         return _cache
 
 
-def _score(docs, df, n_docs, qterms):
+def _expand(qterms, vocab):
+    """Map each query word to {index word: factor} for every index word it matches."""
+    return {q: {t: f for t in vocab for f in [_variant(q, t)] if f} for q in qterms}
+
+
+def _score(docs, df, n_docs, expansion):
     hits = []
     for rec, terms in docs:
         score, matched = 0.0, []
-        for t in qterms:
-            w = terms.get(t)
-            if w:
-                score += w * math.log(1 + n_docs / df[t])
-                matched.append(t)
+        for q, found in expansion.items():
+            best = 0.0
+            for t, w in terms.items():
+                f = found.get(t)
+                if f:
+                    best = max(best, w * f * math.log(1 + n_docs / df[t]))
+            if best > 0:
+                score += best
+                matched.append(q)
         if score > 0:
             hits.append((score, rec, matched))
     hits.sort(key=lambda h: (-h[0], h[1].get('id') or h[1].get('name') or ''))
@@ -131,8 +155,10 @@ def search(path, query, instance=''):
             break
 
     qterms = list(dict.fromkeys(tokens(query)))
-    setting_hits = _score(settings_docs, settings_df, len(settings_docs) or 1, qterms)
-    chunk_hits = _score(chunk_docs, chunk_df, len(chunk_docs) or 1, qterms)
+    expansion = _expand(qterms, cache['vocab'])
+    # Every setting in the file is searched, whatever its category.
+    setting_hits = _score(settings_docs, settings_df, len(settings_docs) or 1, expansion)
+    chunk_hits = _score(chunk_docs, chunk_df, len(chunk_docs) or 1, expansion)
 
     selected = []
     if exact:

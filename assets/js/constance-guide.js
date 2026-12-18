@@ -184,7 +184,7 @@
 
   // ---------- filtering and rendering ----------
   function passes(r) {
-    if (S.cat !== 'all' && r.category !== S.cat) return false;
+    if (S.cat !== 'all' && !S.q && r.category !== S.cat) return false; // a search looks in every category
     if (S.chips.has('switch') && r.kind !== 'switch') return false;
     if (S.chips.has('number') && r.kind !== 'number') return false;
     if (S.chips.has('text') && r.kind !== 'text') return false;
@@ -193,7 +193,9 @@
     if (S.chips.has('changed') && compare(r).state !== 'changed') return false;
     if (!S.q) return true;
     const hay = [r.name, r.title, r.plain, r.impact, r.help, r.category_title, r.areas.join(' '), r.group].join(' ').toLowerCase();
-    return S.q.split(/\s+/).every(w => hay.includes(w));
+    const words = hay.split(/[^a-z0-9]+/);
+    const variant = window.ConstanceCopilot && window.ConstanceCopilot.wordVariant;
+    return S.q.split(/\s+/).every(w => hay.includes(w) || (!!variant && words.some(t => variant(w, t))));
   }
   function renderCats() {
     const c = counts();
@@ -209,6 +211,10 @@
       `<button type="button" class="cg-chip" data-chip="${k}" aria-pressed="${S.chips.has(k)}">${label}</button>`).join('');
   }
   function renderHero(list) {
+    if (S.q) {
+      $('cg-hero').innerHTML = `<section class="panel cg-hero"><h2>Search results</h2><p>Matches for <strong>${esc(S.q)}</strong> in every category. Clear the search to go back to the category on the left.</p><div class="cg-meta">${list.length} setting${list.length === 1 ? '' : 's'} found</div></section>`;
+      return;
+    }
     const cat = S.cats.find(c => c.id === S.cat);
     if (!cat) {
       $('cg-hero').innerHTML = `<section class="panel cg-hero"><h2>All settings</h2><p>Every setting in the guide, grouped by what it affects. Use the categories on the left or search above.</p><div class="cg-meta">${S.settings.length} settings across ${S.cats.length} categories</div></section>`;

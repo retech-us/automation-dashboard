@@ -3,25 +3,29 @@
 
 Sources:
   * Confluence pages from the chosen spaces (REST search, read-only).
-  * Constance settings and their current values for each configured instance,
-    read from that instance's PostgreSQL database (read-only role).
+  * Constance settings and their current values for each configured instance.
+    The builder signs in to the instance's admin with that instance's username
+    and password, the same way a person does, then reads the Constance settings
+    page. Nothing is changed on the instance.
   * The Constance guide records (names, explanations, impact).
 
 Output: one JSON file (default /var/lib/automation-dashboard/kb/kb.json). It lives
 outside the web root and must never be committed to the repository.
 
 Secrets come only from the environment (or an --env-file that is not in the repo):
-  JIRA_BASE_URL, JIRA_USER_EMAIL, JIRA_API_TOKEN   Atlassian account used for Confluence
-  KB_DB_<SLUG>   PostgreSQL URL for one instance, e.g. KB_DB_HARR (read-only role)
+  JIRA_BASE_URL, JIRA_USER_EMAIL, JIRA_API_TOKEN       Atlassian account used for Confluence
+  KB_INSTANCE_<SLUG>_URL, KB_INSTANCE_<SLUG>_USER,
+  KB_INSTANCE_<SLUG>_PASSWORD                          sign-in for one instance, e.g. KB_INSTANCE_HARR_*
 
 A source that fails keeps its previous data, marked "stale", so one outage does
 not empty the knowledge base. Error text never includes URLs or credentials.
 
-Python 3.9+ (the EC2 server runs 3.9). psycopg2 is needed only for instance reads.
+Python 3.9+ (the EC2 server runs 3.9). Standard library only.
 """
 import argparse
 import base64
 import datetime
+import http.cookiejar
 import html.parser
 import json
 import os
@@ -38,7 +42,9 @@ DEFAULT_SPACES = ['REB', 'REB2', 'REB3', 'PROD', 'SE', 'RN', 'RTM', 'RCS']
 # Same slugs as the dashboard's Intelligent Reset instance picker (custom excluded).
 INSTANCES = ['harr', 'krcs', 'albt', 'albtqa', 'stgsams', 'schn', 'stgalbt', 'qktp', 'qktpdev',
              'epsilon', 'prgm', 'prge', 'wake']
-CONSTANCE_PREFIX = 'constance:rebotics_management:'
+# Django admin paths on each instance (the Constance settings page is a Django admin page).
+LOGIN_PATH = '/admin/login/'
+CONSTANCE_PATH = '/admin/constance/config/'
 CHUNK_CHARS = 1200
 MAX_PAGES = 2000
 HTTP_TIMEOUT = 30
@@ -194,46 +200,135 @@ def fetch_confluence(base_url, email, token, spaces, max_pages=MAX_PAGES):
     return chunks, pages
 
 
-# ---------- Constance values per instance ----------
+# ---------- Constance values per instance (sign in, then read the settings page) ----------
 
-def read_instance_values(db_url):
-    """Return (values, non_json_count) for one instance, read-only."""
-    import psycopg2  # imported here so the other sources run without it
-    conn = psycopg2.connect(db_url, connect_timeout=10,
-                            options='-c default_transaction_read_only=on -c statement_timeout=30000')
+class InstanceReadError(Exception):
+    """A sign-in or page problem. Its text is a fixed message: no URL, no credentials."""
+
+
+class _FormParser(html.parser.HTMLParser):
+    """Collect a page's form fields: hidden tokens, current values, and whether a sign-in form is present.
+
+    Password-type fields are never collected as values, so a secret-style setting is not stored.
+    """
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.hidden = {}
+        self.values = {}
+        self.has_login_form = False
+        self._textarea = None
+        self._select = None
+        self._select_value = None
+        self._select_first = None
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        name = a.get('name') or ''
+        if tag == 'input':
+            kind = (a.get('type') or 'text').lower()
+            if kind == 'password':
+                if name == 'password':
+                    self.has_login_form = True
+                return
+            if not name:
+                return
+            if kind == 'hidden':
+                self.hidden[name] = a.get('value') or ''
+            elif kind == 'checkbox':
+                self.values[name] = 'checked' in a
+            elif kind == 'radio':
+                if 'checked' in a:
+                    self.values[name] = a.get('value') or ''
+            elif kind not in ('submit', 'button', 'reset', 'image', 'file'):
+                self.values[name] = a.get('value') or ''
+        elif tag == 'textarea' and name:
+            self._textarea = name
+            self.values[name] = ''
+        elif tag == 'select' and name:
+            self._select = name
+            self._select_value = None
+            self._select_first = None
+        elif tag == 'option' and self._select is not None:
+            value = a.get('value') or ''
+            if self._select_first is None:
+                self._select_first = value
+            if 'selected' in a:
+                self._select_value = value
+
+    def handle_endtag(self, tag):
+        if tag == 'textarea' and self._textarea is not None:
+            self.values[self._textarea] = self.values[self._textarea].strip()
+            self._textarea = None
+        elif tag == 'select' and self._select is not None:
+            chosen = self._select_value if self._select_value is not None else (self._select_first or '')
+            self.values[self._select] = chosen
+            self._select = None
+
+    def handle_data(self, data):
+        if self._textarea is not None:
+            self.values[self._textarea] += data
+
+
+def _parse_form(markup):
+    parser = _FormParser()
+    parser.feed(markup or '')
+    return parser
+
+
+def _request(opener, url, form=None, referer=None):
+    headers = {'Accept': 'text/html'}
+    if referer:
+        headers['Referer'] = referer
+    body = urllib.parse.urlencode(form).encode('utf-8') if form is not None else None
+    req = urllib.request.Request(url, data=body, headers=headers)
     try:
-        with conn.cursor() as cur:
-            cur.execute('SELECT key, value FROM constance_config WHERE substr(key, 1, %s) = %s',
-                        (len(CONSTANCE_PREFIX), CONSTANCE_PREFIX))
-            rows = cur.fetchall()
-    finally:
-        conn.close()
-    values, non_json = {}, 0
-    for key, raw in rows:
-        name = key[len(CONSTANCE_PREFIX):]
-        text = raw if isinstance(raw, str) else (raw.decode('utf-8', 'replace') if isinstance(raw, bytes) else str(raw))
-        try:
-            values[name] = json.loads(text)
-        except ValueError:
-            values[name] = text
-            non_json += 1
-    return values, non_json
+        with opener.open(req, timeout=HTTP_TIMEOUT) as resp:
+            return resp.read().decode('utf-8', 'replace')
+    except urllib.error.HTTPError as err:
+        raise InstanceReadError(f'instance page returned HTTP {err.code}')
+    except urllib.error.URLError:
+        raise InstanceReadError('instance could not be reached')
 
 
-def fetch_instance(slug):
-    """Return a result dict for one instance; never includes the connection string."""
-    env_name = 'KB_DB_' + slug.upper()
-    url = os.environ.get(env_name, '').strip()
-    if not url:
+def read_instance_values(base_url, username, password, names):
+    """Sign in to one instance's admin and return {setting name: current value} for the known names."""
+    if not names:
+        raise InstanceReadError('the guide has no setting names to look for')
+    base = base_url.rstrip('/')
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+    login_url = base + LOGIN_PATH
+    token = _parse_form(_request(opener, login_url)).hidden.get('csrfmiddlewaretoken')
+    if not token:
+        raise InstanceReadError('sign-in page has no form token')
+    _request(opener, login_url,
+             form={'csrfmiddlewaretoken': token, 'username': username, 'password': password,
+                   'next': CONSTANCE_PATH},
+             referer=login_url)
+    page = _parse_form(_request(opener, base + CONSTANCE_PATH))
+    if page.has_login_form:
+        raise InstanceReadError('sign-in was refused')
+    values = {k: v for k, v in page.values.items() if k in names}
+    if not values:
+        raise InstanceReadError('no Constance settings found on the settings page')
+    return values
+
+
+def fetch_instance(slug, names):
+    """Return a result dict for one instance; never includes its URL or credentials."""
+    key = slug.upper()
+    base = os.environ.get(f'KB_INSTANCE_{key}_URL', '').strip()
+    user = os.environ.get(f'KB_INSTANCE_{key}_USER', '').strip()
+    password = os.environ.get(f'KB_INSTANCE_{key}_PASSWORD', '')
+    if not (base and user and password):
         return {'status': 'not_configured'}
     try:
-        values, non_json = read_instance_values(url)
-    except ImportError:
-        return {'status': 'error', 'error': 'psycopg2 is not installed on this runner'}
-    except Exception as exc:  # report the class only; messages can echo connection details
-        return {'status': 'error', 'error': f'database read failed ({type(exc).__name__})'}
-    return {'status': 'ok', 'refreshed_at': utc_now(), 'count': len(values),
-            'non_json_values': non_json, 'values': values}
+        values = read_instance_values(base, user, password, names)
+    except InstanceReadError as exc:
+        return {'status': 'error', 'error': str(exc)}
+    except Exception as exc:  # report the class only; messages can echo the URL or credentials
+        return {'status': 'error', 'error': f'read failed ({type(exc).__name__})'}
+    return {'status': 'ok', 'refreshed_at': utc_now(), 'count': len(values), 'values': values}
 
 
 # ---------- assembly ----------
@@ -296,18 +391,20 @@ def build(args):
                                            'refreshed_at': previous.get('sources', {}).get('confluence', {}).get('refreshed_at')}
             log(f'confluence: failed, kept previous data ({exc})')
 
-    # Instances
+    # Instances: the setting names come from the guide, so only those are read from each page.
+    names = {s['name'] for s in kb['settings'] if s.get('name')}
     prev_instances = previous.get('instances', {})
     for slug in INSTANCES:
-        if args.skip_db:
+        if args.skip_instances:
             if slug in prev_instances:
                 kb['instances'][slug] = prev_instances[slug]
             continue
-        result = fetch_instance(slug)
+        result = fetch_instance(slug, names)
         if result['status'] == 'error' and slug in prev_instances and prev_instances[slug].get('status') == 'ok':
             result = dict(prev_instances[slug], status='stale', error=result['error'])
         kb['instances'][slug] = result
-        log(f'instance {slug}: {result["status"]}')
+        detail = f" ({result['error']})" if result.get('error') else ''
+        log(f'instance {slug}: {result["status"]}{detail}')
 
     if args.dry_run:
         log('dry run: not writing the file')
@@ -324,7 +421,7 @@ def main(argv=None):
     parser.add_argument('--spaces', default=','.join(DEFAULT_SPACES), help='comma-separated Confluence space keys')
     parser.add_argument('--env-file', help='KEY=VALUE file with the secrets (keep it outside the repo)')
     parser.add_argument('--skip-confluence', action='store_true')
-    parser.add_argument('--skip-db', action='store_true')
+    parser.add_argument('--skip-instances', action='store_true', help='do not sign in to any instance')
     parser.add_argument('--dry-run', action='store_true', help='fetch and report, but do not write the file')
     args = parser.parse_args(argv)
     args.spaces = [s.strip() for s in args.spaces.split(',') if s.strip()]
