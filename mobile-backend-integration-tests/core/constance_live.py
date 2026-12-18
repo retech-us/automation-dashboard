@@ -145,7 +145,8 @@ def _login_token(opener, base):
         # Typical when the admin pages are only reachable from some networks: the server is sent to another page.
         raise ReadError(
             "not_available",
-            "The sign-in page at " + LOGIN_PATH + " sends this server to another page, so the admin pages cannot be reached from here.",
+            "The sign-in page at " + LOGIN_PATH + " sent this server to another page. The admin pages are reachable "
+            "only from the VPN, so sign-in must run from a runner on a computer connected to the VPN.",
         )
     token = _parse(text).hidden.get("csrfmiddlewaretoken")
     if not token:
