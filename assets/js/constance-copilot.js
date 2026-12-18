@@ -1,0 +1,190 @@
+/*
+ * Constance copilot: answers questions about the settings from the guide's own
+ * knowledge base (the same records the list and details show). No language model
+ * and no external service is used; ranking is a weighted keyword search.
+ */
+(function (window, document) {
+  'use strict';
+
+  const STOP = new Set([
+    'a', 'an', 'the', 'is', 'are', 'was', 'were', 'be', 'what', 'which', 'who', 'how', 'do', 'does', 'did',
+    'of', 'to', 'in', 'on', 'for', 'and', 'or', 'my', 'i', 'it', 'its', 'this', 'that', 'with', 'should',
+    'when', 'can', 'if', 'at', 'by', 'from', 'me', 'show', 'tell', 'about', 'setting', 'settings', 'value',
+    'values', 'default', 'why', 'there', 'any', 'some', 'we', 'our', 'you', 'your', 'not'
+  ]);
+  // How much each field counts for a match. Titles and names say what a setting is; the rest explain it.
+  const FIELDS = { title: 4, name: 3, category_title: 2, areas: 2, plain: 2, impact: 2, help: 1 };
+  const EXAMPLES = ['blurry photos', 'compliance', 'SFTP', 'product matching'];
+  const MAX_HITS = 5;
+
+  let docs = [];        // [{ rec, terms: Map<token, weight> }]
+  let df = new Map();   // token -> number of settings that contain it
+  let byName = new Map();
+  let ready = false;
+  let api = null;
+  let slot = null;
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+  function stem(t) { return t.length > 4 && t.endsWith('s') && !t.endsWith('ss') ? t.slice(0, -1) : t; }
+  function tokens(text) {
+    return String(text == null ? '' : text).toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter(t => t.length > 1 && !STOP.has(t))
+      .map(stem);
+  }
+  function fieldText(rec, f) {
+    const v = rec[f];
+    return Array.isArray(v) ? v.join(' ') : v;
+  }
+  function firstSentence(text, max) {
+    const s = String(text || '').replace(/\s+/g, ' ').trim();
+    const m = s.match(/^.*?[.!?](\s|$)/);
+    let out = m ? m[0].trim() : s;
+    if (out.length > max) out = out.slice(0, max - 1).trimEnd() + '…';
+    return out;
+  }
+  function clip(text, max) {
+    const s = String(text || '').replace(/\s+/g, ' ').trim();
+    return s.length > max ? s.slice(0, max - 1).trimEnd() + '…' : s;
+  }
+  function fmtVal(v) { return typeof v === 'string' ? v : JSON.stringify(v); }
+
+  function buildIndex(settings) {
+    docs = [];
+    df = new Map();
+    byName = new Map();
+    settings.forEach(rec => {
+      byName.set(rec.name, rec);
+      const terms = new Map();
+      Object.keys(FIELDS).forEach(f => {
+        tokens(fieldText(rec, f)).forEach(t => terms.set(t, (terms.get(t) || 0) + FIELDS[f]));
+      });
+      terms.forEach((_, t) => df.set(t, (df.get(t) || 0) + 1));
+      docs.push({ rec, terms });
+    });
+  }
+
+  // A word in the question that is exactly a setting name answers it directly.
+  function exactName(raw) {
+    for (const w of raw.split(/\s+/)) {
+      const c = w.replace(/[^A-Za-z0-9_]/g, '');
+      if (c && byName.has(c)) return byName.get(c);
+      if (c && byName.has(c.toUpperCase())) return byName.get(c.toUpperCase());
+    }
+    return null;
+  }
+
+  function search(raw) {
+    const exact = exactName(raw);
+    const qTerms = [...new Set(tokens(raw))];
+    const N = docs.length || 1;
+    const hits = [];
+    docs.forEach(d => {
+      let score = 0;
+      const matched = [];
+      qTerms.forEach(t => {
+        const w = d.terms.get(t);
+        if (w) {
+          score += w * Math.log(1 + N / df.get(t));
+          matched.push(t);
+        }
+      });
+      if (score > 0) hits.push({ rec: d.rec, score, matched });
+    });
+    hits.sort((a, b) => b.score - a.score || a.rec.name.localeCompare(b.rec.name));
+    return { exact, qTerms, total: hits.length, hits: hits.slice(0, MAX_HITS) };
+  }
+
+  function instanceLine(rec) {
+    if (!api || !api.instanceValues) return '';
+    const vals = api.instanceValues() || {};
+    if (!(rec.name in vals)) return '';
+    return `<div class="cg-ask-meta">Your value for ${esc(api.instanceName())}: <code>${esc(fmtVal(vals[rec.name]))}</code> (default <code>${esc(rec.default_text)}</code>)</div>`;
+  }
+
+  function exactCard(rec) {
+    return `<article class="cg-ask-card">
+      <h4>${esc(rec.title)}</h4>
+      <div class="cg-ask-meta"><code>${esc(rec.name)}</code> · ${esc(rec.category_title)}</div>
+      <p><strong>Default:</strong> <code>${esc(rec.default_text)}</code></p>
+      <p>${esc(clip(rec.plain, 400))}</p>
+      <p><strong>Changes in the app:</strong> ${esc(clip(rec.impact, 400))}</p>
+      ${instanceLine(rec)}
+      <button type="button" class="btn btn--ghost btn--sm" data-open="${esc(rec.name)}">Open full details</button>
+    </article>`;
+  }
+
+  function hitCard(h) {
+    const rec = h.rec;
+    return `<article class="cg-ask-card">
+      <h4>${esc(rec.title)}</h4>
+      <div class="cg-ask-meta"><code>${esc(rec.name)}</code> · ${esc(rec.category_title)} · default <code>${esc(rec.default_text)}</code></div>
+      <p>${esc(firstSentence(rec.plain, 240))}</p>
+      <p><strong>Changes in the app:</strong> ${esc(firstSentence(rec.impact, 240))}</p>
+      ${instanceLine(rec)}
+      <button type="button" class="btn btn--ghost btn--sm" data-open="${esc(rec.name)}">Open full details</button>
+    </article>`;
+  }
+
+  function answer(raw) {
+    const q = String(raw || '').trim();
+    const out = slot.querySelector('#cg-ask-answer');
+    if (!q) { out.innerHTML = ''; return; }
+    if (!ready) { out.innerHTML = '<div class="cg-ask-meta">The guide data is still loading. Try again in a moment.</div>'; return; }
+    const res = search(q);
+    const footer = '<div class="cg-ask-meta">Answers come only from the guide\u2019s records. No AI language model is used.</div>';
+    if (res.exact) {
+      out.innerHTML = exactCard(res.exact) + footer;
+      return;
+    }
+    if (!res.hits.length) {
+      out.innerHTML = `<div class="cg-ask-card"><p>No setting matches those words. Try words from a setting title, such as ${EXAMPLES.map(e => `<em>${esc(e)}</em>`).join(', ')}, or a setting name.</p></div>${footer}`;
+      return;
+    }
+    const more = res.total > res.hits.length ? ` (showing the top ${res.hits.length} of ${res.total})` : '';
+    out.innerHTML = `<div class="cg-ask-meta">Best matches for <strong>${esc(q)}</strong>${more}:</div>`
+      + res.hits.map(hitCard).join('') + footer;
+  }
+
+  function mount(target, options) {
+    slot = target;
+    api = options || {};
+    slot.innerHTML = `
+      <section class="panel cg-copilot" aria-label="Ask the settings copilot">
+        <div class="cg-copilot__head">
+          <h3>🤖 Ask the copilot</h3>
+          <p>Ask in your own words about any setting, for example what a setting changes or what it is set to. The answer comes from the settings guide.</p>
+        </div>
+        <form class="cg-copilot__form" id="cg-ask-form" role="search">
+          <input id="cg-ask" class="cg-search" type="search" placeholder="e.g. what happens to blurry photos?" aria-label="Ask a question about the settings">
+          <button type="submit" class="btn btn--sm">Ask</button>
+        </form>
+        <div class="cg-copilot__examples">Try: ${EXAMPLES.map(e => `<button type="button" class="cg-chip" data-ex="${esc(e)}">${esc(e)}</button>`).join(' ')}</div>
+        <div id="cg-ask-answer" class="cg-copilot__answer" aria-live="polite"></div>
+      </section>`;
+
+    slot.querySelector('#cg-ask-form').addEventListener('submit', e => {
+      e.preventDefault();
+      answer(slot.querySelector('#cg-ask').value);
+    });
+    slot.addEventListener('click', e => {
+      const ex = e.target.closest('[data-ex]');
+      if (ex) {
+        slot.querySelector('#cg-ask').value = ex.dataset.ex;
+        answer(ex.dataset.ex);
+        return;
+      }
+      const open = e.target.closest('[data-open]');
+      if (open && api.open) api.open(open.dataset.open);
+    });
+  }
+
+  function setData(settings) {
+    buildIndex(settings || []);
+    ready = true;
+  }
+
+  window.ConstanceCopilot = { mount, setData };
+})(window, document);

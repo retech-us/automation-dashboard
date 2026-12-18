@@ -268,6 +268,18 @@
     }
   }
 
+  // Open one setting from anywhere (used by the copilot): clear the filters so it is in the list.
+  function openSetting(name) {
+    if (!S.byName[name]) return;
+    S.cat = 'all';
+    S.q = '';
+    S.chips.clear();
+    $('cg-q').value = '';
+    S.sel = name;
+    render();
+    selectSetting(name, true);
+  }
+
   // ---------- events ----------
   function wireEvents() {
     $('cg-cats').addEventListener('click', e => {
@@ -396,6 +408,7 @@
         </details>
         <div class="cg-chips" id="cg-chips"></div>
       </section>
+      <div id="cg-copilot-slot"></div>
       <div class="cg-body">
         <nav class="panel cg-cats" id="cg-cats" aria-label="Categories"></nav>
         <div class="cg-main">
@@ -407,6 +420,13 @@
         </div>
       </div>`;
     wireEvents();
+    if (window.ConstanceCopilot) {
+      window.ConstanceCopilot.mount($('cg-copilot-slot'), {
+        open: openSetting,
+        instanceName: instLabel,
+        instanceValues: instValues,
+      });
+    }
   }
 
   function load() {
@@ -418,6 +438,7 @@
         S.cats = json.categories || [];
         S.byName = Object.fromEntries(S.settings.map(r => [r.name, r]));
         S.loaded = true;
+        if (window.ConstanceCopilot) window.ConstanceCopilot.setData(S.settings);
         // A link such as #setting=NAME opens that setting directly.
         let startName = '';
         try { startName = decodeURIComponent((window.location.hash.match(/setting=([^&]+)/) || [])[1] || ''); } catch (e) { /* bad encoding */ }
@@ -440,5 +461,5 @@
     load();
   }
 
-  window.ConstanceGuide = { init };
+  window.ConstanceGuide = { init, open: openSetting };
 })(window, document);
