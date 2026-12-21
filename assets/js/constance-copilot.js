@@ -167,8 +167,8 @@
       if (!inst.stored) return `<div class="cg-ask-meta">Not in the daily snapshot for ${label}, so the default applies.</div>`;
       return `<div class="cg-ask-meta">${label} value: <code>${esc(inst.value)}</code>${inst.changed ? ' (differs from default' : ' (same as default'}, daily snapshot), as of ${esc(inst.refreshed_at || 'unknown')}${inst.status === 'stale' ? ' — stale, last good read' : ''}</div>`;
     }
-    if (inst.status === 'unknown') return `<div class="cg-ask-meta">Read live values for ${label} in the Constance tab to see its current value.</div>`;
-    return `<div class="cg-ask-meta">Live values for ${label} are not available (${esc(inst.status)}).</div>`;
+    // The live-values status is shown once, in the banner above the answers; no need to repeat it per card.
+    return '';
   }
 
   // Live values the guide has read from the instance (username and password entered in the Constance tab).

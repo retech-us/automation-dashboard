@@ -17,6 +17,7 @@
   const CHIPS = [
     ['switch', 'On / Off only'], ['number', 'Numbers only'], ['text', 'Text'],
     ['read', 'Read by the code'], ['linked', 'Linked to other settings'], ['changed', 'Changed for my instance'],
+    ['confluence', 'Named in Confluence'],
   ];
   const GLOSSARY = [
     ['Setting', 'One option the system reads. The name is shown in grey under the title.'],
@@ -222,11 +223,10 @@
     const c = compare(r);
     const dot = c.state === 'changed'
       ? '<span class="cg-dot" title="Differs from your instance value"></span>' : '';
-    const pages = (S.confIndex && S.confIndex[r.name]) || [];
-    const conf = pages.length ? `<span class="cg-conf-badge" title="Named in ${pages.length} Confluence page(s)">Confluence ${pages.length}</span>` : '';
+    // The Confluence pages for a setting are shown in its details and in the "Named in Confluence" filter.
     return `<button type="button" class="cg-row" data-sel="${esc(r.name)}" aria-current="${active ? 'true' : 'false'}">
       <span class="cg-row__main"><span class="cg-row__title">${esc(r.title)}</span><span class="cg-row__name">${nameHtml(r.name)}</span></span>
-      <span class="cg-row__end">${conf}${kindBadge(r)}${dot}</span>
+      <span class="cg-row__end">${kindBadge(r)}${dot}</span>
     </button>`;
   }
   function detailHtml(r) {
@@ -277,6 +277,7 @@
     if (S.chips.has('read') && !r.read_count) return false;
     if (S.chips.has('linked') && !r.links.length) return false;
     if (S.chips.has('changed') && compare(r).state !== 'changed') return false;
+    if (S.chips.has('confluence') && !((S.confIndex && S.confIndex[r.name]) || []).length) return false;
     if (!S.q) return true;
     const hay = [r.name, r.title, r.plain, r.impact, r.help, r.category_title, r.areas.join(' '), r.group].join(' ').toLowerCase();
     const words = hay.split(/[^a-z0-9]+/);
