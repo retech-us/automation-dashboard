@@ -84,6 +84,13 @@ def load(path):
 # A setting name as it is written in Confluence: upper case, digits and underscores.
 NAME_WORD = re.compile(r'\b[A-Z][A-Z0-9_]{2,}\b')
 MAX_PAGES_PER_SETTING = 5
+# Plain words people use for the short forms the guide's glossary defines (kept to those, no guesses).
+SYNONYMS = [
+    ('out of stock', ['oos']),
+    ('on shelf availability', ['osa']),
+    ('ftp', ['sftp']),
+    ('fingerprint', ['feature', 'vector']),
+]
 _index_cache = {'key': None, 'value': None}
 
 
@@ -213,6 +220,10 @@ def search(path, query, instance=''):
             break
 
     qterms = list(dict.fromkeys(tokens(query)))
+    lowered = query.lower()
+    for phrase, terms in SYNONYMS:
+        if phrase in lowered:
+            qterms.extend(t for t in terms if t not in qterms)
     expansion = _expand(qterms, cache['vocab'])
     # Every setting in the file is searched, whatever its category.
     setting_hits = _score(settings_docs, settings_df, len(settings_docs) or 1, expansion)

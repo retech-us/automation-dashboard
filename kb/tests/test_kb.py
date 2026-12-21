@@ -321,6 +321,13 @@ class SearchAnswers(unittest.TestCase):
         self.assertLessEqual(titles.count('Long page'), kb_search.MAX_PASSAGES_PER_PAGE)
         self.assertIn('Other page', titles)
 
+    def test_plain_word_for_a_glossary_term_finds_it(self):
+        self.kb['chunks'] = [{'id': 'F', 'title': 'Matching', 'space': 'REB', 'url': 'http://x/f', 'updated': 'd',
+                              'text': 'Each product has a feature vector stored for recognition.'}]
+        self.write()
+        res = kb_search.search(self.path, 'what is a fingerprint')
+        self.assertEqual(res['passages'][0]['title'], 'Matching')
+
     def test_snippet_is_centred_on_the_matched_word(self):
         filler = 'Filler sentence about nothing in particular. ' * 12
         self.kb['chunks'] = [{'id': 'S', 'title': 'Snippet page', 'space': 'REB', 'url': 'http://x/s', 'updated': 'd',
