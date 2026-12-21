@@ -219,8 +219,7 @@ def read_constance_values(instance_url, username, password, ssl_context=None, ve
     if page is None:
         raise ReadError(
             "sign_in_refused",
-            "The instance refused this username and password, or this account cannot open its admin. "
-            "If the account uses a verification code, enter the current code and try again.",
+            "The instance refused this username and password, or this account cannot open its admin.",
         )
     _store_session(base, opener)
     return _result(page)
