@@ -90,13 +90,13 @@
   function instValues() { return (S.live[S.inst] && S.live[S.inst].values) || {}; }
   // Read the selected instance's values live. With a username and password the runner signs in, reads the
   // Constance page and returns the values. Without them it reuses the sign-in it already holds for the
-  // instance. The password and verification code are sent for this read only and are never kept here.
-  function readLive(slug, username, password, code) {
+  // instance. The password is sent for this read only and is never kept here.
+  function readLive(slug, username, password) {
     const previous = S.live[slug] || {};
     S.live[slug] = { status: 'loading', values: previous.values || {}, fetchedAt: previous.fetchedAt || '', message: '', at: Date.now() };
     renderValuesStatus();
     const body = { instance: slug };
-    if (username) Object.assign(body, { username, password, verification_code: code || '' });
+    if (username) Object.assign(body, { username, password });
     return fetch('/api/runner/constance_read', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -477,14 +477,12 @@
       e.preventDefault();
       const user = $('cg-values-user').value.trim();
       const pass = $('cg-values-pass').value;
-      const code = $('cg-values-code').value.trim();
       $('cg-values-pass').value = ''; // never keep the password or code in the page after it is sent
-      $('cg-values-code').value = '';
       if (!user || !pass) {
         renderValuesStatus('Enter the username and password for this instance.', true);
         return;
       }
-      readLive(S.inst, user, pass, code);
+      readLive(S.inst, user, pass);
     });
     $('cg-values-signout').addEventListener('click', () => signOut(S.inst));
     document.addEventListener('keydown', e => {
@@ -524,7 +522,6 @@
           <form id="cg-values-form" class="cg-values__form" autocomplete="on">
             <label>Username <input id="cg-values-user" type="text" autocomplete="username" required></label>
             <label>Password <input id="cg-values-pass" type="password" autocomplete="current-password" required></label>
-            <label>Verification code <span class="cg-hint">(only if this account asks for one)</span> <input id="cg-values-code" type="text" inputmode="numeric" autocomplete="one-time-code"></label>
             <button type="submit" class="btn btn--sm" id="cg-values-read">Sign in and read values</button>
             <button type="button" class="btn btn--ghost btn--sm" id="cg-values-signout" hidden>Sign out of this instance</button>
           </form>
