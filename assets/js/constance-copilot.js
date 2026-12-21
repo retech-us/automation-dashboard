@@ -15,6 +15,8 @@
   // How much each field counts for a match. Titles and names say what a setting is; the rest explain it.
   const FIELDS = { title: 4, name: 3, category_title: 2, areas: 2, plain: 2, impact: 2, help: 1 };
   const EXAMPLES = ['blurry photos', 'compliance', 'SFTP', 'product matching'];
+  // Plain words for the short forms the guide's glossary defines. Must match SYNONYMS in kb_search.py.
+  const SYNONYMS = [['out of stock', ['oos']], ['on shelf availability', ['osa']], ['ftp', ['sftp']], ['fingerprint', ['feature', 'vector']]];
   const MAX_HITS = 5;
 
   let docs = [];        // [{ rec, terms: Map<token, weight> }]
@@ -89,6 +91,10 @@
   function search(raw) {
     const exact = exactName(raw);
     const qTerms = [...new Set(tokens(raw))];
+    const lowered = raw.toLowerCase();
+    SYNONYMS.forEach(([phrase, terms]) => {
+      if (lowered.includes(phrase)) terms.forEach(t => { if (!qTerms.includes(t)) qTerms.push(t); });
+    });
     const N = docs.length || 1;
     // Each question word maps to the index words it matches (itself, and variants such as blur for blurry).
     const vocab = [...df.keys()];

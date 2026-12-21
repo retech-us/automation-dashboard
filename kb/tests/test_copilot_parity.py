@@ -32,6 +32,12 @@ def _js_fields(src):
     return {k: int(v) for k, v in re.findall(r'(\w+):\s*(\d+)', block)}
 
 
+def _js_synonyms(src):
+    block = re.search(r'const SYNONYMS = \[(.*?)\];', src, re.S).group(1)
+    return [(phrase, re.findall(r"'([^']+)'", terms))
+            for phrase, terms in re.findall(r"\['([^']+)', \[([^\]]*)\]\]", block)]
+
+
 def _js_number(src, name):
     return float(re.search(r'const %s = ([0-9.]+);' % name, src).group(1))
 
@@ -45,6 +51,9 @@ class CopilotParity(unittest.TestCase):
 
     def test_field_weights_match(self):
         self.assertEqual(_js_fields(self.src), {k: v for k, v in kb_search.SETTING_FIELDS.items()})
+
+    def test_plain_word_mappings_match(self):
+        self.assertEqual(_js_synonyms(self.src), [(p, list(t)) for p, t in kb_search.SYNONYMS])
 
     def test_variant_rule_constants_match(self):
         self.assertEqual(_js_number(self.src, 'VARIANT_WEIGHT'), kb_search.VARIANT_WEIGHT)
