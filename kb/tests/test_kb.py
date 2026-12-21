@@ -203,7 +203,7 @@ class BuildKeepsGoodData(unittest.TestCase):
             json.dump(previous, fh)
         env = {'JIRA_BASE_URL': 'http://127.0.0.1:9', 'JIRA_USER_EMAIL': 'a@b.c', 'JIRA_API_TOKEN': SECRET}
         with mock.patch.dict(os.environ, env), mock.patch.object(build_kb.time, 'sleep', lambda s: None):
-            self.assertEqual(self.run_build(), 0)
+            self.assertEqual(self.run_build(), 1)
         with open(self.out, encoding='utf-8') as fh:
             kb = json.load(fh)
         self.assertEqual(kb['sources']['confluence']['status'], 'stale')
@@ -219,7 +219,7 @@ class BuildKeepsGoodData(unittest.TestCase):
             json.dump({'settings': [{'name': 'OLD_ONE'}], 'chunks': [], 'instances': {}}, fh)
         os.remove(self.settings_path)
         with mock.patch.dict(os.environ, {}, clear=True):
-            self.assertEqual(self.run_build('--skip-confluence'), 0)
+            self.assertEqual(self.run_build('--skip-confluence'), 1)
         with open(self.out, encoding='utf-8') as fh:
             kb = json.load(fh)
         self.assertEqual(kb['settings'], [{'name': 'OLD_ONE'}])

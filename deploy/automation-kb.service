@@ -2,6 +2,7 @@
 [Unit]
 Description=Automation dashboard copilot knowledge base refresh
 After=network-online.target
+OnFailure=automation-kb-failed.service
 
 [Service]
 Type=oneshot
