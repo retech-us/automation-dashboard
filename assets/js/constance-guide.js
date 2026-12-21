@@ -556,6 +556,14 @@
         instanceValues: instValues,
         instanceLive: () => S.live[S.inst] || null,
         confPages: name => (S.confIndex && S.confIndex[name]) || [],
+        // Settings whose live value differs from the code default, for "which settings differ" questions.
+        changedSettings: () => {
+          const live = S.live[S.inst];
+          if (!live) return null;
+          if (live.status !== 'ok') return { status: live.status, message: live.message };
+          const items = S.settings.filter(r => compare(r).state === 'changed').map(r => ({ rec: r, value: compare(r).v }));
+          return { status: 'ok', items, total: S.settings.length, fetchedAt: live.fetchedAt };
+        },
       });
     }
   }

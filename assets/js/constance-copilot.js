@@ -254,12 +254,28 @@
     return note + `<div class="cg-ask-meta">Best matches for <strong>${esc(q)}</strong>${more}:</div>` + res.hits.map(hitCard).join('') + footer;
   }
 
+  // "Which settings differ from default?" is answered from the instance's live values, which only the page holds.
+  const CHANGED_Q = /\b(which|list|show|how many)\b[^.?!]*\b(differ\w*|changed|non-?default|not (?:the )?default|modified)\b/i;
+  const CHANGED_LIMIT = 40;
+  function renderChanged(q) {
+    const footer = '<div class="cg-ask-meta">Compared with the default in the code, for the live values read from the instance. Settings with no default in the code are not listed.</div>';
+    const res = api.changedSettings ? api.changedSettings() : null;
+    const name = api.instanceName ? api.instanceName() : 'this instance';
+    if (!res) return `<div class="cg-ask-card"><p>Read the live values for ${esc(name)} in the Constance tab first, then ask again.</p></div>${footer}`;
+    if (res.status !== 'ok') return `<div class="cg-ask-card"><p>${esc(res.message || 'Live values are not available for ' + name + '.')}</p></div>${footer}`;
+    if (!res.items.length) return `<div class="cg-ask-meta">Live values for <strong>${esc(name)}</strong>, read ${esc(res.fetchedAt || 'just now')}</div><div class="cg-ask-card"><p>No setting differs from its default on ${esc(name)}.</p></div>${footer}`;
+    const shown = res.items.slice(0, CHANGED_LIMIT).map(i => `<li><strong>${esc(i.rec.title)}</strong> <code>${esc(i.rec.name)}</code>: default <code>${esc(i.rec.default_text)}</code>, now <code>${esc(fmtVal(i.value))}</code></li>`).join('');
+    const more = res.items.length > CHANGED_LIMIT ? `<div class="cg-ask-meta">Showing ${CHANGED_LIMIT} of ${res.items.length}. Use the Changed filter in the guide for the full list.</div>` : '';
+    return `<div class="cg-ask-meta">Live values for <strong>${esc(name)}</strong>, read ${esc(res.fetchedAt || 'just now')}: ${res.items.length} of ${res.total} settings differ from default.</div><div class="cg-ask-card"><ul>${shown}</ul></div>${more}${footer}`;
+  }
+
   let askSeq = 0;
   function answer(raw) {
     const out = slot.querySelector('#cg-ask-answer');
     const q = String(raw || '').trim();
     if (!q) { out.innerHTML = ''; return; }
     if (!ready) { out.innerHTML = '<div class="cg-ask-meta">The guide data is still loading. Try again in a moment.</div>'; return; }
+    if (CHANGED_Q.test(q)) { out.innerHTML = renderChanged(q); return; }
     const seq = ++askSeq;
     out.innerHTML = '<div class="cg-ask-meta">Looking up the answer…</div>';
     const slug = api.instanceSlug ? api.instanceSlug() : '';
