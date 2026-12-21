@@ -186,6 +186,18 @@
     return `<div class="cg-ask-meta">Live values for ${esc(slug)} read ${esc(live.fetchedAt || 'just now')}.</div>`;
   }
 
+  // The Confluence pages that write this setting's name out in full (the same list the details panel shows).
+  function confLine(name) {
+    const pages = api && api.confPages ? api.confPages(name) : [];
+    if (!pages.length) return '';
+    const links = pages.slice(0, 2).map(p => {
+      const link = safeUrl(p.url);
+      return link ? `<a href="${esc(link)}" target="_blank" rel="noopener">${esc(p.title)}</a>` : esc(p.title);
+    }).join(' · ');
+    const more = pages.length > 2 ? ` (+${pages.length - 2} more in the details)` : '';
+    return `<div class="cg-ask-meta">Confluence: ${links}${more}</div>`;
+  }
+
   function kbSettingCard(item) {
     return `<article class="cg-ask-card">
       <h4>${esc(item.title)}</h4>
@@ -193,6 +205,7 @@
       <p>${esc(clip(item.explanation, 400))}</p>
       <p><strong>Changes in the app:</strong> ${esc(clip(item.impact, 400))}</p>
       ${kbInstanceLine(item)}
+      ${confLine(item.name)}
       <button type="button" class="btn btn--ghost btn--sm" data-open="${esc(item.name)}">Open full details</button>
     </article>`;
   }

@@ -555,6 +555,7 @@
         instanceName: instLabel,
         instanceValues: instValues,
         instanceLive: () => S.live[S.inst] || null,
+        confPages: name => (S.confIndex && S.confIndex[name]) || [],
       });
     }
   }
