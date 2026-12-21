@@ -148,7 +148,7 @@
     const c = compare(r);
     if (c.state === 'none') return '';
     if (c.state === 'hidden') return `<span class="badge">Your value: hidden</span>`;
-    if (c.state === 'unknown') return `<span class="badge changed">Your value: ${esc(fmtVal(c.v))}</span>`;
+    if (c.state === 'unknown') return `<span class="badge">Your value: ${esc(fmtVal(c.v))} (no default in the code to compare)</span>`;
     if (c.state === 'same') return `<span class="badge same">Same as default</span>`;
     return `<span class="badge changed">Changed: ${esc(fmtVal(c.v))}</span>`;
   }
@@ -198,9 +198,9 @@
     const keys = Object.keys(vals);
     const known = keys.filter(k => S.byName[k]);
     const unknown = keys.filter(k => !S.byName[k]);
-    const differ = known.filter(k => { const c = compare(S.byName[k]); return c.state === 'changed' || c.state === 'unknown'; });
+    const differ = known.filter(k => compare(S.byName[k]).state === 'changed');
     const when = fmtTime(live.fetchedAt);
-    let txt = `${instLabel()}: live values read${when ? ' ' + when : ''}. ${keys.length} value(s), ${differ.length} differ from the default or cannot be compared.`;
+    let txt = `${instLabel()}: live values read${when ? ' ' + when : ''}. ${keys.length} value(s), ${differ.length} differ from the default.`;
     if (unknown.length) txt += `\nOn this instance but not in the guide yet (${unknown.length}): ${unknown.slice(0, 10).join(', ')}${unknown.length > 10 ? ' ...' : ''}. The guide needs text for them.`;
     el.textContent = txt;
     el.classList.toggle('cg-status--err', unknown.length > 0);
@@ -220,7 +220,7 @@
   }
   function rowHtml(r, active) {
     const c = compare(r);
-    const dot = (c.state === 'changed' || c.state === 'unknown')
+    const dot = c.state === 'changed'
       ? '<span class="cg-dot" title="Differs from your instance value"></span>' : '';
     const pages = (S.confIndex && S.confIndex[r.name]) || [];
     const conf = pages.length ? `<span class="cg-conf-badge" title="Named in ${pages.length} Confluence page(s)">Confluence ${pages.length}</span>` : '';
