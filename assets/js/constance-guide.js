@@ -140,7 +140,9 @@
     const v = vals[r.name];
     if (r.kind === 'secret') return { state: 'hidden', v: '(hidden)' };
     if (r.default_value === null || r.default_value === undefined) return { state: 'unknown', v };
-    return { state: JSON.stringify(r.default_value) === JSON.stringify(v) ? 'same' : 'changed', v };
+    // The live page gives values as text (a number arrives as "0.8"), so compare as text, as the copilot does.
+    const same = fmtVal(r.default_value).trim().toLowerCase() === fmtVal(v).trim().toLowerCase();
+    return { state: same ? 'same' : 'changed', v };
   }
   function instanceBadge(r) {
     const c = compare(r);
