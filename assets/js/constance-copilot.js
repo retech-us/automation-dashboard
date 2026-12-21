@@ -15,6 +15,8 @@
   // How much each field counts for a match. Titles and names say what a setting is; the rest explain it.
   const FIELDS = { title: 4, name: 3, category_title: 2, areas: 2, plain: 2, impact: 2, help: 1 };
   const EXAMPLES = ['blurry photos', 'compliance', 'SFTP', 'product matching'];
+  // Plain words for the short forms the guide's glossary defines. Must match SYNONYMS in kb_search.py.
+  const SYNONYMS = [['out of stock', ['oos']], ['on shelf availability', ['osa']], ['ftp', ['sftp']], ['fingerprint', ['feature', 'vector']]];
   const MAX_HITS = 5;
 
   let docs = [];        // [{ rec, terms: Map<token, weight> }]
@@ -89,6 +91,10 @@
   function search(raw) {
     const exact = exactName(raw);
     const qTerms = [...new Set(tokens(raw))];
+    const lowered = raw.toLowerCase();
+    SYNONYMS.forEach(([phrase, terms]) => {
+      if (lowered.includes(phrase)) terms.forEach(t => { if (!qTerms.includes(t)) qTerms.push(t); });
+    });
     const N = docs.length || 1;
     // Each question word maps to the index words it matches (itself, and variants such as blur for blurry).
     const vocab = [...df.keys()];
@@ -161,8 +167,8 @@
       if (!inst.stored) return `<div class="cg-ask-meta">Not in the daily snapshot for ${label}, so the default applies.</div>`;
       return `<div class="cg-ask-meta">${label} value: <code>${esc(inst.value)}</code>${inst.changed ? ' (differs from default' : ' (same as default'}, daily snapshot), as of ${esc(inst.refreshed_at || 'unknown')}${inst.status === 'stale' ? ' — stale, last good read' : ''}</div>`;
     }
-    if (inst.status === 'unknown') return `<div class="cg-ask-meta">Read live values for ${label} in the Constance tab to see its current value.</div>`;
-    return `<div class="cg-ask-meta">Live values for ${label} are not available (${esc(inst.status)}).</div>`;
+    // The live-values status is shown once, in the banner above the answers; no need to repeat it per card.
+    return '';
   }
 
   // Live values the guide has read from the instance (username and password entered in the Constance tab).
@@ -186,6 +192,18 @@
     return `<div class="cg-ask-meta">Live values for ${esc(slug)} read ${esc(live.fetchedAt || 'just now')}.</div>`;
   }
 
+  // The Confluence pages that write this setting's name out in full (the same list the details panel shows).
+  function confLine(name) {
+    const pages = api && api.confPages ? api.confPages(name) : [];
+    if (!pages.length) return '';
+    const links = pages.slice(0, 2).map(p => {
+      const link = safeUrl(p.url);
+      return link ? `<a href="${esc(link)}" target="_blank" rel="noopener">${esc(p.title)}</a>` : esc(p.title);
+    }).join(' · ');
+    const more = pages.length > 2 ? ` (+${pages.length - 2} more in the details)` : '';
+    return `<div class="cg-ask-meta">Confluence: ${links}${more}</div>`;
+  }
+
   function kbSettingCard(item) {
     return `<article class="cg-ask-card">
       <h4>${esc(item.title)}</h4>
@@ -193,6 +211,7 @@
       <p>${esc(clip(item.explanation, 400))}</p>
       <p><strong>Changes in the app:</strong> ${esc(clip(item.impact, 400))}</p>
       ${kbInstanceLine(item)}
+      ${confLine(item.name)}
       <button type="button" class="btn btn--ghost btn--sm" data-open="${esc(item.name)}">Open full details</button>
     </article>`;
   }
@@ -235,12 +254,28 @@
     return note + `<div class="cg-ask-meta">Best matches for <strong>${esc(q)}</strong>${more}:</div>` + res.hits.map(hitCard).join('') + footer;
   }
 
+  // "Which settings differ from default?" is answered from the instance's live values, which only the page holds.
+  const CHANGED_Q = /\b(which|list|show|how many)\b[^.?!]*\b(differ\w*|changed|non-?default|not (?:the )?default|modified)\b/i;
+  const CHANGED_LIMIT = 40;
+  function renderChanged(q) {
+    const footer = '<div class="cg-ask-meta">Compared with the default in the code, for the live values read from the instance. Settings with no default in the code are not listed.</div>';
+    const res = api.changedSettings ? api.changedSettings() : null;
+    const name = api.instanceName ? api.instanceName() : 'this instance';
+    if (!res) return `<div class="cg-ask-card"><p>Read the live values for ${esc(name)} in the Constance tab first, then ask again.</p></div>${footer}`;
+    if (res.status !== 'ok') return `<div class="cg-ask-card"><p>${esc(res.message || 'Live values are not available for ' + name + '.')}</p></div>${footer}`;
+    if (!res.items.length) return `<div class="cg-ask-meta">Live values for <strong>${esc(name)}</strong>, read ${esc(res.fetchedAt || 'just now')}</div><div class="cg-ask-card"><p>No setting differs from its default on ${esc(name)}.</p></div>${footer}`;
+    const shown = res.items.slice(0, CHANGED_LIMIT).map(i => `<li><strong>${esc(i.rec.title)}</strong> <code>${esc(i.rec.name)}</code>: default <code>${esc(i.rec.default_text)}</code>, now <code>${esc(fmtVal(i.value))}</code></li>`).join('');
+    const more = res.items.length > CHANGED_LIMIT ? `<div class="cg-ask-meta">Showing ${CHANGED_LIMIT} of ${res.items.length}. Use the Changed filter in the guide for the full list.</div>` : '';
+    return `<div class="cg-ask-meta">Live values for <strong>${esc(name)}</strong>, read ${esc(res.fetchedAt || 'just now')}: ${res.items.length} of ${res.total} settings differ from default.</div><div class="cg-ask-card"><ul>${shown}</ul></div>${more}${footer}`;
+  }
+
   let askSeq = 0;
   function answer(raw) {
     const out = slot.querySelector('#cg-ask-answer');
     const q = String(raw || '').trim();
     if (!q) { out.innerHTML = ''; return; }
     if (!ready) { out.innerHTML = '<div class="cg-ask-meta">The guide data is still loading. Try again in a moment.</div>'; return; }
+    if (CHANGED_Q.test(q)) { out.innerHTML = renderChanged(q); return; }
     const seq = ++askSeq;
     out.innerHTML = '<div class="cg-ask-meta">Looking up the answer…</div>';
     const slug = api.instanceSlug ? api.instanceSlug() : '';

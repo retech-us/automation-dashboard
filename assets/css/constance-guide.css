@@ -214,3 +214,12 @@ body:has(#panel-constance:not([hidden])) #agent-center-panel {
 /* Example and who should decide, shown when the guide has them */
 .cg-example p { margin: 0; line-height: 1.55; }
 .cg-risk p { margin: 0; line-height: 1.55; color: var(--muted); }
+
+/* On this tab the copilot button sits in the page, under the header, instead of floating over the
+   settings and the detail panel. Its answer panel still opens as an overlay with its own Close button. */
+#cg-copilot-slot .agent-center-toggle {
+  position: static;
+  display: inline-flex;
+  margin: 0 0 12px;
+  box-shadow: none;
+}

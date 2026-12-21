@@ -1,0 +1,7 @@
+# Runs when the daily knowledge-base refresh fails or leaves stale data. Writes an error to the system log.
+[Unit]
+Description=Report a failed copilot knowledge-base refresh
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/logger -p user.err -t automation-kb "Daily knowledge-base refresh failed or left stale data. See: journalctl -u automation-kb.service -n 50"

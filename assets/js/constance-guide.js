@@ -17,6 +17,7 @@
   const CHIPS = [
     ['switch', 'On / Off only'], ['number', 'Numbers only'], ['text', 'Text'],
     ['read', 'Read by the code'], ['linked', 'Linked to other settings'], ['changed', 'Changed for my instance'],
+    ['confluence', 'Named in Confluence'],
   ];
   const GLOSSARY = [
     ['Setting', 'One option the system reads. The name is shown in grey under the title.'],
@@ -140,13 +141,15 @@
     const v = vals[r.name];
     if (r.kind === 'secret') return { state: 'hidden', v: '(hidden)' };
     if (r.default_value === null || r.default_value === undefined) return { state: 'unknown', v };
-    return { state: JSON.stringify(r.default_value) === JSON.stringify(v) ? 'same' : 'changed', v };
+    // The live page gives values as text (a number arrives as "0.8"), so compare as text, as the copilot does.
+    const same = fmtVal(r.default_value).trim().toLowerCase() === fmtVal(v).trim().toLowerCase();
+    return { state: same ? 'same' : 'changed', v };
   }
   function instanceBadge(r) {
     const c = compare(r);
     if (c.state === 'none') return '';
     if (c.state === 'hidden') return `<span class="badge">Your value: hidden</span>`;
-    if (c.state === 'unknown') return `<span class="badge changed">Your value: ${esc(fmtVal(c.v))}</span>`;
+    if (c.state === 'unknown') return `<span class="badge">Your value: ${esc(fmtVal(c.v))} (no default in the code to compare)</span>`;
     if (c.state === 'same') return `<span class="badge same">Same as default</span>`;
     return `<span class="badge changed">Changed: ${esc(fmtVal(c.v))}</span>`;
   }
@@ -196,9 +199,9 @@
     const keys = Object.keys(vals);
     const known = keys.filter(k => S.byName[k]);
     const unknown = keys.filter(k => !S.byName[k]);
-    const differ = known.filter(k => { const c = compare(S.byName[k]); return c.state === 'changed' || c.state === 'unknown'; });
+    const differ = known.filter(k => compare(S.byName[k]).state === 'changed');
     const when = fmtTime(live.fetchedAt);
-    let txt = `${instLabel()}: live values read${when ? ' ' + when : ''}. ${keys.length} value(s), ${differ.length} differ from the default or cannot be compared.`;
+    let txt = `${instLabel()}: live values read${when ? ' ' + when : ''}. ${keys.length} value(s), ${differ.length} differ from the default.`;
     if (unknown.length) txt += `\nOn this instance but not in the guide yet (${unknown.length}): ${unknown.slice(0, 10).join(', ')}${unknown.length > 10 ? ' ...' : ''}. The guide needs text for them.`;
     el.textContent = txt;
     el.classList.toggle('cg-status--err', unknown.length > 0);
@@ -218,13 +221,12 @@
   }
   function rowHtml(r, active) {
     const c = compare(r);
-    const dot = (c.state === 'changed' || c.state === 'unknown')
+    const dot = c.state === 'changed'
       ? '<span class="cg-dot" title="Differs from your instance value"></span>' : '';
-    const pages = (S.confIndex && S.confIndex[r.name]) || [];
-    const conf = pages.length ? `<span class="cg-conf-badge" title="Named in ${pages.length} Confluence page(s)">Confluence ${pages.length}</span>` : '';
+    // The Confluence pages for a setting are shown in its details and in the "Named in Confluence" filter.
     return `<button type="button" class="cg-row" data-sel="${esc(r.name)}" aria-current="${active ? 'true' : 'false'}">
       <span class="cg-row__main"><span class="cg-row__title">${esc(r.title)}</span><span class="cg-row__name">${nameHtml(r.name)}</span></span>
-      <span class="cg-row__end">${conf}${kindBadge(r)}${dot}</span>
+      <span class="cg-row__end">${kindBadge(r)}${dot}</span>
     </button>`;
   }
   function detailHtml(r) {
@@ -275,6 +277,7 @@
     if (S.chips.has('read') && !r.read_count) return false;
     if (S.chips.has('linked') && !r.links.length) return false;
     if (S.chips.has('changed') && compare(r).state !== 'changed') return false;
+    if (S.chips.has('confluence') && !((S.confIndex && S.confIndex[r.name]) || []).length) return false;
     if (!S.q) return true;
     const hay = [r.name, r.title, r.plain, r.impact, r.help, r.category_title, r.areas.join(' '), r.group].join(' ').toLowerCase();
     const words = hay.split(/[^a-z0-9]+/);
@@ -553,6 +556,15 @@
         instanceName: instLabel,
         instanceValues: instValues,
         instanceLive: () => S.live[S.inst] || null,
+        confPages: name => (S.confIndex && S.confIndex[name]) || [],
+        // Settings whose live value differs from the code default, for "which settings differ" questions.
+        changedSettings: () => {
+          const live = S.live[S.inst];
+          if (!live) return null;
+          if (live.status !== 'ok') return { status: live.status, message: live.message };
+          const items = S.settings.filter(r => compare(r).state === 'changed').map(r => ({ rec: r, value: compare(r).v }));
+          return { status: 'ok', items, total: S.settings.length, fetchedAt: live.fetchedAt };
+        },
       });
     }
   }

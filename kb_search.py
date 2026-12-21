@@ -21,6 +21,7 @@ SETTING_FIELDS = {'title': 4, 'name': 3, 'category_title': 2, 'areas': 2, 'plain
 VARIANT_WEIGHT = 0.6  # a word that shares its start with a query word counts this much (blurry / blur)
 MIN_SHARED = 4  # letters the two words must share for a variant match
 MAX_PASSAGES = 4
+MAX_PASSAGES_PER_PAGE = 2
 MAX_SETTINGS = 5
 SNIPPET = 320
 
@@ -82,15 +83,24 @@ def load(path):
 
 # A setting name as it is written in Confluence: upper case, digits and underscores.
 NAME_WORD = re.compile(r'\b[A-Z][A-Z0-9_]{2,}\b')
+# Names written in lower case with underscores (show_banner) also count; plain lower-case words do not.
+NAME_MIXED = re.compile(r'\b[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+\b')
 MAX_PAGES_PER_SETTING = 5
+# Plain words people use for the short forms the guide's glossary defines (kept to those, no guesses).
+SYNONYMS = [
+    ('out of stock', ['oos']),
+    ('on shelf availability', ['osa']),
+    ('ftp', ['sftp']),
+    ('fingerprint', ['feature', 'vector']),
+]
 _index_cache = {'key': None, 'value': None}
 
 
 def _around(text, word, width=110):
-    at = text.find(word)
-    if at < 0:
+    m = re.search(re.escape(word), text, re.IGNORECASE)
+    if not m:
         return ''
-    start, end = max(0, at - width), min(len(text), at + len(word) + width)
+    start, end = max(0, m.start() - width), min(len(text), m.end() + width)
     return ('…' if start else '') + ' '.join(text[start:end].split()) + ('…' if end < len(text) else '')
 
 
@@ -108,8 +118,13 @@ def settings_index(path):
     pages = {}
     for rec, _ in cache['chunks'][0]:
         text = rec.get('text') or ''
-        for word in set(NAME_WORD.findall(text)) & names:
-            found = pages.setdefault(word, [])
+        mentions = set()
+        for word in NAME_WORD.findall(text) + NAME_MIXED.findall(text):
+            key = word.upper()
+            if key in names and (word == key or '_' in key):
+                mentions.add((key, word))
+        for key, word in sorted(mentions):
+            found = pages.setdefault(key, [])
             if len(found) >= MAX_PAGES_PER_SETTING or any(p['url'] == rec.get('url') for p in found):
                 continue
             found.append({'title': rec.get('title'), 'space': rec.get('space'), 'url': rec.get('url'),
@@ -173,6 +188,24 @@ def _snippet(text):
     return s if len(s) <= SNIPPET else s[:SNIPPET - 1].rstrip() + '…'
 
 
+def _snippet_at(text, words):
+    """A window of about SNIPPET characters around the first place one of `words` appears.
+
+    Falls back to the start of the passage when none of the words is in it.
+    """
+    s = re.sub(r'\s+', ' ', str(text or '')).strip()
+    first = None
+    for w in words:
+        m = re.search(r'\b' + re.escape(w), s, re.IGNORECASE)
+        if m and (first is None or m.start() < first):
+            first = m.start()
+    if first is None:
+        return _snippet(s)
+    start = max(0, first - 100)
+    end = min(len(s), start + SNIPPET)
+    return ('…' if start else '') + s[start:end].strip() + ('…' if end < len(s) else '')
+
+
 def search(path, query, instance=''):
     """Answer one question from the knowledge base file at `path`."""
     query = (query or '').strip()[:500]
@@ -194,6 +227,10 @@ def search(path, query, instance=''):
             break
 
     qterms = list(dict.fromkeys(tokens(query)))
+    lowered = query.lower()
+    for phrase, terms in SYNONYMS:
+        if phrase in lowered:
+            qterms.extend(t for t in terms if t not in qterms)
     expansion = _expand(qterms, cache['vocab'])
     # Every setting in the file is searched, whatever its category.
     setting_hits = _score(settings_docs, settings_df, len(settings_docs) or 1, expansion)
@@ -218,9 +255,17 @@ def search(path, query, instance=''):
         settings.append(item)
 
     passages = []
-    for score, rec, matched in chunk_hits[:MAX_PASSAGES]:
-        passages.append({'title': rec.get('title'), 'space': rec.get('space'), 'url': rec.get('url'),
-                         'updated': rec.get('updated'), 'snippet': _snippet(rec.get('text')),
+    per_page = {}
+    for score, rec, matched in chunk_hits:
+        if len(passages) >= MAX_PASSAGES:
+            break
+        url = rec.get('url')
+        if per_page.get(url, 0) >= MAX_PASSAGES_PER_PAGE:
+            continue  # one long page should not fill every slot
+        per_page[url] = per_page.get(url, 0) + 1
+        words = {t for q in matched for t in expansion.get(q, {})}
+        passages.append({'title': rec.get('title'), 'space': rec.get('space'), 'url': url,
+                         'updated': rec.get('updated'), 'snippet': _snippet_at(rec.get('text'), words),
                          'matched': matched})
 
     sources = kb.get('sources') or {}

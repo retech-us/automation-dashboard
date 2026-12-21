@@ -270,6 +270,11 @@ def build(args):
         return 0
     write_atomic(args.out, kb)
     log(f'wrote {args.out}')
+    # Stale data is still written, but the run fails so the systemd timer reports it (see automation-kb-failed).
+    stale = sorted(name for name, src in kb['sources'].items() if src.get('status') == 'stale')
+    if stale:
+        log('stale sources: ' + ', '.join(stale))
+        return 1
     return 0
 
 

@@ -147,21 +147,22 @@ class SettingsIndex(unittest.TestCase):
         index = kb_search.settings_index(self.path)
         self.assertEqual(index['built_at'], '2026-12-18T02:00:00Z')
         pages = index['pages']
-        self.assertEqual([p['title'] for p in pages['BLURRY_THRESHOLD_ON_MOBILE']], ['Blur settings'])
+        self.assertEqual([p['title'] for p in pages['BLURRY_THRESHOLD_ON_MOBILE']], ['Blur settings', 'Banner'])
         self.assertEqual([p['title'] for p in pages['SHOW_BANNER']], ['Banner'])
 
     def test_a_page_listed_once_with_a_snippet_around_the_name(self):
         pages = kb_search.settings_index(self.path)['pages']
         blur = pages['BLURRY_THRESHOLD_ON_MOBILE']
-        self.assertEqual(len(blur), 1)
+        self.assertEqual(len(blur), 2)
         self.assertEqual(blur[0]['url'], 'https://x.example/wiki/spaces/REB/pages/1')
         self.assertIn('BLURRY_THRESHOLD_ON_MOBILE to 0.8', blur[0]['snippet'])
         self.assertEqual(blur[0]['space'], 'REB')
 
-    def test_words_that_are_not_settings_or_differ_in_case_are_ignored(self):
+    def test_plain_words_are_ignored_and_lower_case_names_count(self):
         pages = kb_search.settings_index(self.path)['pages']
         self.assertNotIn('UNKNOWN_THING', pages)
-        self.assertEqual(len(pages['BLURRY_THRESHOLD_ON_MOBILE']), 1)
+        # The Banner page writes the name in lower case with underscores, which still counts.
+        self.assertEqual([p['title'] for p in pages['BLURRY_THRESHOLD_ON_MOBILE']], ['Blur settings', 'Banner'])
 
 
 class ConfluenceTimeoutRetry(unittest.TestCase):
@@ -202,7 +203,7 @@ class BuildKeepsGoodData(unittest.TestCase):
             json.dump(previous, fh)
         env = {'JIRA_BASE_URL': 'http://127.0.0.1:9', 'JIRA_USER_EMAIL': 'a@b.c', 'JIRA_API_TOKEN': SECRET}
         with mock.patch.dict(os.environ, env), mock.patch.object(build_kb.time, 'sleep', lambda s: None):
-            self.assertEqual(self.run_build(), 0)
+            self.assertEqual(self.run_build(), 1)
         with open(self.out, encoding='utf-8') as fh:
             kb = json.load(fh)
         self.assertEqual(kb['sources']['confluence']['status'], 'stale')
@@ -218,7 +219,7 @@ class BuildKeepsGoodData(unittest.TestCase):
             json.dump({'settings': [{'name': 'OLD_ONE'}], 'chunks': [], 'instances': {}}, fh)
         os.remove(self.settings_path)
         with mock.patch.dict(os.environ, {}, clear=True):
-            self.assertEqual(self.run_build('--skip-confluence'), 0)
+            self.assertEqual(self.run_build('--skip-confluence'), 1)
         with open(self.out, encoding='utf-8') as fh:
             kb = json.load(fh)
         self.assertEqual(kb['settings'], [{'name': 'OLD_ONE'}])
@@ -308,6 +309,33 @@ class SearchAnswers(unittest.TestCase):
         res = kb_search.search(self.path, 'zzqx vbnm')
         self.assertTrue(res['empty'])
         self.assertEqual(res['passages'], [])
+
+    def test_one_long_page_cannot_fill_every_passage_slot(self):
+        long_page = [{'id': 'L%d' % i, 'title': 'Long page', 'space': 'REB', 'url': 'http://x/long', 'updated': 'd',
+                      'text': 'Blurry photos section %d describes the blur check.' % i} for i in range(6)]
+        self.kb['chunks'] = long_page + [
+            {'id': 'other', 'title': 'Other page', 'space': 'REB', 'url': 'http://x/other', 'updated': 'd',
+             'text': 'A short note about blurry photos.'}]
+        self.write()
+        res = kb_search.search(self.path, 'blurry photos')
+        titles = [p['title'] for p in res['passages']]
+        self.assertLessEqual(titles.count('Long page'), kb_search.MAX_PASSAGES_PER_PAGE)
+        self.assertIn('Other page', titles)
+
+    def test_plain_word_for_a_glossary_term_finds_it(self):
+        self.kb['chunks'] = [{'id': 'F', 'title': 'Matching', 'space': 'REB', 'url': 'http://x/f', 'updated': 'd',
+                              'text': 'Each product has a feature vector stored for recognition.'}]
+        self.write()
+        res = kb_search.search(self.path, 'what is a fingerprint')
+        self.assertEqual(res['passages'][0]['title'], 'Matching')
+
+    def test_snippet_is_centred_on_the_matched_word(self):
+        filler = 'Filler sentence about nothing in particular. ' * 12
+        self.kb['chunks'] = [{'id': 'S', 'title': 'Snippet page', 'space': 'REB', 'url': 'http://x/s', 'updated': 'd',
+                              'text': filler + 'Blurry photos are rejected above the threshold. ' + filler}]
+        self.write()
+        snippet = kb_search.search(self.path, 'blurry photos')['passages'][0]['snippet']
+        self.assertIn('Blurry photos are rejected', snippet)
 
     def test_file_change_is_picked_up(self):
         kb_search.search(self.path, 'blurry')
