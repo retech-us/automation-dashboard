@@ -173,6 +173,24 @@ def _snippet(text):
     return s if len(s) <= SNIPPET else s[:SNIPPET - 1].rstrip() + '…'
 
 
+def _snippet_at(text, words):
+    """A window of about SNIPPET characters around the first place one of `words` appears.
+
+    Falls back to the start of the passage when none of the words is in it.
+    """
+    s = re.sub(r'\s+', ' ', str(text or '')).strip()
+    first = None
+    for w in words:
+        m = re.search(r'\b' + re.escape(w), s, re.IGNORECASE)
+        if m and (first is None or m.start() < first):
+            first = m.start()
+    if first is None:
+        return _snippet(s)
+    start = max(0, first - 100)
+    end = min(len(s), start + SNIPPET)
+    return ('…' if start else '') + s[start:end].strip() + ('…' if end < len(s) else '')
+
+
 def search(path, query, instance=''):
     """Answer one question from the knowledge base file at `path`."""
     query = (query or '').strip()[:500]
@@ -219,8 +237,9 @@ def search(path, query, instance=''):
 
     passages = []
     for score, rec, matched in chunk_hits[:MAX_PASSAGES]:
+        words = {t for q in matched for t in expansion.get(q, {})}
         passages.append({'title': rec.get('title'), 'space': rec.get('space'), 'url': rec.get('url'),
-                         'updated': rec.get('updated'), 'snippet': _snippet(rec.get('text')),
+                         'updated': rec.get('updated'), 'snippet': _snippet_at(rec.get('text'), words),
                          'matched': matched})
 
     sources = kb.get('sources') or {}
