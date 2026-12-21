@@ -147,21 +147,22 @@ class SettingsIndex(unittest.TestCase):
         index = kb_search.settings_index(self.path)
         self.assertEqual(index['built_at'], '2026-12-18T02:00:00Z')
         pages = index['pages']
-        self.assertEqual([p['title'] for p in pages['BLURRY_THRESHOLD_ON_MOBILE']], ['Blur settings'])
+        self.assertEqual([p['title'] for p in pages['BLURRY_THRESHOLD_ON_MOBILE']], ['Blur settings', 'Banner'])
         self.assertEqual([p['title'] for p in pages['SHOW_BANNER']], ['Banner'])
 
     def test_a_page_listed_once_with_a_snippet_around_the_name(self):
         pages = kb_search.settings_index(self.path)['pages']
         blur = pages['BLURRY_THRESHOLD_ON_MOBILE']
-        self.assertEqual(len(blur), 1)
+        self.assertEqual(len(blur), 2)
         self.assertEqual(blur[0]['url'], 'https://x.example/wiki/spaces/REB/pages/1')
         self.assertIn('BLURRY_THRESHOLD_ON_MOBILE to 0.8', blur[0]['snippet'])
         self.assertEqual(blur[0]['space'], 'REB')
 
-    def test_words_that_are_not_settings_or_differ_in_case_are_ignored(self):
+    def test_plain_words_are_ignored_and_lower_case_names_count(self):
         pages = kb_search.settings_index(self.path)['pages']
         self.assertNotIn('UNKNOWN_THING', pages)
-        self.assertEqual(len(pages['BLURRY_THRESHOLD_ON_MOBILE']), 1)
+        # The Banner page writes the name in lower case with underscores, which still counts.
+        self.assertEqual([p['title'] for p in pages['BLURRY_THRESHOLD_ON_MOBILE']], ['Blur settings', 'Banner'])
 
 
 class ConfluenceTimeoutRetry(unittest.TestCase):

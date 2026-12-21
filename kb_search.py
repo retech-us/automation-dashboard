@@ -83,6 +83,8 @@ def load(path):
 
 # A setting name as it is written in Confluence: upper case, digits and underscores.
 NAME_WORD = re.compile(r'\b[A-Z][A-Z0-9_]{2,}\b')
+# Names written in lower case with underscores (show_banner) also count; plain lower-case words do not.
+NAME_MIXED = re.compile(r'\b[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+\b')
 MAX_PAGES_PER_SETTING = 5
 # Plain words people use for the short forms the guide's glossary defines (kept to those, no guesses).
 SYNONYMS = [
@@ -95,10 +97,10 @@ _index_cache = {'key': None, 'value': None}
 
 
 def _around(text, word, width=110):
-    at = text.find(word)
-    if at < 0:
+    m = re.search(re.escape(word), text, re.IGNORECASE)
+    if not m:
         return ''
-    start, end = max(0, at - width), min(len(text), at + len(word) + width)
+    start, end = max(0, m.start() - width), min(len(text), m.end() + width)
     return ('…' if start else '') + ' '.join(text[start:end].split()) + ('…' if end < len(text) else '')
 
 
@@ -116,8 +118,13 @@ def settings_index(path):
     pages = {}
     for rec, _ in cache['chunks'][0]:
         text = rec.get('text') or ''
-        for word in set(NAME_WORD.findall(text)) & names:
-            found = pages.setdefault(word, [])
+        mentions = set()
+        for word in NAME_WORD.findall(text) + NAME_MIXED.findall(text):
+            key = word.upper()
+            if key in names and (word == key or '_' in key):
+                mentions.add((key, word))
+        for key, word in sorted(mentions):
+            found = pages.setdefault(key, [])
             if len(found) >= MAX_PAGES_PER_SETTING or any(p['url'] == rec.get('url') for p in found):
                 continue
             found.append({'title': rec.get('title'), 'space': rec.get('space'), 'url': rec.get('url'),
