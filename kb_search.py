@@ -21,6 +21,7 @@ SETTING_FIELDS = {'title': 4, 'name': 3, 'category_title': 2, 'areas': 2, 'plain
 VARIANT_WEIGHT = 0.6  # a word that shares its start with a query word counts this much (blurry / blur)
 MIN_SHARED = 4  # letters the two words must share for a variant match
 MAX_PASSAGES = 4
+MAX_PASSAGES_PER_PAGE = 2
 MAX_SETTINGS = 5
 SNIPPET = 320
 
@@ -236,9 +237,16 @@ def search(path, query, instance=''):
         settings.append(item)
 
     passages = []
-    for score, rec, matched in chunk_hits[:MAX_PASSAGES]:
+    per_page = {}
+    for score, rec, matched in chunk_hits:
+        if len(passages) >= MAX_PASSAGES:
+            break
+        url = rec.get('url')
+        if per_page.get(url, 0) >= MAX_PASSAGES_PER_PAGE:
+            continue  # one long page should not fill every slot
+        per_page[url] = per_page.get(url, 0) + 1
         words = {t for q in matched for t in expansion.get(q, {})}
-        passages.append({'title': rec.get('title'), 'space': rec.get('space'), 'url': rec.get('url'),
+        passages.append({'title': rec.get('title'), 'space': rec.get('space'), 'url': url,
                          'updated': rec.get('updated'), 'snippet': _snippet_at(rec.get('text'), words),
                          'matched': matched})
 

@@ -309,6 +309,26 @@ class SearchAnswers(unittest.TestCase):
         self.assertTrue(res['empty'])
         self.assertEqual(res['passages'], [])
 
+    def test_one_long_page_cannot_fill_every_passage_slot(self):
+        long_page = [{'id': 'L%d' % i, 'title': 'Long page', 'space': 'REB', 'url': 'http://x/long', 'updated': 'd',
+                      'text': 'Blurry photos section %d describes the blur check.' % i} for i in range(6)]
+        self.kb['chunks'] = long_page + [
+            {'id': 'other', 'title': 'Other page', 'space': 'REB', 'url': 'http://x/other', 'updated': 'd',
+             'text': 'A short note about blurry photos.'}]
+        self.write()
+        res = kb_search.search(self.path, 'blurry photos')
+        titles = [p['title'] for p in res['passages']]
+        self.assertLessEqual(titles.count('Long page'), kb_search.MAX_PASSAGES_PER_PAGE)
+        self.assertIn('Other page', titles)
+
+    def test_snippet_is_centred_on_the_matched_word(self):
+        filler = 'Filler sentence about nothing in particular. ' * 12
+        self.kb['chunks'] = [{'id': 'S', 'title': 'Snippet page', 'space': 'REB', 'url': 'http://x/s', 'updated': 'd',
+                              'text': filler + 'Blurry photos are rejected above the threshold. ' + filler}]
+        self.write()
+        snippet = kb_search.search(self.path, 'blurry photos')['passages'][0]['snippet']
+        self.assertIn('Blurry photos are rejected', snippet)
+
     def test_file_change_is_picked_up(self):
         kb_search.search(self.path, 'blurry')
         self.kb['chunks'][0]['text'] = 'Brand new wording about glare.'
