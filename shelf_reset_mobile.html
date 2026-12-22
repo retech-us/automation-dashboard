@@ -1964,9 +1964,21 @@
     .step-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--bg-surface, #111a2e); border: 1px solid var(--border-subtle, #223252); }
     .step-panel-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
     .step-panel-current { min-width: 0; }
+    /* Compact step card inside the step box: the routing reads across, the product sits under it. */
+    .step-panel { padding: 8px 10px; gap: 10px; }
+    .step-panel-current .step-main-card { padding: 8px 10px; gap: 6px; }
+    .step-panel-current .step-top-row { margin-bottom: 0; }
+    .step-panel-current .action-command-box { padding: 5px 0; }
+    .step-panel-current .loc-routing-box { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px; align-items: center; }
+    .step-panel-current .route-arrow-connector { flex-direction: column; gap: 0; }
+    .step-panel-current .route-arrow-connector .arrow-line { display: none; }
+    .step-panel-current .mobile-clearance-strip { display: none; }
+    .step-panel-current .product-compact-box { padding: 6px 8px; }
+    .step-panel-current .progress-track { display: none; }
+    /* The step box keeps a fixed height; a long step card scrolls inside it. */
+    .step-panel-current { max-height: 280px; overflow-y: auto; }
     .step-panel .walk-bar { margin-bottom: 0; }
     .step-panel .planogram-top-controls { margin-bottom: 0; }
-    @media (max-width: 1280px) { .step-panel { grid-template-columns: minmax(0, 1fr); } }
     /* The action list lives inside the phone screen and scrolls there. */
     .phone-content .phone-actions { grid-area: auto; position: static; display: flex; flex-direction: column; gap: 6px; min-height: 0; max-height: 470px; overflow: hidden; background: transparent; border: 0; padding: 0; box-shadow: none; }
     .phone-content .phone-actions .act-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
@@ -2043,7 +2055,8 @@
     .synth-tile.hole-set_aside .synth-hole { color: #fbbf24; }
     .synth-tile.hole-moved .synth-hole { color: #60a5fa; }
     .synth-gone { position: absolute; font-size: 12px; font-weight: 800; color: #94a3b8; }
-    .synth-pos { position: absolute; left: 1px; bottom: 0; font-size: 7.5px; font-style: normal; font-family: 'JetBrains Mono', monospace; color: #e2e8f0; text-shadow: 0 0 2px #000, 0 0 2px #000; }
+    /* The place number (position) sits in a small dark label at the top left of each place, readable over the products. */
+    .synth-pos { position: absolute; left: 1px; top: 1px; bottom: auto; z-index: 3; pointer-events: none; font-size: 10px; line-height: 1; font-weight: 800; font-style: normal; font-family: 'JetBrains Mono', monospace; color: #fff; background: rgba(2, 6, 23, 0.78); border-radius: 3px; padding: 1px 3px; }
     .synth-badge { position: absolute; top: 0; right: 0; width: 11px; height: 11px; border-radius: 50%; font-size: 8px; font-weight: 800; line-height: 11px; text-align: center; color: #fff; }
     .synth-badge.bad { background: #ef4444; }
     .synth-badge.ok { background: #0ea5e9; }
@@ -3251,7 +3264,8 @@
       state.blockedSummary = data.blocked_summary || {};
       state.planFlags = data.plan_flags || null;
       state.bayPhotos = data.bay_photos || {};
-      state.realogramView = Object.keys(state.bayPhotos).length ? "photo" : "grid";
+      // The realogram opens on the synthetic view every time; the view buttons still switch it.
+      state.realogramView = Object.keys(state.bayPhotos).length ? "synth" : "grid";
       stopPlay();
       attachProductImages();
       countStepsLeftHere(state.steps);
