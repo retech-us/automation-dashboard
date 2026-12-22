@@ -198,13 +198,9 @@
     const vals = instValues();
     const keys = Object.keys(vals);
     const known = keys.filter(k => S.byName[k]);
-    const unknown = keys.filter(k => !S.byName[k]);
     const differ = known.filter(k => compare(S.byName[k]).state === 'changed');
     const when = fmtTime(live.fetchedAt);
-    let txt = `${instLabel()}: live values read${when ? ' ' + when : ''}. ${keys.length} value(s), ${differ.length} differ from the default.`;
-    if (unknown.length) txt += `\nOn this instance but not in the guide yet (${unknown.length}): ${unknown.slice(0, 10).join(', ')}${unknown.length > 10 ? ' ...' : ''}. The guide needs text for them.`;
-    el.textContent = txt;
-    // Not an error: settings with no guide text yet are a to-do for the guide, so the line is not red.
+    el.textContent = `${instLabel()}: live values read${when ? ' ' + when : ''}. ${keys.length} value(s), ${differ.length} differ from the default.`;
     el.classList.remove('cg-status--err');
   }
 
