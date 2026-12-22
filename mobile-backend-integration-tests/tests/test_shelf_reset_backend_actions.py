@@ -1686,9 +1686,12 @@ class ShelfResetMobileContractTests(unittest.TestCase):
         panel = page[page.index('aria-label="Visual Planogram Map"'):page.index('id="shelf-rack-container"')]
         header = page[page.index('<header class="top-header">'):page.index("</header>")]
         # The step controls sit in the sticky top bar beside Reset; the status and trays sit in the step box under it.
-        for control in ('onclick="backStep()"', 'onclick="togglePlay()"', 'id="walk-speed"',
-                        'onclick="nextStep()"', 'onclick="nextProblem()"'):
+        for control in ('onclick="togglePlay()"', 'id="walk-speed"', 'onclick="nextProblem()"'):
             self.assertIn(control, header)
+        # Previous and Next action sit at the top of the action list, beside the current step card.
+        action_list = page[page.index('<section id="action-column"'):page.index('id="action-list"')]
+        for control in ('onclick="backStep()"', 'onclick="nextStep()"'):
+            self.assertIn(control, action_list)
         step_box = page[page.index('<section id="step-panel"'):page.index('<div class="workspace">')]
         for part in ('id="walk-status"', 'id="walk-problem"', 'id="tray-cart"', 'id="tray-removed"', 'id="tray-backroom"'):
             self.assertIn(part, step_box)
