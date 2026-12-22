@@ -539,8 +539,9 @@ class BackendActionPresentationTests(unittest.TestCase):
         page = (Path(__file__).resolve().parents[2] / "shelf_reset_mobile.html").read_text(encoding="utf-8")
         self.assertIn('<select id="phone-order-select"', page)
         self.assertIn('<option value="latest">Phone order: latest app</option>', page)
-        self.assertIn('<option value="plan">Phone order: action plan (backend order)</option>', page)
-        self.assertIn('phone_order: (document.getElementById("phone-order-select") || {}).value || "latest"', page)
+        self.assertIn('<option value="plan" selected>Phone order: action plan on</option>', page)
+        self.assertIn('<select id="planner-select"', page)
+        self.assertIn('phone_order: phoneOrder()', page)
         self.assertNotIn("The phone lists Move to bay before Fix in bay", page)
 
     def test_a_repeated_row_with_another_upc_is_another_facing_the_card_moves_too(self):
@@ -825,7 +826,7 @@ class BackendActionPresentationTests(unittest.TestCase):
         self.assertIn("Marked OK here", found[0]["message"])
         self.assertFalse(self._findings(raw, "OCCUPIED_DESTINATION"))
 
-    def test_two_direct_moves_into_each_others_slots_wait_on_each_other(self):
+    def test_two_direct_moves_into_each_others_slots_are_a_swap_not_a_block(self):
         raw = [
             _row(1, "fix_position_fix_in_bay",
                  current=_position("fix_position_fix_in_bay", "1", 1, 1),
@@ -838,16 +839,15 @@ class BackendActionPresentationTests(unittest.TestCase):
                  expected=_position("fix_position_fix_in_bay", "1", 2, 2), product_title="C", upc="3"),
             _row(4, "remove", current=_position("remove", "1", 2, 2), product_title="D", upc="4"),
         ]
-        mutual = self._findings(raw, "MUTUAL_BLOCK")
-        self.assertEqual(len(mutual), 1)
-        self.assertEqual(sorted(mutual[0]["action_ids"]), [1, 2])
-        self.assertEqual(mutual[0]["severity"], "critical")
-        self.assertIn("each other", mutual[0]["message"].lower())
-        # Step numbers differ between the two orders, so the message names actions, not steps.
-        self.assertIn("Actions 1, 2", mutual[0]["message"])
-        self.assertNotIn("Steps", mutual[0]["message"])
+        self.assertFalse(self._findings(raw, "MUTUAL_BLOCK"))
+        self.assertFalse(self._findings(raw, "DESTINATION_CLEARED_LATER"))
+        self.assertFalse(self._findings(raw, "OCCUPIED_DESTINATION"))
+        report = validate_backend_shelf_actions(raw)
+        self.assertEqual(report["sequence_check"]["mutual_swaps"], 1)
+        self.assertEqual(report["sequence_check"]["blocked_destinations"], 0)
+        self.assertEqual(blocked_summary(mobile_display_actions(raw)["steps"])["total"], 0)
 
-    def test_three_moves_in_a_ring_are_one_cycle_with_the_chain_of_places(self):
+    def test_three_moves_in_a_ring_are_one_swap_with_the_chain_of_places(self):
         def move(action_id, source, target, title):
             return _row(action_id, "fix_position_fix_in_bay",
                         current=_position("fix_position_fix_in_bay", "1", 1, source),
@@ -855,14 +855,16 @@ class BackendActionPresentationTests(unittest.TestCase):
                         product_title=title, upc=str(action_id))
 
         flags = plan_flags([move(1, 1, 2, "A"), move(2, 2, 3, "B"), move(3, 3, 1, "C")])
-        self.assertEqual(len(flags["cycles"]), 1)
-        cycle = flags["cycles"][0]
-        self.assertEqual(sorted(cycle["steps"]), [1, 2, 3])
-        self.assertEqual(len(cycle["chain"]), 3)
-        self.assertEqual({link["product"] for link in cycle["chain"]}, {"A", "B", "C"})
-        self.assertIn("Bay 1, Shelf 1, Position 1", cycle["text"])
-        self.assertIn("none can go first", cycle["text"])
-        # The ring explains these steps, so they are not also listed as places taken away too late.
+        self.assertEqual(len(flags["swaps"]), 1)
+        swap = flags["swaps"][0]
+        self.assertEqual(sorted(swap["steps"]), [1, 2, 3])
+        self.assertEqual(len(swap["chain"]), 3)
+        self.assertEqual({link["product"] for link in swap["chain"]}, {"A", "B", "C"})
+        self.assertIn("Bay 1, Shelf 1, Position 1", swap["text"])
+        self.assertIn("swap", swap["text"])
+        self.assertNotIn("cycles", flags)
+        self.assertNotIn("cycles", flags["counts"])
+        # A swap is not a block, so these steps are not listed as places taken away too late.
         self.assertEqual(flags["counts"]["occupied_cleared_late"], 0)
         self.assertEqual(flags["counts"]["occupied_never_cleared"], 0)
 
@@ -899,12 +901,12 @@ class BackendActionPresentationTests(unittest.TestCase):
         self.assertIn("OK product", marked_ok[0]["text"])
         # Row 3 is set aside and put back in bay 1 at an empty place, so it is not flagged.
         self.assertEqual(flags["same_bay_set_aside"], [])
-        self.assertEqual(flags["cycles"], [])
+        self.assertEqual(flags["swaps"], [])
         self.assertNotIn("out_of_flow", flags)
         self.assertEqual(flags["counts"], {
             "occupied_unidentified": 0, "occupied_never_cleared": 1, "occupied_cleared_late": 1,
             "occupied_marked_ok": 1, "same_bay_set_aside": 0,
-            "set_aside_not_put_back": 0, "left_in_cart": 0, "cycles": 0,
+            "set_aside_not_put_back": 0, "left_in_cart": 0, "swaps": 0,
         })
 
     def test_bay_photo_carries_the_image_and_a_box_per_product(self):
@@ -1035,12 +1037,14 @@ class BackendActionPresentationTests(unittest.TestCase):
         ]
         self.assertFalse(self._findings(raw, "MUTUAL_BLOCK"))
 
-    def test_set_aside_with_no_destination_is_reported(self):
+    def test_set_aside_with_no_destination_is_critical(self):
         raw = [_row(7, "ACTION_MOVE", current=_position("set_aside", "1", 1, 1), product_title="Held", upc="9")]
         found = self._findings(raw, "SET_ASIDE_WITHOUT_PLACEMENT")
         self.assertEqual(len(found), 1)
         self.assertEqual(found[0]["action_ids"], [7])
-        self.assertEqual(found[0]["severity"], "warning")
+        self.assertEqual(found[0]["severity"], "critical")
+        self.assertIn("must be a remove", found[0]["message"])
+        self.assertFalse(validate_backend_shelf_actions(raw)["can_start"])
 
     def test_every_blocked_step_has_a_matching_finding(self):
         raw = [
@@ -1537,7 +1541,7 @@ class ShelfResetMobileContractTests(unittest.TestCase):
         self.assertNotIn(" src=", frame_tag)
         # The page runs inside the dashboard, in the layout of the Intelligent Reset tab: a header card,
         # then a frame that grows to its content, so only the dashboard scrolls.
-        self.assertIn("'shelf_reset_mobile.html?v=20261210i&embed=1'", app)
+        self.assertIn("'shelf_reset_mobile.html?v=20261215f&embed=1'", app)
         self.assertIn('class="panel ir-control-center shelf-mobile-head"', index)
         self.assertIn('scrolling="no"', frame_tag)
         panel = index[index.index('id="panel-shelf-mobile"'):index.index('<iframe id="iframe-shelf-mobile"')]
@@ -1560,7 +1564,7 @@ class ShelfResetMobileContractTests(unittest.TestCase):
     def test_page_shows_two_panels_and_keeps_the_rest_under_more_details(self):
         page = (ROOT / "shelf_reset_mobile.html").read_text(encoding="utf-8")
         main = page[page.index('<main id="main-dashboard-grid"'):page.index("</main>")]
-        for title in ("Mobile Simulator", "Synthetic Realogram"):
+        for title in ("Mobile Simulator", "Realogram", "Planogram", "Action list"):
             self.assertIn(title, main)
         self.assertNotIn("Rule Flags", main)
         self.assertNotIn("col-flags", main)
@@ -1614,7 +1618,7 @@ class ShelfResetMobileContractTests(unittest.TestCase):
 
     def test_synthetic_realogram_builds_the_shelf_from_product_images_and_moves_them(self):
         page = (ROOT / "shelf_reset_mobile.html").read_text(encoding="utf-8")
-        self.assertIn('state.realogramView = Object.keys(state.bayPhotos).length ? "synth" : "grid";', page)
+        self.assertIn('state.realogramView = Object.keys(state.bayPhotos).length ? "photo" : "grid";', page)
         self.assertIn("setRealogramView('synth')", page)
         # Each place gets the product image cut from its bay photo, and the images follow the steps.
         self.assertIn("function attachProductImages()", page)
@@ -1680,10 +1684,13 @@ class ShelfResetMobileContractTests(unittest.TestCase):
     def test_walk_bar_plays_moves_with_trays_and_stops_at_problems(self):
         page = (ROOT / "shelf_reset_mobile.html").read_text(encoding="utf-8")
         panel = page[page.index('aria-label="Visual Planogram Map"'):page.index('id="shelf-rack-container"')]
-        for control in ('id="walk-status"', 'onclick="backStep()"', 'onclick="togglePlay()"', 'id="walk-speed"',
-                        'onclick="nextStep()"', 'onclick="nextProblem()"', 'id="walk-problem"',
-                        'id="tray-cart"', 'id="tray-removed"', 'id="tray-backroom"'):
-            self.assertIn(control, panel)
+        header = page[page.index('<header class="top-header">'):page.index("</header>")]
+        # The step controls sit in the sticky top bar beside Reset; the status and trays stay with the realogram.
+        for control in ('onclick="backStep()"', 'onclick="togglePlay()"', 'id="walk-speed"',
+                        'onclick="nextStep()"', 'onclick="nextProblem()"'):
+            self.assertIn(control, header)
+        for part in ('id="walk-status"', 'id="walk-problem"', 'id="tray-cart"', 'id="tray-removed"', 'id="tray-backroom"'):
+            self.assertIn(part, panel)
         self.assertIn("renderWalkBar();\n      animateLastMove();", page)
         # The trays come from the server's move records of the steps already played.
         trays = page[page.index("function walkTrays("):page.index("function renderWalkBar(")]

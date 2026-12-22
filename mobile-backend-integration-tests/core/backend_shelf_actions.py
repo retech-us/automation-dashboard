@@ -548,6 +548,10 @@ def _walk_occupancy(
     """
     occupant = _initial_occupants(raw_items, shelf_products)
     vacated_by: Dict[SlotKey, Dict[str, Any]] = {}
+    # Products that trade places (two, or a ring) are a swap the associate does by hand, not a block.
+    swap_steps = {
+        unit.get("index") for group in _mutual_blocks(units, occupant) for unit in group
+    }
 
     def clears_later(slot: SlotKey, holder: Dict[str, Any], after: int) -> Optional[Dict[str, Any]]:
         for later in units[after:]:
@@ -702,6 +706,24 @@ def _walk_occupancy(
                         "occupant_note": occupant_note,
                         "blocking": True,
                     }
+        if (
+            result and result.get("blocking") and result.get("status") == "occupied_cleared_later"
+            and unit.get("index") in swap_steps and result.get("cleared_at_step") in swap_steps
+        ):
+            partner = next((u for u in units if u.get("index") == result["cleared_at_step"]), None)
+            if partner and partner.get("earlier_placements"):
+                partner["earlier_placements"].pop()
+            result = {
+                "status": "vacant",
+                "title": "Swap",
+                "text": (
+                    f"{result['occupant_product']} and this product trade places. "
+                    f"{result['occupant_product']} moves at step {result['cleared_at_step']}."
+                ),
+                "swap": True,
+                "occupant_product": result["occupant_product"],
+                "occupant_upc": result.get("occupant_upc") or "",
+            }
         if unit["source"] and unit.get("clears_source"):
             holder = occupant.get(unit["source"])
             if holder and _takes_away(unit, holder):
@@ -1394,6 +1416,15 @@ def _sort_num(value: Any, default: int = -1) -> int:
         return int(digits) if digits else default
 
 
+def _backend_card(row: Dict[str, Any]) -> str:
+    """The card the backend already made from this row: set_aside, add_to_shelf, ... ; '' for a raw row.
+
+    The backend lists a set aside and its put back as two rows with the same action id. They are two cards,
+    so the id alone must not decide which one the phone keeps.
+    """
+    return str((row.get("ir_action_group") or {}).get("subhead") or "")
+
+
 def _phone_action(row: Dict[str, Any]) -> str:
     """`expectedPosition?.action ?: currentPosition?.action`, the action the phone reads from a row."""
     expected = _position(row.get("expected_position")) or {}
@@ -1503,14 +1534,16 @@ def _phone_units(
         note = ""
         if handled and not include_handled:
             note = f"Already handled ({row.get('state')}). Mobile only lists actions still to do."
-        elif not plan_row and row.get("id") is not None and row.get("id") in seen_ids[handled]:
+        elif not plan_row and row.get("id") is not None and (row.get("id"), _backend_card(row)) in seen_ids[handled]:
             note = "The same action id was already listed. Mobile keeps the first one."
         elif action not in _ROLE_OF_ACTION:
             note = "Mobile has no card for this action, so the associate never sees it."
         if row.get("id") is not None and not (handled and not include_handled):
-            seen_ids[handled].add(row.get("id"))
+            seen_ids[handled].add((row.get("id"), _backend_card(row)))
         units = []
-        if action == "place_on_shelf_add_to_bay" and not plan_row:
+        # A raw add-to-bay row is split here into its set aside and its put back. A row the backend already
+        # split is one card, so it is not split again.
+        if action == "place_on_shelf_add_to_bay" and not plan_row and not _backend_card(row):
             current_action = str((_position(row.get("current_position")) or {}).get("action") or "set_aside").lower()
             units.append(_phone_unit(origin, 0, row, "set_aside", current_action))
             units.append(_phone_unit(origin, 1, row, "add_to_shelf", action))
@@ -1663,11 +1696,10 @@ def _mutual_blocks(
     units: List[Dict[str, Any]],
     occupants: Dict[SlotKey, Dict[str, Any]],
 ) -> List[List[Dict[str, Any]]]:
-    """Groups of steps that each wait for another's position to be emptied.
+    """Groups of steps that trade places: each needs the next one's position to be emptied.
 
-    Order does not matter here: if A needs B's position empty and B needs A's,
-    no sequence lets either start. A step the backend itself calls a swap or
-    slide is left out because the backend names how that move is done.
+    The associate does these by hand as a swap, so they are not a block. A step the backend
+    itself calls a swap or slide is left out because the backend names how that move is done.
     """
     waits_on: Dict[int, int] = {}
     for unit in units:
@@ -1721,11 +1753,11 @@ def plan_flags(
        OK in the before photo with no action (it never leaves).
     2. A set aside whose product is put back in the same bay, unless it is a hold that makes room.
     3. A set aside that is never put back, or is picked up only after its bay is done (left in the cart).
-    4. A ring of moves that each wait for the next one's place, so none can go first.
+    A pair or ring of moves that trade places is a swap, not a flag: it is listed as `swaps` for information.
     """
     steps = mobile_display_actions(raw_items, shelf_products, include_handled=True, plan_order=plan_order)["steps"]
     units = _phone_units(raw_items, include_handled=True, plan_order=plan_order)[0]
-    cycles = []
+    swaps = []
     for group in _mutual_blocks(units, _initial_occupants(raw_items, shelf_products)):
         chain = [
             {
@@ -1735,12 +1767,12 @@ def plan_flags(
             for unit in group
         ]
         moves = "; ".join(f"{link['product']} ({link['from']} to {link['to']})" for link in chain)
-        cycles.append({
+        swaps.append({
             "steps": [link["step"] for link in chain],
             "chain": chain,
-            "text": f"{len(chain)} moves wait on each other, so none can go first: {moves}.",
+            "text": f"{len(chain)} products trade places, so this is a swap: {moves}.",
         })
-    in_a_cycle = {n for cycle in cycles for n in cycle["steps"]}
+    in_a_swap = {n for swap in swaps for n in swap["steps"]}
 
     never_cleared: List[Dict[str, Any]] = []
     unidentified: List[Dict[str, Any]] = []
@@ -1750,8 +1782,8 @@ def plan_flags(
     for step in steps:
         occupancy = step.get("target_occupancy") or {}
         status = occupancy.get("status")
-        # A ring of moves is reported once, as a cycle, not again as places taken away too late.
-        if step["index"] in in_a_cycle or status not in ("occupied", "occupied_cleared_later"):
+        # A swap is not a block, so its places are never reported as taken.
+        if step["index"] in in_a_swap or status not in ("occupied", "occupied_cleared_later"):
             continue
         destination = step.get("toLocation") or {}
         place = f"Bay {destination.get('bay')}, Shelf {destination.get('shelf')}, Position {destination.get('position')}"
@@ -1845,7 +1877,7 @@ def plan_flags(
         "same_bay_set_aside": same_bay,
         "set_aside_not_put_back": cart["SET_ASIDE_NOT_PUT_BACK"],
         "left_in_cart": cart["LEFT_IN_CART"],
-        "cycles": cycles,
+        "swaps": swaps,
         "counts": {
             "occupied_unidentified": len(unidentified),
             "occupied_never_cleared": len(never_cleared),
@@ -1854,7 +1886,7 @@ def plan_flags(
             "same_bay_set_aside": len(same_bay),
             "set_aside_not_put_back": len(cart["SET_ASIDE_NOT_PUT_BACK"]),
             "left_in_cart": len(cart["LEFT_IN_CART"]),
-            "cycles": len(cycles),
+            "swaps": len(swaps),
         },
     }
 
@@ -2012,25 +2044,15 @@ def validate_backend_shelf_actions(
         item["occupant_note"] = result["occupant_note"]
         findings.append(item)
 
+    # Products that trade places are a swap, not a finding.
     groups = _mutual_blocks(units, _initial_occupants(raw_items, shelf_products))
-    for group in groups:
-        ids = ", ".join(sorted((str(unit["id"]) for unit in group), key=lambda text: (len(text), text)))
-        item = _finding(
-            "MUTUAL_BLOCK", "critical", "Steps wait on each other",
-            f"Actions {ids} wait on each other: each goes to a position the next one is still standing in, "
-            "so none can go first. Each is a direct move, with no set aside to break the loop.",
-            dict(group[0]["row"], _presentation_index=group[0]["index"]),
-        )
-        item["action_ids"] = sorted({unit["id"] for unit in group if unit["id"] is not None}, key=str)
-        item["steps"] = [unit["index"] for unit in group]
-        findings.append(item)
 
     orphans = [unit for unit in units if unit["role"] == "set_aside" and not unit["expected"]]
     for unit in orphans:
         findings.append(_finding(
-            "SET_ASIDE_WITHOUT_PLACEMENT", "warning", "Set aside has no destination",
+            "SET_ASIDE_WITHOUT_PLACEMENT", "critical", "Set aside has no destination",
             f"Action {unit['id']} ({unit['product']}) picks the product up, "
-            "and the backend gives no position to put it back.",
+            "and the backend gives no position to put it back. A product that goes nowhere must be a remove.",
             dict(unit["row"], _presentation_index=unit["index"]),
         ))
 
@@ -2041,14 +2063,14 @@ def validate_backend_shelf_actions(
         "can_start": critical == 0,
         "critical_count": critical,
         "warning_count": warnings,
-        "checks_run": 14,
+        "checks_run": 13,
         "sequence_check": {
             "order": "mobile",
             "blocked_destinations": never_cleared + cleared_later,
             "destination_never_cleared": never_cleared,
             "destination_cleared_later": cleared_later,
             "destination_marked_ok": marked_ok,
-            "mutual_blocks": len(groups),
+            "mutual_swaps": len(groups),
             "set_asides_without_placement": len(orphans),
             "occupancy_source": "action_rows_and_shelf_scan" if shelf_products else "action_rows",
         },
