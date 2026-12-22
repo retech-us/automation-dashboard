@@ -1467,14 +1467,17 @@
     .plan-tile { position: relative; flex: 1 1 0; min-width: 38px; max-width: 80px; height: 64px; display: flex; align-items: center; justify-content: center; overflow: hidden; border: 2px solid rgba(148, 163, 184, 0.35); border-radius: 6px; background: rgba(15, 23, 42, 0.5); }
     .plan-tile.empty-place { border-style: dashed; }
     .plan-tile .plan-name { font-size: 8px; line-height: 1.2; text-align: center; color: #e2e8f0; padding: 2px; overflow-wrap: anywhere; }
+    .plan-tile .plan-img { max-width: 100%; max-height: 100%; object-fit: contain; }
     .plan-tile .plan-pos { position: absolute; left: 2px; bottom: 0; font-size: 7.5px; font-style: normal; font-family: 'JetBrains Mono', monospace; color: #e2e8f0; text-shadow: 0 0 2px #000; }
     .plan-tile.from { border-color: #38bdf8; background: rgba(56, 189, 248, 0.22); }
     .plan-tile.to { border-color: #d946ef; background: rgba(217, 70, 239, 0.22); }
-    /* Blink: the FROM and TO places of the current step pulse three times, then stay steady. */
-    .photo-spot.from, .photo-spot.to, .plan-tile.from, .plan-tile.to { animation: step-blink 0.9s ease-in-out 3; }
+    /* Blink, three pulses per step, then steady.
+       Realogram: the product at its current position (FROM), in all three views (Synthetic, Bay photo, Grid).
+       Planogram: the place the product is moving to (TO). */
+    .photo-spot.from, .synth-tile.from .synth-in, .slot-tile.active-source, .plan-tile.to { animation: step-blink 0.9s ease-in-out 3; }
     @keyframes step-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
     @media (prefers-reduced-motion: reduce) {
-      .photo-spot.from, .photo-spot.to, .plan-tile.from, .plan-tile.to { animation: none; }
+      .photo-spot.from, .synth-tile.from .synth-in, .slot-tile.active-source, .plan-tile.to { animation: none; }
     }
 
     /* Shelf Mobile Loader Overlay */
@@ -1917,9 +1920,9 @@
     .workspace > .dashboard-grid {
       display: grid;
       height: clamp(560px, calc(100vh - 150px), 900px);
-      grid-template-columns: minmax(290px, 320px) minmax(0, 1fr) minmax(0, 1fr) minmax(260px, 300px);
-      grid-template-rows: minmax(0, 1fr);
-      grid-template-areas: "mobile map plan actions";
+      grid-template-columns: minmax(290px, 320px) minmax(0, 1fr) minmax(260px, 300px);
+      grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-areas: "mobile map actions" "mobile plan actions";
       align-items: stretch;
       gap: 20px;
     }
@@ -2043,9 +2046,6 @@
     .act-list .act-body { flex: 1 1 auto; min-height: 0; max-height: none; }
     .col-actions { display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow: hidden; grid-area: actions; }
     .col-actions[hidden] { display: none; }
-    @media (min-width: 1281px) {
-      .workspace > .dashboard-grid:has(> #action-column[hidden]) { grid-template-columns: minmax(290px, 320px) minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "mobile map plan"; }
-    }
     .act-tabs { display: flex; gap: 6px; padding: 8px 10px 0; }
     .act-tab { flex: 1; padding: 5px 8px; font-size: 11px; font-weight: 700; border-radius: 8px; }
     .act-note { padding: 6px 10px 2px; font-size: 10px; line-height: 1.35; color: #94a3b8; }
@@ -2256,7 +2256,8 @@
 
     /* A frame as tall as its content has no fixed viewport, so nothing here may size itself by vh. */
     html.embedded { --vh-unit: 8px; }
-    html.embedded .workspace > .dashboard-grid { height: auto; grid-template-rows: auto; }
+    html.embedded .workspace > .dashboard-grid { height: auto; grid-template-rows: 620px 620px; }
+    html.embedded .col-planogram, html.embedded .col-plan { overflow: hidden; }
     html.embedded .col-planogram #shelf-rack-container { max-height: none; }
     html.embedded .col-actions { overflow: visible; }
     html.embedded .col-actions .act-body { max-height: 720px; }
@@ -5780,8 +5781,22 @@
         </div>`;
     }
 
-    // The planogram panel: the planned product at each place of the bay the step is in.
-    // The FROM and TO places of the current step carry the blink classes, as the bounding boxes do on the realogram.
+    // The bays the realogram shows right now (the same choice as the realogram's own views).
+    function realogramBays() {
+      const all = [...new Set((state.slots || []).map((s) => normalizeBay(s.bay || "1")))].sort((a, b) => {
+        const na = parseInt(a, 10);
+        const nb = parseInt(b, 10);
+        if (!isNaN(na) && !isNaN(nb)) return na - nb;
+        return a.localeCompare(b);
+      });
+      const following = state.backendMode && state.activeBayFilter === "STEP";
+      const stepBays = following ? activeStepBays() : [];
+      if (stepBays.length) return stepBays;
+      return state.activeBayFilter === "ALL" || state.activeBayFilter === "STEP" ? all : [state.activeBayFilter];
+    }
+
+    // The planogram panel: the planned product at each place, for the same bays as the realogram.
+    // The place the current step moves the product to (TO) blinks here. The realogram blinks the product's current place (FROM).
     function renderPlanPanel() {
       const box = document.getElementById("plan-rack-container");
       const pill = document.getElementById("plan-stats-pill");
@@ -5790,17 +5805,11 @@
       const steps = state.steps || [];
       const step = state.stepIndex < steps.length ? steps[state.stepIndex] : null;
       const slotOf = (id) => (state.slots || []).find((x) => x.id === id);
-      const fromS = step ? slotOf(step.slotId) : null;
-      const toS = step ? slotOf(step.toSlotId || step.slotId) : null;
-      const move = step && step.move;
-      const stepBay = step ? String((((move && (move.from || move.to)) || {}).bay) || step.bay || (fromS && fromS.bay) || "") : "";
-      const allBays = [...new Set((state.slots || []).map((s) => String(s.bay)))];
-      const filter = state.activeBayFilter;
-      const bayList = stepBay
-        ? [stepBay]
-        : (filter && !["ALL", "STEP"].includes(filter) ? [String(filter)] : allBays.slice(0, 1));
+      const fromS = step && step.slotId ? slotOf(step.slotId) : null;
+      const toS = step && step.toSlotId ? slotOf(step.toSlotId) : null;
       const fromKey = fromS ? placeKeyOf(fromS) : null;
       const toKey = toS ? placeKeyOf(toS) : null;
+      const bayList = realogramBays();
       box.innerHTML = bayList.map((bay) => {
         const shelves = new Map();
         const addPlace = (shelf, order) => {
@@ -5808,10 +5817,10 @@
           if (!shelves.has(k)) shelves.set(k, new Set());
           shelves.get(k).add(Number(order));
         };
-        (state.slots || []).filter((s) => String(s.bay) === bay).forEach((s) => addPlace(s.shelf, s.position));
+        (state.slots || []).filter((s) => normalizeBay(s.bay || "1") === bay).forEach((s) => addPlace(s.shelf, s.position));
         Object.keys(plan).forEach((key) => {
           const [b, shelf, order] = key.split("|");
-          if (b === bay) addPlace(shelf, order);
+          if (normalizeBay(b) === bay) addPlace(shelf, order);
         });
         const rows = [...shelves.keys()].sort((a, b) => b - a).map((shelf) => {
           const cells = [...shelves.get(shelf)].sort((a, b) => a - b).map((order) => {
@@ -5819,8 +5828,10 @@
             const want = plan[key];
             const wantUpc = want ? normUpc(want.upc) : "";
             const crop = wantUpc ? cropForUpc(wantUpc) : null;
+            const cropHtml = crop ? cropImageHtml(crop, 0.75, false) : "";
+            const photoUrl = want && want.image ? `<img class="plan-img" loading="lazy" alt="" src="${escapeText(want.image)}" onerror="this.remove()" />` : "";
             const inner = !wantUpc ? ""
-              : (crop ? cropImageHtml(crop, 0.75, false) : `<span class="plan-name">${escapeText(want.name || want.upc)}</span>`);
+              : (cropHtml || photoUrl || `<span class="plan-name">${escapeText(want.name || want.upc)}</span>`);
             const cls = ["plan-tile", wantUpc ? "" : "empty-place", key === fromKey ? "from" : "", key === toKey ? "to" : ""].filter(Boolean).join(" ");
             const tip = `Bay ${bay} · Shelf ${shelf} · Position ${order}\n${wantUpc ? `${want.name || ""} · UPC ${want.upc}` : "Nothing is planned here"}`;
             return `<div class="${cls}" title="${escapeText(tip)}">${inner}<i class="plan-pos">${order}</i></div>`;
