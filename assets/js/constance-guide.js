@@ -204,7 +204,8 @@
     let txt = `${instLabel()}: live values read${when ? ' ' + when : ''}. ${keys.length} value(s), ${differ.length} differ from the default.`;
     if (unknown.length) txt += `\nOn this instance but not in the guide yet (${unknown.length}): ${unknown.slice(0, 10).join(', ')}${unknown.length > 10 ? ' ...' : ''}. The guide needs text for them.`;
     el.textContent = txt;
-    el.classList.toggle('cg-status--err', unknown.length > 0);
+    // Not an error: settings with no guide text yet are a to-do for the guide, so the line is not red.
+    el.classList.remove('cg-status--err');
   }
 
   // ---------- markup pieces ----------

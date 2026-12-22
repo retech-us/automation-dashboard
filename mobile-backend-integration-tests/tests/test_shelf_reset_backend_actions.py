@@ -1554,9 +1554,9 @@ class ShelfResetMobileContractTests(unittest.TestCase):
         self.assertIn("event.data.type === 'DASHBOARD_THEME' && EMBEDDED", page)
         # A frame as tall as its content has no fixed viewport, so nothing may size itself by vh there.
         self.assertIn("html.embedded { --vh-unit: 8px; }", page)
-        self.assertIn("html.embedded .workspace > .dashboard-grid { height: auto; grid-template-rows: auto; }", page)
+        self.assertIn("html.embedded .workspace > .dashboard-grid { height: auto; grid-template-rows: 620px 620px; }", page)
         # In the fixed-height row the phone column scrolls inside itself instead of spilling over More details.
-        self.assertIn("grid-template-rows: minmax(0, 1fr);", page)
+        self.assertIn("grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);", page)
         self.assertIn(".col-mobile { position: static; overflow-y: auto; align-self: stretch; }", page)
         self.assertIn("Did the backend make room before each placement?", page)
         self.assertIn("never emptied", page)
