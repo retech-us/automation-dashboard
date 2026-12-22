@@ -1920,9 +1920,9 @@
     .workspace > .dashboard-grid {
       display: grid;
       height: clamp(560px, calc(100vh - 150px), 900px);
-      grid-template-columns: minmax(290px, 320px) minmax(0, 1fr) minmax(260px, 300px);
-      grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
-      grid-template-areas: "mobile map actions" "mobile plan actions";
+      grid-template-columns: minmax(290px, 320px) minmax(0, 1fr) minmax(0, 1fr) minmax(260px, 300px);
+      grid-template-rows: minmax(0, 1fr);
+      grid-template-areas: "mobile map plan actions";
       align-items: stretch;
       gap: 20px;
     }
@@ -2213,7 +2213,7 @@
         height: auto;
         grid-template-columns: minmax(290px, 320px) minmax(0, 1fr) minmax(0, 1fr);
         grid-template-rows: auto;
-        grid-template-areas: "mobile map map" "mobile plan actions";
+        grid-template-areas: "mobile map plan" "mobile actions actions";
       }
       .col-plan { overflow: visible; }
       .col-plan #plan-rack-container { max-height: 60vh; }
@@ -2256,7 +2256,7 @@
 
     /* A frame as tall as its content has no fixed viewport, so nothing here may size itself by vh. */
     html.embedded { --vh-unit: 8px; }
-    html.embedded .workspace > .dashboard-grid { height: auto; grid-template-rows: 620px 620px; }
+    html.embedded .workspace > .dashboard-grid { height: auto; grid-template-rows: 640px; }
     html.embedded .col-planogram, html.embedded .col-plan { overflow: hidden; }
     html.embedded .col-planogram #shelf-rack-container { max-height: none; }
     html.embedded .col-actions { overflow: visible; }

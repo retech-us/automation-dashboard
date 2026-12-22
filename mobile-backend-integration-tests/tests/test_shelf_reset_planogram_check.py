@@ -251,7 +251,7 @@ class PlanogramCheckPageTests(unittest.TestCase):
         self.assertNotIn('id="action-fab"', PAGE)
         self.assertNotIn(".act-list { position: fixed;", PAGE)
         self.assertIn('<section id="action-column" class="panel-card col-actions"', PAGE)
-        self.assertIn('grid-template-areas: "mobile map actions" "mobile plan actions";', PAGE)
+        self.assertIn('grid-template-areas: "mobile map plan actions";', PAGE)
         # The order is realogram, then planogram, then the action list; the column is always shown.
         self.assertLess(PAGE.index('aria-label="Visual Planogram Map"'), PAGE.index('aria-label="Planogram"'))
         self.assertLess(PAGE.index('aria-label="Planogram"'), PAGE.index('id="action-column"'))
@@ -295,7 +295,7 @@ class SimplerScreenTests(unittest.TestCase):
         main = PAGE[PAGE.index('<main id="main-dashboard-grid"'):PAGE.index("</main>")]
         self.assertIn('id="compliance-card"', main)
         self.assertNotIn("rule-flags-body", main)
-        self.assertIn('grid-template-areas: "mobile map actions" "mobile plan actions";', PAGE)
+        self.assertIn('grid-template-areas: "mobile map plan actions";', PAGE)
         self.assertNotIn('"mobile map flags"', PAGE)
 
     def test_everything_else_sits_behind_one_closed_more_details_link(self):
