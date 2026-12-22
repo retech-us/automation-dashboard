@@ -1446,6 +1446,37 @@
       50% { border-color: #f87171; box-shadow: 0 0 18px rgba(239, 68, 68, 0.85); }
     }
 
+    /* ==========================================================================
+       FOUR PANELS AND A STEP BAR: mobile | realogram | planogram | action list.
+       The header sticks to the top, so the step controls stay on screen.
+       The FROM and TO places of the current step blink on both the realogram and the planogram.
+       ========================================================================== */
+    /* body with overflow set to hidden or auto becomes a scroll box, and a sticky header then sticks to that box, not the page.
+       Clip and visible keep the same look without creating one, so the page itself scrolls and the header stays on top. */
+    html, body { overflow-x: clip; overflow-y: visible; }
+    .top-header { position: sticky; top: 0; z-index: 50; flex-wrap: wrap; gap: 8px; }
+    .step-controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .step-controls button, .step-controls select { font-size: 11.5px; padding: 5px 9px; }
+    .step-controls button:disabled { opacity: 0.4; cursor: default; }
+    .col-plan { grid-area: plan; display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow: hidden; }
+    .col-plan #plan-rack-container { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 4px; }
+    .plan-bay { margin-bottom: 10px; }
+    .plan-bay-title { font-size: 10.5px; font-weight: 800; color: #cbd5e1; margin-bottom: 3px; }
+    .plan-shelf { display: flex; align-items: flex-end; gap: 4px; margin-bottom: 3px; padding-bottom: 3px; border-bottom: 3px solid #475569; }
+    .plan-shelf-label { flex: 0 0 22px; font-size: 9.5px; font-weight: 700; color: var(--text-dim); font-family: 'JetBrains Mono', monospace; }
+    .plan-tile { position: relative; flex: 1 1 0; min-width: 38px; max-width: 80px; height: 64px; display: flex; align-items: center; justify-content: center; overflow: hidden; border: 2px solid rgba(148, 163, 184, 0.35); border-radius: 6px; background: rgba(15, 23, 42, 0.5); }
+    .plan-tile.empty-place { border-style: dashed; }
+    .plan-tile .plan-name { font-size: 8px; line-height: 1.2; text-align: center; color: #e2e8f0; padding: 2px; overflow-wrap: anywhere; }
+    .plan-tile .plan-pos { position: absolute; left: 2px; bottom: 0; font-size: 7.5px; font-style: normal; font-family: 'JetBrains Mono', monospace; color: #e2e8f0; text-shadow: 0 0 2px #000; }
+    .plan-tile.from { border-color: #38bdf8; background: rgba(56, 189, 248, 0.22); }
+    .plan-tile.to { border-color: #d946ef; background: rgba(217, 70, 239, 0.22); }
+    /* Blink: the FROM and TO places of the current step pulse three times, then stay steady. */
+    .photo-spot.from, .photo-spot.to, .plan-tile.from, .plan-tile.to { animation: step-blink 0.9s ease-in-out 3; }
+    @keyframes step-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+    @media (prefers-reduced-motion: reduce) {
+      .photo-spot.from, .photo-spot.to, .plan-tile.from, .plan-tile.to { animation: none; }
+    }
+
     /* Shelf Mobile Loader Overlay */
     .shelf-mobile-loader-overlay {
       display: none;
@@ -1886,9 +1917,9 @@
     .workspace > .dashboard-grid {
       display: grid;
       height: clamp(560px, calc(100vh - 150px), 900px);
-      grid-template-columns: minmax(290px, 320px) minmax(0, 1fr) minmax(280px, 340px);
+      grid-template-columns: minmax(290px, 320px) minmax(0, 1fr) minmax(0, 1fr) minmax(260px, 300px);
       grid-template-rows: minmax(0, 1fr);
-      grid-template-areas: "mobile map actions";
+      grid-template-areas: "mobile map plan actions";
       align-items: stretch;
       gap: 20px;
     }
@@ -2013,7 +2044,7 @@
     .col-actions { display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow: hidden; grid-area: actions; }
     .col-actions[hidden] { display: none; }
     @media (min-width: 1281px) {
-      .workspace > .dashboard-grid:has(> #action-column[hidden]) { grid-template-columns: minmax(290px, 320px) minmax(0, 1fr); grid-template-areas: "mobile map"; }
+      .workspace > .dashboard-grid:has(> #action-column[hidden]) { grid-template-columns: minmax(290px, 320px) minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "mobile map plan"; }
     }
     .act-tabs { display: flex; gap: 6px; padding: 8px 10px 0; }
     .act-tab { flex: 1; padding: 5px 8px; font-size: 11px; font-weight: 700; border-radius: 8px; }
@@ -2180,10 +2211,12 @@
     @media (max-width: 1280px) {
       .workspace > .dashboard-grid {
         height: auto;
-        grid-template-columns: minmax(290px, 320px) minmax(0, 1fr);
+        grid-template-columns: minmax(290px, 320px) minmax(0, 1fr) minmax(0, 1fr);
         grid-template-rows: auto;
-        grid-template-areas: "mobile map" "mobile actions";
+        grid-template-areas: "mobile map map" "mobile plan actions";
       }
+      .col-plan { overflow: visible; }
+      .col-plan #plan-rack-container { max-height: 60vh; }
       .col-actions { overflow: visible; }
       .col-actions .act-body { max-height: 60vh; }
       .col-mobile { overflow: visible; }
@@ -2193,7 +2226,7 @@
       .rule-flags-body { max-height: 60vh; }
     }
     @media (max-width: 760px) {
-      .workspace > .dashboard-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "mobile" "map" "actions"; }
+      .workspace > .dashboard-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "mobile" "map" "plan" "actions"; }
     }
 
     /* Custom Scrollbars */
@@ -2345,6 +2378,19 @@
       <button id="btn-top-reset" class="btn btn-secondary" style="padding:5px 10px; font-size:11.5px;">
         <span>🔄</span> Reset
       </button>
+      <!-- Step controls: one row beside Reset, always on screen (the header sticks to the top) -->
+      <div class="walk-controls step-controls">
+        <button type="button" id="btn-undo" class="btn btn-secondary" disabled title="Undo previous step">↩ Undo</button>
+        <button type="button" id="walk-back" onclick="backStep()" title="Go back one step">◀ Back</button>
+        <button type="button" id="walk-play" onclick="togglePlay()" title="Play the steps one after another; stops before a product goes to a place that is still taken">▶ Play</button>
+        <select id="walk-speed" onchange="setPlaySpeed(this.value)" title="Play speed">
+          <option value="1500">Slow</option>
+          <option value="800" selected>Normal</option>
+          <option value="300">Fast</option>
+        </select>
+        <button type="button" id="walk-next" onclick="nextStep()" title="Play this step">Next ▶</button>
+        <button type="button" id="walk-next-problem" onclick="nextProblem()" title="Jump to the next step with a problem">Next problem ⚠</button>
+      </div>
       <button id="btn-theme-toggle" class="btn btn-secondary" onclick="toggleTheme()" style="padding:5px 10px; font-size:11.5px;">
         <span id="theme-icon">☀️</span> <span id="theme-label">Light</span>
       </button>
@@ -2480,15 +2526,7 @@
               </div>
             </div>
 
-            <!-- Handheld Mobile Action Touch Controls -->
-            <div class="mobile-btn-grid">
-              <button id="btn-undo" class="btn btn-secondary" type="button" disabled title="Undo previous step">
-                <span>↩</span> Undo
-              </button>
-              <button id="btn-next" class="btn btn-emerald" type="button" title="Show the next backend action">
-                Next <span>➔</span>
-              </button>
-            </div>
+            <!-- Step controls (Undo, Back, Play, Next) now sit in the top bar, beside Reset -->
 
             <!-- Mobile Progress Tracker -->
             <div class="progress-track">
@@ -2526,7 +2564,7 @@
       <div class="panel-card-header">
         <div>
           <div class="panel-title">
-            <span>🗺️</span> Synthetic Realogram
+            <span>🗺️</span> Realogram
           </div>
           <div class="panel-subtitle">The shelf after each step you play in the simulator</div>
         </div>
@@ -2538,17 +2576,6 @@
       <!-- Walk the reset: the step about to be played, the controls, and what is off the shelf right now -->
       <div id="walk-bar" class="walk-bar" hidden>
         <div id="walk-status" class="walk-status"></div>
-        <div class="walk-controls">
-          <button type="button" id="walk-back" onclick="backStep()" title="Go back one step">◀ Back</button>
-          <button type="button" id="walk-play" onclick="togglePlay()" title="Play the steps one after another; stops before a product goes to a place that is still taken">▶ Play</button>
-          <select id="walk-speed" onchange="setPlaySpeed(this.value)" title="Play speed">
-            <option value="1500">Slow</option>
-            <option value="800" selected>Normal</option>
-            <option value="300">Fast</option>
-          </select>
-          <button type="button" id="walk-next" onclick="nextStep()" title="Play this step">Next ▶</button>
-          <button type="button" id="walk-next-problem" onclick="nextProblem()" title="Jump to the next step with a problem">Next problem ⚠</button>
-        </div>
         <div id="walk-problem" class="walk-problem" hidden></div>
         <div class="walk-trays">
           <div id="tray-cart" class="tray"><div class="tray-title">🛒 Cart</div><div id="tray-cart-items" class="tray-items"></div></div>
@@ -2591,9 +2618,26 @@
     </section>
 
     <!-- =======================================================================
+         CARD 2b: PLANOGRAM (the planned product at each place, for the bay on screen).
+         The FROM and TO places of the current step blink here and on the realogram.
+         ======================================================================= -->
+    <section class="panel-card col-plan" aria-label="Planogram">
+      <div class="panel-card-header">
+        <div>
+          <div class="panel-title"><span>📐</span> Planogram</div>
+          <div class="panel-subtitle">Where each product belongs. The current step's places blink.</div>
+        </div>
+        <span id="plan-stats-pill" style="font-size:11px; font-family:'JetBrains Mono',monospace; color:var(--accent-blue);"></span>
+      </div>
+      <div id="plan-rack-container" class="shelf-rack-scroll">
+        <!-- Rendered dynamically by renderPlanPanel() -->
+      </div>
+    </section>
+
+    <!-- =======================================================================
          ACTION LISTS: the backend order and the order the AI suggests, beside the realogram
          ======================================================================= -->
-    <section id="action-column" class="panel-card col-actions" aria-label="Action lists" hidden>
+    <section id="action-column" class="panel-card col-actions" aria-label="Action lists">
       <div class="panel-card-header">
         <div>
           <div class="panel-title"><span>📋</span> Action list</div>
@@ -3180,7 +3224,7 @@
       state.blockedSummary = data.blocked_summary || {};
       state.planFlags = data.plan_flags || null;
       state.bayPhotos = data.bay_photos || {};
-      state.realogramView = Object.keys(state.bayPhotos).length ? "synth" : "grid";
+      state.realogramView = Object.keys(state.bayPhotos).length ? "photo" : "grid";
       stopPlay();
       attachProductImages();
       countStepsLeftHere(state.steps);
@@ -4197,8 +4241,13 @@
       if (!box || !column) return;
       const steps = state.steps || [];
       const have = state.backendMode && steps.length > 0;
-      column.hidden = !have;
-      if (!have) return;
+      // The column stays on screen; before a task is loaded it says what to do.
+      column.hidden = false;
+      if (!have) {
+        // No task loaded yet: the list stays empty.
+        box.innerHTML = "";
+        return;
+      }
       const ai = window.shelfAi || {};
       const phoneIsAi = ai.phonePlan === "ai";
       const tab = state.actionListTab || (phoneIsAi ? "ai" : "backend");
@@ -5731,7 +5780,60 @@
         </div>`;
     }
 
+    // The planogram panel: the planned product at each place of the bay the step is in.
+    // The FROM and TO places of the current step carry the blink classes, as the bounding boxes do on the realogram.
+    function renderPlanPanel() {
+      const box = document.getElementById("plan-rack-container");
+      const pill = document.getElementById("plan-stats-pill");
+      if (!box) return;
+      const plan = state.planogram || {};
+      const steps = state.steps || [];
+      const step = state.stepIndex < steps.length ? steps[state.stepIndex] : null;
+      const slotOf = (id) => (state.slots || []).find((x) => x.id === id);
+      const fromS = step ? slotOf(step.slotId) : null;
+      const toS = step ? slotOf(step.toSlotId || step.slotId) : null;
+      const move = step && step.move;
+      const stepBay = step ? String((((move && (move.from || move.to)) || {}).bay) || step.bay || (fromS && fromS.bay) || "") : "";
+      const allBays = [...new Set((state.slots || []).map((s) => String(s.bay)))];
+      const filter = state.activeBayFilter;
+      const bayList = stepBay
+        ? [stepBay]
+        : (filter && !["ALL", "STEP"].includes(filter) ? [String(filter)] : allBays.slice(0, 1));
+      const fromKey = fromS ? placeKeyOf(fromS) : null;
+      const toKey = toS ? placeKeyOf(toS) : null;
+      box.innerHTML = bayList.map((bay) => {
+        const shelves = new Map();
+        const addPlace = (shelf, order) => {
+          const k = Number(shelf);
+          if (!shelves.has(k)) shelves.set(k, new Set());
+          shelves.get(k).add(Number(order));
+        };
+        (state.slots || []).filter((s) => String(s.bay) === bay).forEach((s) => addPlace(s.shelf, s.position));
+        Object.keys(plan).forEach((key) => {
+          const [b, shelf, order] = key.split("|");
+          if (b === bay) addPlace(shelf, order);
+        });
+        const rows = [...shelves.keys()].sort((a, b) => b - a).map((shelf) => {
+          const cells = [...shelves.get(shelf)].sort((a, b) => a - b).map((order) => {
+            const key = `${bay}|${shelf}|${order}`;
+            const want = plan[key];
+            const wantUpc = want ? normUpc(want.upc) : "";
+            const crop = wantUpc ? cropForUpc(wantUpc) : null;
+            const inner = !wantUpc ? ""
+              : (crop ? cropImageHtml(crop, 0.75, false) : `<span class="plan-name">${escapeText(want.name || want.upc)}</span>`);
+            const cls = ["plan-tile", wantUpc ? "" : "empty-place", key === fromKey ? "from" : "", key === toKey ? "to" : ""].filter(Boolean).join(" ");
+            const tip = `Bay ${bay} · Shelf ${shelf} · Position ${order}\n${wantUpc ? `${want.name || ""} · UPC ${want.upc}` : "Nothing is planned here"}`;
+            return `<div class="${cls}" title="${escapeText(tip)}">${inner}<i class="plan-pos">${order}</i></div>`;
+          }).join("");
+          return `<div class="plan-shelf"><span class="plan-shelf-label">S${shelf}</span>${cells}</div>`;
+        }).join("");
+        return `<div class="plan-bay"><div class="plan-bay-title">Bay ${escapeText(bay)} · planned</div>${rows || '<div class="bay-photo-missing">No planogram for this bay.</div>'}</div>`;
+      }).join("");
+      if (pill) pill.textContent = `${bayList.length} bay${bayList.length === 1 ? "" : "s"}`;
+    }
+
     function renderShelfRack() {
+      renderPlanPanel();
       // 1. Active Step Highlight Slots & Blocker Space Detection
       const activeStep = state.stepIndex < state.steps.length ? state.steps[state.stepIndex] : null;
       const sourceSlots = new Set();
@@ -7094,7 +7196,6 @@
 
     // Event Listeners
     document.getElementById("advanced-panel").addEventListener("toggle", renderPlanogramExplain);
-    document.getElementById("btn-next").addEventListener("click", nextStep);
     document.getElementById("btn-undo").addEventListener("click", backStep);
     document.getElementById("btn-reset-mobile").addEventListener("click", () => {
       state.stepIndex = 0;

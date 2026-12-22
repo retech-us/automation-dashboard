@@ -247,14 +247,32 @@ class PlanogramCheckPageTests(unittest.TestCase):
         self.assertIn('class="cmp-img oos-img"', PAGE)
         self.assertIn(".synth-tile .ghost-name", PAGE)
 
-    def test_the_action_list_is_a_drawer_with_a_floating_button_and_shows_done_now_and_left(self):
-        self.assertIn('id="action-fab"', PAGE)
-        self.assertIn(".act-list { position: fixed;", PAGE)
-        self.assertIn("state.actionListOpen", PAGE)
-        self.assertIn('<div id="action-list" class="act-list" hidden', PAGE)
+    def test_the_action_list_sits_beside_the_realogram_with_a_backend_and_an_ai_order(self):
+        self.assertNotIn('id="action-fab"', PAGE)
+        self.assertNotIn(".act-list { position: fixed;", PAGE)
+        self.assertIn('<section id="action-column" class="panel-card col-actions"', PAGE)
+        self.assertIn('grid-template-areas: "mobile map plan actions";', PAGE)
+        # The order is realogram, then planogram, then the action list; the column is always shown.
+        self.assertLess(PAGE.index('aria-label="Visual Planogram Map"'), PAGE.index('aria-label="Planogram"'))
+        self.assertLess(PAGE.index('aria-label="Planogram"'), PAGE.index('id="action-column"'))
+        self.assertNotIn('id="action-column" class="panel-card col-actions" aria-label="Action lists" hidden', PAGE)
+        self.assertIn('<div id="action-list" class="act-list"', PAGE)
         self.assertIn("function renderActionList(forceScroll)", PAGE)
         self.assertIn("renderActionList();", PAGE)
-        for word in ('"done" : (i === cur ? "now" : "left")', "actionListJump(${i})", "setActionListFilter('${key}')"):
+        for word in (
+            '"done" : (i === cur ? "now" : "left")', "actionListJump(${i})", "setActionListFilter('${key}')",
+            "setActionListTab('${key}')", '"Server planner (v2)"', '"AI planner"', "actionListSwitch(",
+            "No language model decides it",
+        ):
+            self.assertIn(word, PAGE)
+
+    def test_the_action_list_marks_where_the_ai_order_differs_and_says_why(self):
+        for word in (
+            "step_notes", "ai.noteByAi", "ai.markByBase", "toggleActionListOption('${key}')", "Only steps that differ",
+            "Explain every step", "Why here:", "act-row ${status}${differs ? \" differs\" : \"\"}", ".act-row.differs {",
+            "→ AI step ${to}${word}", "The AI action list, step by step", "Accuracy: does the shelf end up the same?",
+            '["shelf_changes", "Bends"]', '["lateral", "Walk"]',
+        ):
             self.assertIn(word, PAGE)
 
     def test_the_whole_task_total_appears_only_after_the_last_step(self):
@@ -277,7 +295,7 @@ class SimplerScreenTests(unittest.TestCase):
         main = PAGE[PAGE.index('<main id="main-dashboard-grid"'):PAGE.index("</main>")]
         self.assertIn('id="compliance-card"', main)
         self.assertNotIn("rule-flags-body", main)
-        self.assertIn('grid-template-areas: "mobile map";', PAGE)
+        self.assertIn('grid-template-areas: "mobile map plan actions";', PAGE)
         self.assertNotIn('"mobile map flags"', PAGE)
 
     def test_everything_else_sits_behind_one_closed_more_details_link(self):
