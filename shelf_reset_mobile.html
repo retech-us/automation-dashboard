@@ -1920,9 +1920,9 @@
     .workspace > .dashboard-grid {
       display: grid;
       height: clamp(480px, calc(100vh - 290px), 900px);
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(280px, 300px);
+      grid-template-columns: minmax(260px, 300px) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
       grid-template-rows: minmax(0, 1fr);
-      grid-template-areas: "map plan plan2 actions";
+      grid-template-areas: "actions map plan plan2";
       align-items: stretch;
       gap: 20px;
     }
@@ -2107,6 +2107,34 @@
     .act-row.now .ic { color: #38bdf8; }
     .act-row.left .ic { color: #64748b; }
     .act-row .flag { color: #fca5a5; font-size: 10px; white-space: nowrap; }
+    /* One clean line per action: the place in bold, what and which product below it. */
+    .act-row { color: #94a3b8; padding: 6px 8px; align-items: center; }
+    .act-row .route { display: block; font-weight: 600; font-size: 11px; color: inherit; }
+    .act-row small { color: inherit; opacity: 0.85; }
+    .act-row.done { color: #64748b; opacity: 0.55; }
+    .act-row.left { color: #94a3b8; opacity: 0.8; }
+    .act-row.now { color: #f8fafc; font-weight: 800; background: rgba(14, 165, 233, 0.22); border-left-color: #0ea5e9; opacity: 1; animation: now-blink 1s ease-in-out infinite; }
+    .act-row.now .route { font-size: 12px; }
+    .act-row.now .ic { color: #38bdf8; }
+    @keyframes now-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+    @media (prefers-reduced-motion: reduce) { .act-row.now { animation: none; } }
+    .act-tabs, .act-note, .act-diff-tools, .act-diff-summary { display: none; }
+    [data-theme="light"] .act-row { color: #475569; }
+    [data-theme="light"] .act-row .route { color: #0f172a; }
+    [data-theme="light"] .act-row.done { color: #94a3b8; }
+    [data-theme="light"] .act-row.left .route { color: #64748b; }
+    [data-theme="light"] .act-row.now { color: #0c4a6e; background: rgba(14, 165, 233, 0.16); }
+    [data-theme="light"] .act-row.now .route { color: #0c4a6e; }
+    [data-theme="light"] .act-row.now .ic { color: #0284c7; }
+    .pv-num { color: #f8fafc; }
+    [data-theme="light"] .pv-num { color: #0f172a; }
+    [data-theme="light"] .act-list { background: #ffffff; border-color: #cbd5e1; }
+    [data-theme="light"] .act-head { color: #0f172a; border-bottom-color: #e2e8f0; }
+    [data-theme="light"] .act-chip { color: #334155; border-color: #94a3b8; }
+    [data-theme="light"] .act-chip.on { background: #0284c7; color: #ffffff; border-color: #0284c7; }
+    [data-theme="light"] .identify-entry input { background: #ffffff; color: #0f172a; border-color: #94a3b8; }
+    [data-theme="light"] .identify-entry input::placeholder { color: #64748b; }
+    #action-column .loc-routing-box, #action-column .mobile-clearance-strip, #action-column .route-arrow-connector { display: none; }
     .synth-tile.diff-wrong::after, .synth-tile.diff-empty::after, .synth-tile.diff-unidentified::after, .synth-tile.diff-extra::after, .synth-tile.diff-right::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: 3px; box-sizing: border-box; }
     .synth-tile.diff-wrong::after { border: 2px solid #ef4444; box-shadow: 0 0 6px rgba(239, 68, 68, 0.9); }
     .synth-tile.diff-empty::after { border: 2px dashed #fb923c; box-shadow: 0 0 6px rgba(251, 146, 60, 0.7); }
@@ -2244,7 +2272,7 @@
         height: auto;
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
         grid-template-rows: auto;
-        grid-template-areas: "map map" "plan plan2" "actions actions";
+        grid-template-areas: "actions actions" "map map" "plan plan2";
       }
       .col-plan { overflow: visible; }
       .col-plan #plan-rack-container { max-height: 60vh; }
@@ -2257,7 +2285,7 @@
       .rule-flags-body { max-height: 60vh; }
     }
     @media (max-width: 760px) {
-      .workspace > .dashboard-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "map" "plan" "plan2" "actions"; }
+      .workspace > .dashboard-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "actions" "map" "plan" "plan2"; }
     }
 
     /* Custom Scrollbars */
@@ -2675,8 +2703,8 @@
               <div id="mobile-progress-fill" class="progress-fill"></div>
             </div>
             <div style="display:flex; justify-content:space-between; font-size:10.5px; color:var(--text-dim); margin-top:1px;">
-              <span>Progress: <strong id="mobile-pct-text" style="color:#ffffff;">0%</strong></span>
-              <span>Steps done: <strong id="mobile-touch-text" style="color:#ffffff;">0</strong></span>
+              <span>Progress: <strong id="mobile-pct-text" class="pv-num">0%</strong></span>
+              <span>Steps done: <strong id="mobile-touch-text" class="pv-num">0</strong></span>
             </div>
           </div>
       <div class="now-nav">
@@ -4288,124 +4316,63 @@
       return { rows: rows || [], playing: false, ready: Boolean(rows) };
     }
 
+    // The action list: one clean line per action, "Bay · Shelf · Pos" (and "→" where the product goes). The current
+    // action is bold and blinks; the others are grey. The AI planner is not shown in this list.
+    function clearSpot(spot) {
+      return spot ? `Bay ${spot.bay} · Shelf ${spot.shelf} · Pos ${spot.position}` : "";
+    }
+
+    function clearRoute(move) {
+      const off = { cart: "Cart", removed: "Removed", backroom: "Backroom" }[move.via];
+      const from = clearSpot(move.from) || (move.kind === "put_back" || move.kind === "restock" ? off : "");
+      const to = clearSpot(move.to) || (move.kind === "set_aside" || move.kind === "remove" ? off : "");
+      return from && to ? `${from} → ${to}` : (from || to);
+    }
+
     function renderActionList(forceScroll) {
       const box = document.getElementById("action-list");
       const column = document.getElementById("action-column");
       if (!box || !column) return;
       const steps = state.steps || [];
       const have = state.backendMode && steps.length > 0;
-      // The column stays on screen; before a task is loaded it says what to do.
       column.hidden = false;
       if (!have) {
-        // No task loaded yet: the list stays empty.
         box.innerHTML = "";
         return;
       }
-      const ai = window.shelfAi || {};
-      const phoneIsAi = ai.phonePlan === "ai";
-      const tab = state.actionListTab || (phoneIsAi ? "ai" : "backend");
+      const tab = "backend";
       const source = actionListSource(tab);
       const list = source.rows;
       const playing = source.playing;
       const cur = playing ? Math.min(state.stepIndex, steps.length) : -1;
       const filter = state.actionListFilter || "all";
-      const counts = new Map();
-      list.forEach((s, i) => {
-        const g = s.flow_label || s.sequence_label || "Actions";
-        const c = counts.get(g) || { done: 0, total: 0 };
-        c.total += 1;
-        if (playing && i < cur) c.done += 1;
-        counts.set(g, c);
-      });
-      const backendCount = ai.lists ? ai.lists.backend.length : (phoneIsAi ? null : steps.length);
-      const aiCount = ai.lists ? ai.lists.ai.length : (phoneIsAi ? steps.length : null);
-      const tabButton = (key, label, n) => `<button type="button" class="act-chip act-tab${tab === key ? " on" : ""}" onclick="setActionListTab('${key}')">${label}${n == null ? "" : ` (${n})`}</button>`;
       const chip = (key, label) => `<button type="button" class="act-chip${filter === key ? " on" : ""}" onclick="setActionListFilter('${key}')">${label}</button>`;
-      const engine = ai.engine || null;
-      let note;
-      if (tab === "ai") {
-        const fallback = ai.fallbackReasons && ai.fallbackReasons.length
-          ? `The AI order failed a rule check (${ai.fallbackReasons.join("; ")}), so it is the same as the backend order. `
-          : "";
-        const moved = ai.compare && ai.compare.planner ? ` Moved rows ahead of blocked places: ${ai.compare.planner.ai.changes} change(s).` : "";
-        note = `${fallback}${engine ? `Plan made by: ${engine.order_by}. No language model decides it.${moved}` : "Plan made by the AI planner from the raw list (v1), by the rule."}`;
-      } else {
-        const label = ai.compare && ai.compare.planner ? ai.compare.planner.backend.label : "";
-        note = label ? `Plan: ${label}.` : "The order the server gives the app today.";
-      }
-      note += playing
-        ? ""
-        : ` This is a preview. Click a step to play this order on the phone.`;
-      const notes = ai.notes || null;
-      const showWhy = Boolean(state.actionListWhy);
-      const changedOnly = Boolean(state.actionListChanged);
-      const diffChip = (key, label, on, title) => `<button type="button" class="act-chip${on ? " on" : ""}" title="${escapeText(title)}" onclick="toggleActionListOption('${key}')">${label}</button>`;
-      const summary = notes && notes.summary
-        ? `<div class="act-diff-summary"><b>${notes.counts.differing} of ${notes.counts.total}</b> AI steps differ from the backend order (${notes.counts.merged} merged, ${notes.counts.held} held, ${notes.counts.moved} moved). ${tab === "ai" ? "Marked with a bar on the left." : "Marked here with “→ AI step”."}</div>`
-        : "";
-      const diffTools = notes
-        ? `<div class="act-head act-diff-tools">${diffChip("changed", "Only steps that differ", changedOnly, "Hide the steps that are the same in both orders")}${tab === "ai" ? diffChip("why", "Explain every step", showWhy, "Show why each step sits where it does, also the ones that did not change") : ""}</div>`
-        : "";
-      const head = `<div class="act-tabs">${tabButton("backend", "Server planner (v2)", backendCount)}${tabButton("ai", "AI planner", aiCount)}</div>
-        <div class="act-note">${escapeText(note)}</div>${summary}${diffTools}
-        <div class="act-head">${playing
-          ? `<span class="act-count">${cur} done</span> · <span class="act-count left">${list.length - cur} left</span>${chip("all", "All")}${chip("done", "Done")}${chip("left", "Left")}`
-          : `<span class="act-count left">${list.length} steps</span>`}</div>`;
+      const head = `<div class="act-head">${playing
+        ? `<span class="act-count">${cur} done</span> · <span class="act-count left">${list.length - cur} left</span>${chip("all", "All")}${chip("done", "Done")}${chip("left", "Left")}`
+        : `<span class="act-count left">${list.length} steps</span>`}</div>`;
       if (!source.ready) {
-        box.innerHTML = `${head}<div class="act-body"><div class="act-row left"><span class="tx">${escapeText(ai.status === "failed" ? "The AI order could not be worked out for this task." : (ai.status === "off" ? "The AI order is compared with the latest app order. Choose a phone order above to see both lists." : "Working out the AI order…"))}</span></div></div>`;
+        box.innerHTML = `${head}<div class="act-body"><div class="act-row left"><span class="tx">The action list is not ready yet.</span></div></div>`;
         return;
       }
       const prev = box.querySelector(".act-body");
       const prevScroll = prev ? prev.scrollTop : 0;
-      let lastGroup = "";
       const rows = list.map((s, i) => {
         const status = !playing ? "preview" : (i < cur ? "done" : (i === cur ? "now" : "left"));
         if (filter === "done" && status !== "done") return "";
         if (filter === "left" && status === "done") return "";
         const stepNo = s.index || i + 1;
-        const note = notes ? (tab === "ai" ? (ai.noteByAi || {})[stepNo] : (ai.markByBase || {})[stepNo]) : null;
-        const differs = Boolean(note) && (tab === "ai" ? note.differs : note.change !== "same");
-        if (changedOnly && notes && !differs) return "";
-        const group = s.flow_label || s.sequence_label || "Actions";
-        let heading = "";
-        if (group !== lastGroup) {
-          const c = counts.get(group);
-          heading = `<div class="act-group"><span>${escapeText(group)}</span><span>${playing ? `${c.done}/${c.total}` : c.total}</span></div>`;
-          lastGroup = group;
-        }
-        const role = ACTION_WORDS[s.step_role] || String(s.step_role || s.type || "Action").replace(/_/g, " ");
         const move = s.move;
-        const route = move && Object.keys(move).length ? routeText(move) : "";
-        const name = s.item || s.productTitle || "Unidentified product";
+        const route = move && Object.keys(move).length
+          ? clearRoute(move)
+          : (s.fromLocation ? clearSpot(s.fromLocation) : clearSpot(s.toLocation));
+        const role = ACTION_WORDS[s.step_role] || String(s.step_role || s.type || "Action").replace(/_/g, " ");
+        const name = String(s.item || s.productTitle || "Unidentified product").replace(/\s*\(Action #[^)]*\)\s*$/, "");
         const facings = Number(s.facings) > 1 ? ` ×${s.facings}` : "";
-        const problem = status === "done" && move && (move.problems || []).length;
-        const flag = problem ? `<span class="flag" title="${escapeText((move.problems[0] || {}).text || "")}">⚠ not done as listed</span>`
-          : ((status === "left" || status === "preview") && isBlockedStep(s) ? `<span class="flag" title="The place is still taken when this step comes up">⛔ place taken</span>` : "");
-        const icon = status === "done" ? "✓" : (status === "now" ? "▶" : (status === "preview" ? "•" : "○"));
-        const tags = [];
-        if (tab === "ai") {
-          if (s.merged || s.collapsed_from) tags.push("⚡ set aside + put back as one move");
-          if (s.hold_in_hand) tags.push("✋ held in the hand");
-          if (note && note.change === "moved") tags.push("↕ moved");
-          if (note && note.change === "method") tags.push("⇄ done another way");
-          const was = ai.aiToBase && ai.aiToBase[stepNo];
-          if (was && was.length) tags.push(`${note && note.change === "same" ? "" : "was "}backend step ${was.join(" + ")}`);
-        } else {
-          const to = ai.baseToAi && ai.baseToAi[stepNo];
-          if (to != null) {
-            const word = note ? { moved: " (moved)", merged: " (merged)", held: " (held in the hand)", method: " (done another way)" }[note.change] || "" : "";
-            tags.push(`→ AI step ${to}${word}`);
-          }
-        }
-        const tagHtml = tags.length ? `<small class="act-tags${differs ? " diff" : ""}">${escapeText(tags.join(" · "))}</small>` : "";
-        const whyHtml = tab === "ai" && note && (differs || showWhy)
-          ? `<small class="act-why"><b>Why here:</b> ${escapeText(note.why)} <i>(${escapeText(note.walk)})</i></small>`
-          : "";
-        const click = playing ? `actionListJump(${i})` : `actionListSwitch('${tab === "ai" ? "ai" : "plan"}')`;
-        const title = playing ? `Go to step ${stepNo}` : "Play this order on the phone";
-        return `${heading}<div class="act-row ${status}${differs ? " differs" : ""}" onclick="${click}" title="${title}">
+        const icon = status === "done" ? "✓" : (status === "now" ? "▶" : "○");
+        const click = playing ? `actionListJump(${i})` : `actionListSwitch('plan')`;
+        return `<div class="act-row ${status}" onclick="${click}" title="Go to step ${stepNo}">
           <span class="n">${stepNo}</span><span class="ic">${icon}</span>
-          <span class="tx"><b>${escapeText(role)}</b> ${escapeText(name)}${facings}${route ? `<small>${escapeText(route)}</small>` : ""}${tagHtml}${whyHtml}</span>${flag}</div>`;
+          <span class="tx"><span class="route">${escapeText(route || "No place")}</span><small>${escapeText(role)} · ${escapeText(name)}${facings}</small></span></div>`;
       }).join("");
       box.innerHTML = `${head}<div class="act-body">${rows || `<div class="act-row left"><span class="tx">Nothing here.</span></div>`}</div>`;
       const body = box.querySelector(".act-body");

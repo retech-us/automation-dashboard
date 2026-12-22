@@ -254,30 +254,41 @@ class PlanogramCheckPageTests(unittest.TestCase):
         self.assertNotIn(".act-list { position: fixed;", PAGE)
         # The action list sits inside the phone screen and scrolls there.
         self.assertIn('<section id="action-column" class="panel-card col-actions"', PAGE)
-        self.assertIn('grid-template-areas: "map plan plan2 actions";', PAGE)
-        # The order is realogram, then the FROM planogram, then the TO planogram; the action list is in the phone.
+        self.assertIn('grid-template-areas: "actions map plan plan2";', PAGE)
+        # The action list is the top-left column (grid area), then the realogram, the FROM planogram and the TO planogram.
+        self.assertIn("grid-area: actions", PAGE)
         self.assertLess(PAGE.index('aria-label="Visual Planogram Map"'), PAGE.index('aria-label="Planogram"'))
         self.assertLess(PAGE.index('aria-label="Planogram"'), PAGE.index('aria-label="Planogram, bay of the TO place"'))
-        self.assertLess(PAGE.index('aria-label="Planogram, bay of the TO place"'), PAGE.index('id="action-column"'))
         self.assertNotIn('id="action-column" class="panel-card col-actions" aria-label="Action lists" hidden', PAGE)
         self.assertIn('<div id="action-list" class="act-list"', PAGE)
         self.assertIn("function renderActionList(forceScroll)", PAGE)
         self.assertIn("renderActionList();", PAGE)
         for word in (
             '"done" : (i === cur ? "now" : "left")', "actionListJump(${i})", "setActionListFilter('${key}')",
-            "setActionListTab('${key}')", '"Server planner (v2)"', '"AI planner"', "actionListSwitch(",
-            "No language model decides it",
+            "actionListSwitch(",
         ):
             self.assertIn(word, PAGE)
+        # The AI planner is not shown in the action list any more.
+        self.assertNotIn("setActionListTab('${key}')", PAGE)
+        self.assertNotIn('"AI planner"', PAGE)
 
-    def test_the_action_list_marks_where_the_ai_order_differs_and_says_why(self):
-        for word in (
-            "step_notes", "ai.noteByAi", "ai.markByBase", "toggleActionListOption('${key}')", "Only steps that differ",
-            "Explain every step", "Why here:", "act-row ${status}${differs ? \" differs\" : \"\"}", ".act-row.differs {",
-            "→ AI step ${to}${word}", "The AI action list, step by step", "Accuracy: does the shelf end up the same?",
-            '["shelf_changes", "Bends"]', '["lateral", "Walk"]',
-        ):
-            self.assertIn(word, PAGE)
+    def test_each_action_is_one_clean_line_and_the_current_one_blinks(self):
+        # One line per action: "Bay · Shelf · Pos → Bay · Shelf · Pos", built by clearRoute from the same move data as routeText.
+        self.assertIn("function clearSpot(spot)", PAGE)
+        self.assertIn("function clearRoute(move)", PAGE)
+        self.assertIn('return spot ? `Bay ${spot.bay} · Shelf ${spot.shelf} · Pos ${spot.position}` : "";', PAGE)
+        self.assertIn('<span class="route">${escapeText(route || "No place")}</span>', PAGE)
+        # The current action is bold, blinks, and the others are grey; reduced motion turns the blink off.
+        self.assertIn(".act-row.now { color: #f8fafc; font-weight: 800;", PAGE)
+        self.assertIn("animation: now-blink 1s ease-in-out infinite;", PAGE)
+        self.assertIn("@media (prefers-reduced-motion: reduce) { .act-row.now { animation: none; } }", PAGE)
+        self.assertIn(".act-row.done { color: #64748b; opacity: 0.55; }", PAGE)
+        # Light theme keeps the text readable.
+        self.assertIn('[data-theme="light"] .act-row { color: #475569; }', PAGE)
+        self.assertIn('[data-theme="light"] .act-row.now { color: #0c4a6e;', PAGE)
+        # The AI diff tools and the "current position / expected position" boxes are not in the action list.
+        self.assertNotIn("Only steps that differ", PAGE[PAGE.index("function renderActionList"):PAGE.index("function renderActionList") + 6000])
+        self.assertIn("#action-column .loc-routing-box", PAGE)
 
     def test_the_whole_task_total_appears_only_after_the_last_step(self):
         self.assertIn("if (finished) {", PAGE)
@@ -300,7 +311,7 @@ class SimplerScreenTests(unittest.TestCase):
         self.assertNotIn('id="compliance-card"', main)
         self.assertIn('id="compliance-card"', PAGE[PAGE.index('<section id="step-panel"'):PAGE.index('<div class="workspace">')])
         self.assertNotIn("rule-flags-body", main)
-        self.assertIn('grid-template-areas: "map plan plan2 actions";', PAGE)
+        self.assertIn('grid-template-areas: "actions map plan plan2";', PAGE)
         self.assertNotIn('"mobile map flags"', PAGE)
 
     def test_everything_else_sits_behind_one_closed_more_details_link(self):
