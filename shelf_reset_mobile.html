@@ -1920,9 +1920,9 @@
     .workspace > .dashboard-grid {
       display: grid;
       height: clamp(560px, calc(100vh - 150px), 900px);
-      grid-template-columns: minmax(290px, 320px) minmax(0, 1fr) minmax(0, 1fr) minmax(260px, 300px);
+      grid-template-columns: minmax(290px, 320px) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
       grid-template-rows: minmax(0, 1fr);
-      grid-template-areas: "mobile map plan actions";
+      grid-template-areas: "mobile map plan plan2";
       align-items: stretch;
       gap: 20px;
     }
@@ -1961,9 +1961,19 @@
     .walk-bar { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; margin-bottom: 8px; border-radius: 8px; background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(148, 163, 184, 0.25); font-size: 11.5px; color: #e2e8f0; }
     .walk-bar[hidden], .walk-problem[hidden] { display: none; }
     /* One box under the step controls: the step line, the trays, the bay tabs and the planogram check. */
-    .step-panel { display: flex; flex-direction: column; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--bg-surface, #111a2e); border: 1px solid var(--border-subtle, #223252); }
+    .step-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--bg-surface, #111a2e); border: 1px solid var(--border-subtle, #223252); }
+    .step-panel-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+    .step-panel-current { min-width: 0; }
     .step-panel .walk-bar { margin-bottom: 0; }
     .step-panel .planogram-top-controls { margin-bottom: 0; }
+    @media (max-width: 1280px) { .step-panel { grid-template-columns: minmax(0, 1fr); } }
+    /* The action list lives inside the phone screen and scrolls there. */
+    .phone-content .phone-actions { grid-area: auto; position: static; display: flex; flex-direction: column; gap: 6px; min-height: 0; max-height: 470px; overflow: hidden; background: transparent; border: 0; padding: 0; box-shadow: none; }
+    .phone-content .phone-actions .act-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+    .phone-actions-title { font-size: 12px; font-weight: 800; color: #e2e8f0; display: flex; gap: 6px; align-items: baseline; }
+    .phone-actions-title span { font-size: 10px; font-weight: 500; color: var(--text-dim, #94a3b8); }
+    .col-plan-to { grid-area: plan2; display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow: hidden; }
+    .col-plan-to #plan-rack-container-to { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 4px; }
     .walk-status { font-weight: 700; line-height: 1.35; }
     .walk-status .walk-kind { display: inline-block; padding: 1px 7px; border-radius: 999px; background: #1e3a8a; color: #bfdbfe; font-size: 10.5px; margin: 0 4px; }
     .walk-status .walk-route { font-family: 'JetBrains Mono', monospace; color: #93c5fd; }
@@ -2217,7 +2227,7 @@
         height: auto;
         grid-template-columns: minmax(290px, 320px) minmax(0, 1fr) minmax(0, 1fr);
         grid-template-rows: auto;
-        grid-template-areas: "mobile map plan" "mobile actions actions";
+        grid-template-areas: "mobile map map" "mobile plan plan2";
       }
       .col-plan { overflow: visible; }
       .col-plan #plan-rack-container { max-height: 60vh; }
@@ -2230,7 +2240,7 @@
       .rule-flags-body { max-height: 60vh; }
     }
     @media (max-width: 760px) {
-      .workspace > .dashboard-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "mobile" "map" "plan" "actions"; }
+      .workspace > .dashboard-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "mobile" "map" "plan" "plan2"; }
     }
 
     /* Custom Scrollbars */
@@ -2261,7 +2271,7 @@
     /* A frame as tall as its content has no fixed viewport, so nothing here may size itself by vh. */
     html.embedded { --vh-unit: 8px; }
     html.embedded .workspace > .dashboard-grid { height: auto; grid-template-rows: 640px; }
-    html.embedded .col-planogram, html.embedded .col-plan { overflow: hidden; }
+    html.embedded .col-planogram, html.embedded .col-plan, html.embedded .col-plan-to { overflow: hidden; }
     html.embedded .col-planogram #shelf-rack-container { max-height: none; }
     html.embedded .col-actions { overflow: visible; }
     html.embedded .col-actions .act-body { max-height: 720px; }
@@ -2405,6 +2415,7 @@
   <!-- Step line, the three trays, the bay tabs and the planogram check: one box under the step controls,
        outside the realogram box -->
   <section id="step-panel" class="step-panel" aria-label="Step, trays and bay">
+    <div class="step-panel-main">
       <!-- Walk the reset: the step about to be played, the controls, and what is off the shelf right now -->
       <div id="walk-bar" class="walk-bar" hidden>
         <div id="walk-status" class="walk-status"></div>
@@ -2431,53 +2442,8 @@
 
       <!-- Planogram check: per bay and for the whole task, after the bay's actions are played -->
       <div id="compliance-card" class="compliance-card" hidden></div>
-  </section>
-
-  <!-- One screen: phone | current action + action list | shelf map + where blocked -->
-  <div class="workspace">
-  <main id="main-dashboard-grid" class="dashboard-grid">
-
-    <!-- =======================================================================
-         CARD 1: MOBILE ASSOCIATE VIEW (SMARTPHONE SIMULATOR)
-         ======================================================================= -->
-    <section class="panel-card col-mobile" aria-label="Mobile Associate Experience">
-      <div class="panel-card-header">
-        <div>
-          <div class="panel-title">
-            <span>📱</span> Mobile Simulator
-          </div>
-          <div id="sim-order-caption" class="panel-subtitle">Actions as the phone shows them</div>
-        </div>
-        <span class="scanner-live-badge">● ONLINE</span>
-      </div>
-      <!-- Realistic Handheld Scanner Emulator Chassis -->
-      <div class="phone-frame">
-        <!-- Top Device Sensor Island (Barcode Scanner Bar & Camera) -->
-        <div class="device-notch-island" title="Zebra / Honeywell Barcode Scanner Bar">
-          <div class="speaker-slit"></div>
-          <div class="camera-lens"></div>
-          <div class="laser-status-dot" title="Laser Scanner Active"></div>
-        </div>
-
-        <!-- Phone Top Status Bar -->
-        <div class="phone-top-bar">
-          <span class="phone-time">09:41</span>
-          <span class="phone-scanner-pill"><span class="pulse-dot"></span> SCANNER READY</span>
-          <span class="phone-battery">5G 100%</span>
-        </div>
-
-        <div class="phone-content">
-
-          <!-- Persistent In-Hands Banner -->
-          <div id="holding-banner" class="holding-banner">
-            <div style="font-size:18px;">📦</div>
-            <div style="flex:1; min-width:0;">
-              <div id="holding-badge" class="holding-badge">Item In Hands</div>
-              <div id="holding-item-name" class="holding-item-name">Tomato Soup</div>
-            </div>
-            <div id="holding-when" style="font-size:9.5px; color:#fde68a;">Keep ready</div>
-          </div>
-
+    </div>
+    <div class="step-panel-current">
           <!-- Active Step Card -->
           <div id="action-card" class="step-main-card">
             <!-- Step Counter & Action Pill -->
@@ -2573,6 +2539,59 @@
               <span>Steps done: <strong id="mobile-touch-text" style="color:#ffffff;">0</strong></span>
             </div>
           </div>
+    </div>
+  </section>
+
+  <!-- One screen: phone | current action + action list | shelf map + where blocked -->
+  <div class="workspace">
+  <main id="main-dashboard-grid" class="dashboard-grid">
+
+    <!-- =======================================================================
+         CARD 1: MOBILE ASSOCIATE VIEW (SMARTPHONE SIMULATOR)
+         ======================================================================= -->
+    <section class="panel-card col-mobile" aria-label="Mobile Associate Experience">
+      <div class="panel-card-header">
+        <div>
+          <div class="panel-title">
+            <span>📱</span> Mobile Simulator
+          </div>
+          <div id="sim-order-caption" class="panel-subtitle">Actions as the phone shows them</div>
+        </div>
+        <span class="scanner-live-badge">● ONLINE</span>
+      </div>
+      <!-- Realistic Handheld Scanner Emulator Chassis -->
+      <div class="phone-frame">
+        <!-- Top Device Sensor Island (Barcode Scanner Bar & Camera) -->
+        <div class="device-notch-island" title="Zebra / Honeywell Barcode Scanner Bar">
+          <div class="speaker-slit"></div>
+          <div class="camera-lens"></div>
+          <div class="laser-status-dot" title="Laser Scanner Active"></div>
+        </div>
+
+        <!-- Phone Top Status Bar -->
+        <div class="phone-top-bar">
+          <span class="phone-time">09:41</span>
+          <span class="phone-scanner-pill"><span class="pulse-dot"></span> SCANNER READY</span>
+          <span class="phone-battery">5G 100%</span>
+        </div>
+
+        <div class="phone-content">
+
+          <!-- Persistent In-Hands Banner -->
+          <div id="holding-banner" class="holding-banner">
+            <div style="font-size:18px;">📦</div>
+            <div style="flex:1; min-width:0;">
+              <div id="holding-badge" class="holding-badge">Item In Hands</div>
+              <div id="holding-item-name" class="holding-item-name">Tomato Soup</div>
+            </div>
+            <div id="holding-when" style="font-size:9.5px; color:#fde68a;">Keep ready</div>
+          </div>
+
+          <!-- Action list inside the phone screen: scrolls inside the phone -->
+          <section id="action-column" class="panel-card col-actions phone-actions" aria-label="Action lists">
+            <div class="phone-actions-title">Action list <span>every step in order</span></div>
+            <div id="action-list" class="act-list" aria-label="Action list"></div>
+          </section>
 
           <!-- Completed State Screen -->
           <div id="completed-card" class="completed-state-view">
@@ -2633,7 +2652,7 @@
     <section class="panel-card col-plan" aria-label="Planogram">
       <div class="panel-card-header">
         <div>
-          <div class="panel-title"><span>📐</span> Planogram</div>
+          <div class="panel-title" id="plan-title-from"><span>📐</span> Planogram</div>
           <div class="panel-subtitle">Where each product belongs. The current step's places blink.</div>
         </div>
         <span id="plan-stats-pill" style="font-size:11px; font-family:'JetBrains Mono',monospace; color:var(--accent-blue);"></span>
@@ -2643,17 +2662,16 @@
       </div>
     </section>
 
-    <!-- =======================================================================
-         ACTION LISTS: the backend order and the order the AI suggests, beside the realogram
-         ======================================================================= -->
-    <section id="action-column" class="panel-card col-actions" aria-label="Action lists">
+    <!-- The bay the step moves the product to (or, for a cart step, the bay it belongs in) -->
+    <section class="panel-card col-plan-to" aria-label="Planogram, bay of the TO place">
       <div class="panel-card-header">
         <div>
-          <div class="panel-title"><span>📋</span> Action list</div>
-          <div class="panel-subtitle">Every step in order. Switch between the backend order and the AI suggested order.</div>
+          <div class="panel-title" id="plan-title-to"><span>📐</span> Planogram</div>
+          <div class="panel-subtitle">The TO place of the current step blinks here.</div>
         </div>
+        <span id="plan-stats-pill-to" style="font-size:11px; font-family:'JetBrains Mono',monospace; color:var(--accent-blue);"></span>
       </div>
-      <div id="action-list" class="act-list" aria-label="Action list"></div>
+      <div id="plan-rack-container-to" class="shelf-rack-scroll"></div>
     </section>
 
     <!-- =======================================================================
@@ -5390,6 +5408,15 @@
     // Render Planogram Shelf Rack (Card 2)
     // The bay or bays the step on screen works in: where it picks up and where it puts down.
     // After the last step, the last step's bays stay on screen.
+    // The bay the step's product is in now (FROM). The realogram shows only this bay; the TO bay is on the planogram.
+    function realogramStepBays() {
+      if (!state.steps.length) return [];
+      const step = state.steps[Math.min(state.stepIndex, state.steps.length - 1)];
+      const fromS = step.slotId ? (state.slots || []).find((x) => x.id === step.slotId) : null;
+      const bay = (step.fromLocation && step.fromLocation.bay) || (fromS && fromS.bay);
+      return bay != null && bay !== "" ? [normalizeBay(bay)] : [];
+    }
+
     function activeStepBays() {
       if (!state.steps.length) return [];
       const step = state.steps[Math.min(state.stepIndex, state.steps.length - 1)];
@@ -5798,7 +5825,7 @@
         return a.localeCompare(b);
       });
       const following = state.backendMode && state.activeBayFilter === "STEP";
-      const stepBays = following ? activeStepBays() : [];
+      const stepBays = following ? realogramStepBays() : [];
       if (stepBays.length) return stepBays;
       return state.activeBayFilter === "ALL" || state.activeBayFilter === "STEP" ? all : [state.activeBayFilter];
     }
@@ -5821,72 +5848,87 @@
       return null;
     }
 
-    // The planogram shows one bay: the bay of the step's TO place. A step with no TO place (a product going into the
-    // cart) shows the bay where that product belongs. Otherwise it shows the bay the product comes from.
-    function planogramBays() {
-      if (state.activeBayFilter !== "ALL" && state.activeBayFilter !== "STEP") return [state.activeBayFilter];
+    // The planogram shows two bays side by side: the bay the product is in now (FROM) and the bay it goes to (TO).
+    // A step with no TO place (a product going into the cart) shows the bay where that product belongs.
+    // A pinned bay tab shows that bay in both panels.
+    function planogramBayPair() {
+      if (state.activeBayFilter !== "ALL" && state.activeBayFilter !== "STEP") return [state.activeBayFilter, state.activeBayFilter];
       const steps = state.steps || [];
       const step = state.stepIndex < steps.length ? steps[state.stepIndex] : null;
-      if (!step) return realogramBays().slice(0, 1);
       const slots = state.slots || [];
-      const toS = step.toSlotId ? slots.find((x) => x.id === step.toSlotId) : null;
-      if (toS) return [normalizeBay(toS.bay || "1")];
-      const planned = plannedPlaceOf(step);
-      if (planned) return [normalizeBay(planned.split("|")[0])];
+      const firstBay = slots.length ? normalizeBay(slots[0].bay || "1") : "1";
+      if (!step) return [firstBay, firstBay];
       const fromS = step.slotId ? slots.find((x) => x.id === step.slotId) : null;
-      return fromS ? [normalizeBay(fromS.bay || "1")] : realogramBays().slice(0, 1);
+      const toS = step.toSlotId ? slots.find((x) => x.id === step.toSlotId) : null;
+      const fromBay = step.fromLocation && step.fromLocation.bay
+        ? normalizeBay(step.fromLocation.bay)
+        : (fromS ? normalizeBay(fromS.bay || "1") : firstBay);
+      let toBay = toS ? normalizeBay(toS.bay || "1") : (step.toLocation && step.toLocation.bay ? normalizeBay(step.toLocation.bay) : "");
+      if (!toBay) {
+        const planned = plannedPlaceOf(step);
+        if (planned) toBay = normalizeBay(planned.split("|")[0]);
+      }
+      return [fromBay, toBay || fromBay];
     }
 
-    // The planogram panel: the planned product at each place, for the bay planogramBays() gives.
-    // The place the current step moves the product to (TO) blinks here. The realogram blinks the product's current place (FROM).
-    function renderPlanPanel() {
-      const box = document.getElementById("plan-rack-container");
-      const pill = document.getElementById("plan-stats-pill");
-      if (!box) return;
+    // One bay of the planogram as HTML. The FROM place blinks on the FROM panel; the TO place (or the planned place
+    // of a cart step) blinks on the TO panel.
+    function planBayHtml(bay, ctx) {
       const plan = state.planogram || {};
+      const shelves = new Map();
+      const addPlace = (shelf, order) => {
+        const k = Number(shelf);
+        if (!shelves.has(k)) shelves.set(k, new Set());
+        shelves.get(k).add(Number(order));
+      };
+      (state.slots || []).filter((s) => normalizeBay(s.bay || "1") === bay).forEach((s) => addPlace(s.shelf, s.position));
+      Object.keys(plan).forEach((key) => {
+        const [b, shelf, order] = key.split("|");
+        if (normalizeBay(b) === bay) addPlace(shelf, order);
+      });
+      const rows = [...shelves.keys()].sort((a, b) => b - a).map((shelf) => {
+        const cells = [...shelves.get(shelf)].sort((a, b) => a - b).map((order) => {
+          const key = `${bay}|${shelf}|${order}`;
+          const want = plan[key];
+          const wantUpc = want ? normUpc(want.upc) : "";
+          const crop = wantUpc ? cropForUpc(wantUpc) : null;
+          const cropHtml = crop ? cropImageHtml(crop, 0.75, false) : "";
+          const photoUrl = want && want.image ? `<img class="plan-img" loading="lazy" alt="" src="${escapeText(want.image)}" onerror="this.remove()" />` : "";
+          // A place is planned when the planogram names a product for it, even if the backend gave no UPC for it.
+          const planned = Boolean(want && (wantUpc || want.name || want.image));
+          const inner = !planned ? ""
+            : (cropHtml || photoUrl || `<span class="plan-name">${escapeText(want.name || want.upc)}</span>`);
+          const cls = ["plan-tile", planned ? "" : "empty-place", key === ctx.fromKey ? "from" : "",
+            (key === ctx.toKey || key === ctx.plannedKey) ? "to" : ""].filter(Boolean).join(" ");
+          const tip = `Bay ${bay} · Shelf ${shelf} · Position ${order}\n${planned ? `${want.name || "Unnamed product"} · UPC ${want.upc || "not given by the backend"}` : "Nothing is planned here"}`;
+          return `<div class="${cls}" title="${escapeText(tip)}">${inner}<i class="plan-pos">${order}</i></div>`;
+        }).join("");
+        return `<div class="plan-shelf"><span class="plan-shelf-label">S${shelf}</span>${cells}</div>`;
+      }).join("");
+      return `<div class="plan-bay"><div class="plan-bay-title">Bay ${escapeText(bay)} · planned</div>${rows || '<div class="bay-photo-missing">No planogram for this bay.</div>'}</div>`;
+    }
+
+    // The planogram panels: the FROM bay on the left panel, the TO bay on the right panel.
+    function renderPlanPanel() {
       const steps = state.steps || [];
       const step = state.stepIndex < steps.length ? steps[state.stepIndex] : null;
       const slotOf = (id) => (state.slots || []).find((x) => x.id === id);
       const fromS = step && step.slotId ? slotOf(step.slotId) : null;
       const toS = step && step.toSlotId ? slotOf(step.toSlotId) : null;
-      const fromKey = fromS ? placeKeyOf(fromS) : null;
-      const toKey = toS ? placeKeyOf(toS) : null;
-      // A step with no TO place (product into the cart) blinks the place the product belongs in.
-      const plannedKey = toS || !step ? null : plannedPlaceOf(step);
-      const bayList = planogramBays();
-      box.innerHTML = bayList.map((bay) => {
-        const shelves = new Map();
-        const addPlace = (shelf, order) => {
-          const k = Number(shelf);
-          if (!shelves.has(k)) shelves.set(k, new Set());
-          shelves.get(k).add(Number(order));
-        };
-        (state.slots || []).filter((s) => normalizeBay(s.bay || "1") === bay).forEach((s) => addPlace(s.shelf, s.position));
-        Object.keys(plan).forEach((key) => {
-          const [b, shelf, order] = key.split("|");
-          if (normalizeBay(b) === bay) addPlace(shelf, order);
-        });
-        const rows = [...shelves.keys()].sort((a, b) => b - a).map((shelf) => {
-          const cells = [...shelves.get(shelf)].sort((a, b) => a - b).map((order) => {
-            const key = `${bay}|${shelf}|${order}`;
-            const want = plan[key];
-            const wantUpc = want ? normUpc(want.upc) : "";
-            const crop = wantUpc ? cropForUpc(wantUpc) : null;
-            const cropHtml = crop ? cropImageHtml(crop, 0.75, false) : "";
-            const photoUrl = want && want.image ? `<img class="plan-img" loading="lazy" alt="" src="${escapeText(want.image)}" onerror="this.remove()" />` : "";
-            // A place is planned when the planogram names a product for it, even if the backend gave no UPC for it.
-            const planned = Boolean(want && (wantUpc || want.name || want.image));
-            const inner = !planned ? ""
-              : (cropHtml || photoUrl || `<span class="plan-name">${escapeText(want.name || want.upc)}</span>`);
-            const cls = ["plan-tile", planned ? "" : "empty-place", key === fromKey ? "from" : "", (key === toKey || key === plannedKey) ? "to" : ""].filter(Boolean).join(" ");
-            const tip = `Bay ${bay} · Shelf ${shelf} · Position ${order}\n${planned ? `${want.name || "Unnamed product"} · UPC ${want.upc || "not given by the backend"}` : "Nothing is planned here"}`;
-            return `<div class="${cls}" title="${escapeText(tip)}">${inner}<i class="plan-pos">${order}</i></div>`;
-          }).join("");
-          return `<div class="plan-shelf"><span class="plan-shelf-label">S${shelf}</span>${cells}</div>`;
-        }).join("");
-        return `<div class="plan-bay"><div class="plan-bay-title">Bay ${escapeText(bay)} · planned</div>${rows || '<div class="bay-photo-missing">No planogram for this bay.</div>'}</div>`;
-      }).join("");
-      if (pill) pill.textContent = `${bayList.length} bay${bayList.length === 1 ? "" : "s"}`;
+      const ctx = {
+        fromKey: fromS ? placeKeyOf(fromS) : null,
+        toKey: toS ? placeKeyOf(toS) : null,
+        plannedKey: toS || !step ? null : plannedPlaceOf(step),
+      };
+      const [fromBay, toBay] = planogramBayPair();
+      const fromBox = document.getElementById("plan-rack-container");
+      const toBox = document.getElementById("plan-rack-container-to");
+      if (fromBox) fromBox.innerHTML = planBayHtml(fromBay, ctx);
+      if (toBox) toBox.innerHTML = planBayHtml(toBay, ctx);
+      const titleFrom = document.getElementById("plan-title-from");
+      const titleTo = document.getElementById("plan-title-to");
+      if (titleFrom) titleFrom.innerHTML = `<span>📐</span> Planogram · Bay ${escapeText(fromBay)}`;
+      if (titleTo) titleTo.innerHTML = `<span>📐</span> Planogram · Bay ${escapeText(toBay)}`;
     }
 
     function renderShelfRack() {
@@ -5975,7 +6017,7 @@
       // By default the realogram follows the step on screen and shows only that step's bay.
       // "All bays" or a single bay pins the view until "Follow step" is chosen again.
       const following = state.backendMode && state.activeBayFilter === "STEP";
-      const stepBays = following ? activeStepBays() : [];
+      const stepBays = following ? realogramStepBays() : [];
       const bayTab = (key, label, on, extra = "") =>
         `<button class="bay-btn ${on ? "active" : ""}" data-bay="${key}" ${extra}>${label}</button>`;
       bayContainer.innerHTML = `

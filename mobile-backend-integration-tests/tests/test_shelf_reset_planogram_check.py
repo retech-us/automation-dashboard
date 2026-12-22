@@ -252,12 +252,14 @@ class PlanogramCheckPageTests(unittest.TestCase):
     def test_the_action_list_sits_beside_the_realogram_with_a_backend_and_an_ai_order(self):
         self.assertNotIn('id="action-fab"', PAGE)
         self.assertNotIn(".act-list { position: fixed;", PAGE)
-        self.assertIn('<section id="action-column" class="panel-card col-actions"', PAGE)
-        self.assertIn('grid-template-areas: "mobile map plan actions";', PAGE)
-        # The order is realogram, then planogram, then the action list; the column is always shown.
+        # The action list sits inside the phone screen and scrolls there.
+        self.assertIn('<section id="action-column" class="panel-card col-actions phone-actions"', PAGE)
+        self.assertIn('grid-template-areas: "mobile map plan plan2";', PAGE)
+        # The order is realogram, then the FROM planogram, then the TO planogram; the action list is in the phone.
         self.assertLess(PAGE.index('aria-label="Visual Planogram Map"'), PAGE.index('aria-label="Planogram"'))
-        self.assertLess(PAGE.index('aria-label="Planogram"'), PAGE.index('id="action-column"'))
-        self.assertNotIn('id="action-column" class="panel-card col-actions" aria-label="Action lists" hidden', PAGE)
+        self.assertLess(PAGE.index('aria-label="Planogram"'), PAGE.index('aria-label="Planogram, bay of the TO place"'))
+        self.assertLess(PAGE.index('class="phone-frame"'), PAGE.index('id="action-column"'))
+        self.assertNotIn('id="action-column" class="panel-card col-actions phone-actions" aria-label="Action lists" hidden', PAGE)
         self.assertIn('<div id="action-list" class="act-list"', PAGE)
         self.assertIn("function renderActionList(forceScroll)", PAGE)
         self.assertIn("renderActionList();", PAGE)
@@ -298,7 +300,7 @@ class SimplerScreenTests(unittest.TestCase):
         self.assertNotIn('id="compliance-card"', main)
         self.assertIn('id="compliance-card"', PAGE[PAGE.index('<section id="step-panel"'):PAGE.index('<div class="workspace">')])
         self.assertNotIn("rule-flags-body", main)
-        self.assertIn('grid-template-areas: "mobile map plan actions";', PAGE)
+        self.assertIn('grid-template-areas: "mobile map plan plan2";', PAGE)
         self.assertNotIn('"mobile map flags"', PAGE)
 
     def test_everything_else_sits_behind_one_closed_more_details_link(self):
