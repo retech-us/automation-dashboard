@@ -155,10 +155,12 @@ class ShelfResponseTests(unittest.TestCase):
 
 
 class PlanogramCheckPageTests(unittest.TestCase):
-    def test_the_page_has_a_planogram_check_card_under_the_legend(self):
-        self.assertIn('id="compliance-card"', PAGE)
-        self.assertLess(PAGE.index('<div class="clean-legend">'), PAGE.index('id="compliance-card"'))
-        self.assertLess(PAGE.index('id="compliance-card"'), PAGE.index('id="shelf-rack-container"'))
+    def test_the_planogram_check_sits_in_the_step_box_above_the_realogram(self):
+        step_box = PAGE[PAGE.index('<section id="step-panel"'):PAGE.index('<div class="workspace">')]
+        self.assertIn('id="compliance-card"', step_box)
+        self.assertIn('class="planogram-top-controls"', step_box)
+        self.assertLess(PAGE.index('<section id="step-panel"'), PAGE.index('aria-label="Visual Planogram Map"'))
+        self.assertLess(PAGE.index('<div class="clean-legend">'), PAGE.index('id="shelf-rack-container"'))
 
     def test_the_page_reads_the_planogram_through_the_new_endpoint(self):
         self.assertIn("/api/runner/shelf_reset/planogram", PAGE)
@@ -293,7 +295,8 @@ class PlanogramCheckPageTests(unittest.TestCase):
 class SimplerScreenTests(unittest.TestCase):
     def test_the_main_screen_is_the_phone_and_the_realogram_with_the_planogram_check(self):
         main = PAGE[PAGE.index('<main id="main-dashboard-grid"'):PAGE.index("</main>")]
-        self.assertIn('id="compliance-card"', main)
+        self.assertNotIn('id="compliance-card"', main)
+        self.assertIn('id="compliance-card"', PAGE[PAGE.index('<section id="step-panel"'):PAGE.index('<div class="workspace">')])
         self.assertNotIn("rule-flags-body", main)
         self.assertIn('grid-template-areas: "mobile map plan actions";', PAGE)
         self.assertNotIn('"mobile map flags"', PAGE)

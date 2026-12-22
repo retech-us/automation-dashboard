@@ -1960,6 +1960,10 @@
     .move-arrow-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 6; }
     .walk-bar { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; margin-bottom: 8px; border-radius: 8px; background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(148, 163, 184, 0.25); font-size: 11.5px; color: #e2e8f0; }
     .walk-bar[hidden], .walk-problem[hidden] { display: none; }
+    /* One box under the step controls: the step line, the trays, the bay tabs and the planogram check. */
+    .step-panel { display: flex; flex-direction: column; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--bg-surface, #111a2e); border: 1px solid var(--border-subtle, #223252); }
+    .step-panel .walk-bar { margin-bottom: 0; }
+    .step-panel .planogram-top-controls { margin-bottom: 0; }
     .walk-status { font-weight: 700; line-height: 1.35; }
     .walk-status .walk-kind { display: inline-block; padding: 1px 7px; border-radius: 999px; background: #1e3a8a; color: #bfdbfe; font-size: 10.5px; margin: 0 4px; }
     .walk-status .walk-route { font-family: 'JetBrains Mono', monospace; color: #93c5fd; }
@@ -2398,6 +2402,37 @@
     </div>
   </header>
 
+  <!-- Step line, the three trays, the bay tabs and the planogram check: one box under the step controls,
+       outside the realogram box -->
+  <section id="step-panel" class="step-panel" aria-label="Step, trays and bay">
+      <!-- Walk the reset: the step about to be played, the controls, and what is off the shelf right now -->
+      <div id="walk-bar" class="walk-bar" hidden>
+        <div id="walk-status" class="walk-status"></div>
+        <div id="walk-problem" class="walk-problem" hidden></div>
+        <div class="walk-trays">
+          <div id="tray-cart" class="tray"><div class="tray-title">🛒 Cart</div><div id="tray-cart-items" class="tray-items"></div></div>
+          <div id="tray-removed" class="tray"><div class="tray-title">🗑 Removed</div><div id="tray-removed-items" class="tray-items"></div></div>
+          <div id="tray-backroom" class="tray"><div class="tray-title">📦 Backroom</div><div id="tray-backroom-items" class="tray-items"></div></div>
+        </div>
+      </div>
+
+      <!-- Controls: Bay Tabs & Search -->
+      <div class="planogram-top-controls">
+        <div id="bay-tabs-container" class="bay-tabs">
+          <button class="bay-btn active" data-bay="ALL">All bays</button>
+        </div>
+        <input id="planogram-search" type="text" class="clean-search" placeholder="Search product / UPC..." />
+        <div id="realogram-view-toggle" class="realogram-view-toggle" style="display:none;">
+          <button type="button" data-view="synth" onclick="setRealogramView('synth')">Synthetic</button>
+          <button type="button" data-view="photo" onclick="setRealogramView('photo')">Bay photo</button>
+          <button type="button" data-view="grid" onclick="setRealogramView('grid')">Grid</button>
+        </div>
+      </div>
+
+      <!-- Planogram check: per bay and for the whole task, after the bay's actions are played -->
+      <div id="compliance-card" class="compliance-card" hidden></div>
+  </section>
+
   <!-- One screen: phone | current action + action list | shelf map + where blocked -->
   <div class="workspace">
   <main id="main-dashboard-grid" class="dashboard-grid">
@@ -2574,30 +2609,6 @@
         </span>
       </div>
 
-      <!-- Walk the reset: the step about to be played, the controls, and what is off the shelf right now -->
-      <div id="walk-bar" class="walk-bar" hidden>
-        <div id="walk-status" class="walk-status"></div>
-        <div id="walk-problem" class="walk-problem" hidden></div>
-        <div class="walk-trays">
-          <div id="tray-cart" class="tray"><div class="tray-title">🛒 Cart</div><div id="tray-cart-items" class="tray-items"></div></div>
-          <div id="tray-removed" class="tray"><div class="tray-title">🗑 Removed</div><div id="tray-removed-items" class="tray-items"></div></div>
-          <div id="tray-backroom" class="tray"><div class="tray-title">📦 Backroom</div><div id="tray-backroom-items" class="tray-items"></div></div>
-        </div>
-      </div>
-
-      <!-- Controls: Bay Tabs & Search -->
-      <div class="planogram-top-controls">
-        <div id="bay-tabs-container" class="bay-tabs">
-          <button class="bay-btn active" data-bay="ALL">All bays</button>
-        </div>
-        <input id="planogram-search" type="text" class="clean-search" placeholder="Search product / UPC..." />
-        <div id="realogram-view-toggle" class="realogram-view-toggle" style="display:none;">
-          <button type="button" data-view="synth" onclick="setRealogramView('synth')">Synthetic</button>
-          <button type="button" data-view="photo" onclick="setRealogramView('photo')">Bay photo</button>
-          <button type="button" data-view="grid" onclick="setRealogramView('grid')">Grid</button>
-        </div>
-      </div>
-
       <!-- Clean Status Legend -->
       <div class="clean-legend">
         <span><strong class="leg-dot in-place"></strong> In-Place (Green)</span>
@@ -2608,9 +2619,6 @@
         <span><strong class="leg-dot blocked"></strong> Blocked</span>
         <span><strong class="leg-dot held"></strong> Held product goes back here</span>
       </div>
-
-      <!-- Planogram check: per bay and for the whole task, after the bay's actions are played -->
-      <div id="compliance-card" class="compliance-card" hidden></div>
 
       <!-- Scrollable Shelf Rack Layers (Shelf 7 down to Shelf 1) -->
       <div id="shelf-rack-container" class="shelf-rack-scroll">
@@ -5795,7 +5803,41 @@
       return state.activeBayFilter === "ALL" || state.activeBayFilter === "STEP" ? all : [state.activeBayFilter];
     }
 
-    // The planogram panel: the planned product at each place, for the same bays as the realogram.
+    // The planogram place where the step's product belongs: matched by UPC first, then by product name.
+    function plannedPlaceOf(step) {
+      const plan = state.planogram || {};
+      const fromS = step && step.slotId ? (state.slots || []).find((x) => x.id === step.slotId) : null;
+      const upc = normUpc((fromS && fromS.upc) || (step && step.upc) || "");
+      const name = String((fromS && fromS.current) || (step && (step.item || step.productTitle)) || "").trim().toLowerCase();
+      const keys = Object.keys(plan);
+      if (upc) {
+        const k = keys.find((key) => normUpc((plan[key] || {}).upc) === upc);
+        if (k) return k;
+      }
+      if (name) {
+        const k = keys.find((key) => String((plan[key] || {}).name || "").trim().toLowerCase() === name);
+        if (k) return k;
+      }
+      return null;
+    }
+
+    // The planogram shows one bay: the bay of the step's TO place. A step with no TO place (a product going into the
+    // cart) shows the bay where that product belongs. Otherwise it shows the bay the product comes from.
+    function planogramBays() {
+      if (state.activeBayFilter !== "ALL" && state.activeBayFilter !== "STEP") return [state.activeBayFilter];
+      const steps = state.steps || [];
+      const step = state.stepIndex < steps.length ? steps[state.stepIndex] : null;
+      if (!step) return realogramBays().slice(0, 1);
+      const slots = state.slots || [];
+      const toS = step.toSlotId ? slots.find((x) => x.id === step.toSlotId) : null;
+      if (toS) return [normalizeBay(toS.bay || "1")];
+      const planned = plannedPlaceOf(step);
+      if (planned) return [normalizeBay(planned.split("|")[0])];
+      const fromS = step.slotId ? slots.find((x) => x.id === step.slotId) : null;
+      return fromS ? [normalizeBay(fromS.bay || "1")] : realogramBays().slice(0, 1);
+    }
+
+    // The planogram panel: the planned product at each place, for the bay planogramBays() gives.
     // The place the current step moves the product to (TO) blinks here. The realogram blinks the product's current place (FROM).
     function renderPlanPanel() {
       const box = document.getElementById("plan-rack-container");
@@ -5809,7 +5851,9 @@
       const toS = step && step.toSlotId ? slotOf(step.toSlotId) : null;
       const fromKey = fromS ? placeKeyOf(fromS) : null;
       const toKey = toS ? placeKeyOf(toS) : null;
-      const bayList = realogramBays();
+      // A step with no TO place (product into the cart) blinks the place the product belongs in.
+      const plannedKey = toS || !step ? null : plannedPlaceOf(step);
+      const bayList = planogramBays();
       box.innerHTML = bayList.map((bay) => {
         const shelves = new Map();
         const addPlace = (shelf, order) => {
@@ -5830,10 +5874,12 @@
             const crop = wantUpc ? cropForUpc(wantUpc) : null;
             const cropHtml = crop ? cropImageHtml(crop, 0.75, false) : "";
             const photoUrl = want && want.image ? `<img class="plan-img" loading="lazy" alt="" src="${escapeText(want.image)}" onerror="this.remove()" />` : "";
-            const inner = !wantUpc ? ""
+            // A place is planned when the planogram names a product for it, even if the backend gave no UPC for it.
+            const planned = Boolean(want && (wantUpc || want.name || want.image));
+            const inner = !planned ? ""
               : (cropHtml || photoUrl || `<span class="plan-name">${escapeText(want.name || want.upc)}</span>`);
-            const cls = ["plan-tile", wantUpc ? "" : "empty-place", key === fromKey ? "from" : "", key === toKey ? "to" : ""].filter(Boolean).join(" ");
-            const tip = `Bay ${bay} · Shelf ${shelf} · Position ${order}\n${wantUpc ? `${want.name || ""} · UPC ${want.upc}` : "Nothing is planned here"}`;
+            const cls = ["plan-tile", planned ? "" : "empty-place", key === fromKey ? "from" : "", (key === toKey || key === plannedKey) ? "to" : ""].filter(Boolean).join(" ");
+            const tip = `Bay ${bay} · Shelf ${shelf} · Position ${order}\n${planned ? `${want.name || "Unnamed product"} · UPC ${want.upc || "not given by the backend"}` : "Nothing is planned here"}`;
             return `<div class="${cls}" title="${escapeText(tip)}">${inner}<i class="plan-pos">${order}</i></div>`;
           }).join("");
           return `<div class="plan-shelf"><span class="plan-shelf-label">S${shelf}</span>${cells}</div>`;

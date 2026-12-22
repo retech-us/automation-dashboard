@@ -1685,12 +1685,13 @@ class ShelfResetMobileContractTests(unittest.TestCase):
         page = (ROOT / "shelf_reset_mobile.html").read_text(encoding="utf-8")
         panel = page[page.index('aria-label="Visual Planogram Map"'):page.index('id="shelf-rack-container"')]
         header = page[page.index('<header class="top-header">'):page.index("</header>")]
-        # The step controls sit in the sticky top bar beside Reset; the status and trays stay with the realogram.
+        # The step controls sit in the sticky top bar beside Reset; the status and trays sit in the step box under it.
         for control in ('onclick="backStep()"', 'onclick="togglePlay()"', 'id="walk-speed"',
                         'onclick="nextStep()"', 'onclick="nextProblem()"'):
             self.assertIn(control, header)
+        step_box = page[page.index('<section id="step-panel"'):page.index('<div class="workspace">')]
         for part in ('id="walk-status"', 'id="walk-problem"', 'id="tray-cart"', 'id="tray-removed"', 'id="tray-backroom"'):
-            self.assertIn(part, panel)
+            self.assertIn(part, step_box)
         self.assertIn("renderWalkBar();\n      animateLastMove();", page)
         # The trays come from the server's move records of the steps already played.
         trays = page[page.index("function walkTrays("):page.index("function renderWalkBar(")]
