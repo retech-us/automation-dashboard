@@ -1919,13 +1919,14 @@
     .workspace { display: block; }
     .workspace > .dashboard-grid {
       display: grid;
-      height: clamp(560px, calc(100vh - 150px), 900px);
-      grid-template-columns: minmax(290px, 320px) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+      height: clamp(480px, calc(100vh - 290px), 900px);
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(280px, 300px);
       grid-template-rows: minmax(0, 1fr);
-      grid-template-areas: "mobile map plan plan2";
+      grid-template-areas: "map plan plan2 actions";
       align-items: stretch;
       gap: 20px;
     }
+    .col-mobile { display: none !important; }
     .col-mobile, .col-planogram, .col-flags { min-height: 0; }
     .col-mobile { position: static; overflow-y: auto; align-self: stretch; }
     .col-planogram { display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
@@ -1961,29 +1962,32 @@
     .walk-bar { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; margin-bottom: 8px; border-radius: 8px; background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(148, 163, 184, 0.25); font-size: 11.5px; color: #e2e8f0; }
     .walk-bar[hidden], .walk-problem[hidden] { display: none; }
     /* One box under the step controls: the step line, the trays, the bay tabs and the planogram check. */
-    .step-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--bg-surface, #111a2e); border: 1px solid var(--border-subtle, #223252); }
-    .step-panel-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-    .step-panel-current { min-width: 0; }
-    /* Compact step card inside the step box: the routing reads across, the product sits under it. */
-    .step-panel { padding: 8px 10px; gap: 10px; }
-    .step-panel-current .step-main-card { padding: 8px 10px; gap: 6px; }
-    .step-panel-current .step-top-row { margin-bottom: 0; }
-    .step-panel-current .action-command-box { padding: 5px 0; }
-    .step-panel-current .loc-routing-box { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px; align-items: center; }
-    .step-panel-current .route-arrow-connector { flex-direction: column; gap: 0; }
-    .step-panel-current .route-arrow-connector .arrow-line { display: none; }
-    .step-panel-current .mobile-clearance-strip { display: none; }
-    .step-panel-current .product-compact-box { padding: 6px 8px; }
-    .step-panel-current .progress-track { display: none; }
-    /* The step box keeps a fixed height; a long step card scrolls inside it. */
-    .step-panel-current { max-height: 280px; overflow-y: auto; }
+    .step-panel { display: block; margin: 0 0 8px; padding: 8px 10px; }
+    .step-panel-main { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 0.9fr); gap: 8px; align-items: start; min-width: 0; }
+    .step-panel-main .planogram-top-controls, .step-panel-main .compliance-card { min-width: 0; }
     .step-panel .walk-bar { margin-bottom: 0; }
     .step-panel .planogram-top-controls { margin-bottom: 0; }
-    /* The action list lives inside the phone screen and scrolls there. */
-    .phone-content .phone-actions { grid-area: auto; position: static; display: flex; flex-direction: column; gap: 6px; min-height: 0; max-height: 470px; overflow: hidden; background: transparent; border: 0; padding: 0; box-shadow: none; }
-    .phone-content .phone-actions .act-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-    .phone-actions-title { font-size: 12px; font-weight: 800; color: #e2e8f0; display: flex; gap: 6px; align-items: baseline; }
-    .phone-actions-title span { font-size: 10px; font-weight: 500; color: var(--text-dim, #94a3b8); }
+    #action-column { min-height: 0; overflow: hidden; }
+    #action-column #action-card { flex: 0 0 auto; max-height: 250px; overflow-y: auto; }
+    #action-column #holding-banner { flex: 0 0 auto; }
+    /* The current step card fits the column: the arrow row and the progress footer are left out here. */
+    #action-column .step-main-card { padding: 6px 8px; gap: 4px; }
+    #action-column .route-arrow-connector, #action-column .progress-track, #action-column .progress-track + div { display: none; }
+    #action-column #action-card { max-height: 300px; }
+    #action-column #action-card .action-command-box, #action-column #action-card .phase-row, #action-column #action-card .step-top-row { display: none; }
+    #action-column #action-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+    #action-column .completed-slot:empty { display: none; }
+    /* One screen: a tighter header, and the step box without its long notes. */
+    .top-header { padding: 6px 10px; gap: 6px; margin-bottom: 6px; }
+    .top-header .engine-badge, .top-header #brand-subtitle { display: none; }
+    .top-header .brand-logo { width: 30px; height: 30px; font-size: 16px; }
+    .top-header h1 { font-size: 15px; }
+    .step-panel .compliance-card .cc-note, .step-panel .compliance-card .cc-time { display: none; }
+    .step-panel .compliance-card { padding: 6px 8px; }
+    .now-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .now-nav button { padding: 8px 6px; font-size: 12px; font-weight: 700; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: #e2e8f0; cursor: pointer; }
+    .now-nav button:disabled { opacity: 0.4; cursor: default; }
+    .now-nav #walk-next { background: #2563eb; border-color: #2563eb; color: #fff; }
     .col-plan-to { grid-area: plan2; display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow: hidden; }
     .col-plan-to #plan-rack-container-to { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 4px; }
     .walk-status { font-weight: 700; line-height: 1.35; }
@@ -2238,9 +2242,9 @@
     @media (max-width: 1280px) {
       .workspace > .dashboard-grid {
         height: auto;
-        grid-template-columns: minmax(290px, 320px) minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
         grid-template-rows: auto;
-        grid-template-areas: "mobile map map" "mobile plan plan2";
+        grid-template-areas: "map map" "plan plan2" "actions actions";
       }
       .col-plan { overflow: visible; }
       .col-plan #plan-rack-container { max-height: 60vh; }
@@ -2253,7 +2257,7 @@
       .rule-flags-body { max-height: 60vh; }
     }
     @media (max-width: 760px) {
-      .workspace > .dashboard-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "mobile" "map" "plan" "plan2"; }
+      .workspace > .dashboard-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "map" "plan" "plan2" "actions"; }
     }
 
     /* Custom Scrollbars */
@@ -2409,14 +2413,12 @@
       <!-- Step controls: one row beside Reset, always on screen (the header sticks to the top) -->
       <div class="walk-controls step-controls">
         <button type="button" id="btn-undo" class="btn btn-secondary" disabled title="Undo previous step">↩ Undo</button>
-        <button type="button" id="walk-back" onclick="backStep()" title="Go back one step">◀ Back</button>
         <button type="button" id="walk-play" onclick="togglePlay()" title="Play the steps one after another; stops before a product goes to a place that is still taken">▶ Play</button>
         <select id="walk-speed" onchange="setPlaySpeed(this.value)" title="Play speed">
           <option value="1500">Slow</option>
           <option value="800" selected>Normal</option>
           <option value="300">Fast</option>
         </select>
-        <button type="button" id="walk-next" onclick="nextStep()" title="Play this step">Next ▶</button>
         <button type="button" id="walk-next-problem" onclick="nextProblem()" title="Jump to the next step with a problem">Next problem ⚠</button>
       </div>
       <button id="btn-theme-toggle" class="btn btn-secondary" onclick="toggleTheme()" style="padding:5px 10px; font-size:11.5px;">
@@ -2456,7 +2458,132 @@
       <!-- Planogram check: per bay and for the whole task, after the bay's actions are played -->
       <div id="compliance-card" class="compliance-card" hidden></div>
     </div>
-    <div class="step-panel-current">
+  </section>
+
+  <!-- One screen: phone | current action + action list | shelf map + where blocked -->
+  <div class="workspace">
+  <main id="main-dashboard-grid" class="dashboard-grid">
+
+    <!-- =======================================================================
+         CARD 1: MOBILE ASSOCIATE VIEW (SMARTPHONE SIMULATOR)
+         ======================================================================= -->
+    <section class="panel-card col-mobile" aria-label="Mobile Associate Experience">
+      <div class="panel-card-header">
+        <div>
+          <div class="panel-title">
+            <span>📱</span> Mobile Simulator
+          </div>
+          <div id="sim-order-caption" class="panel-subtitle">Actions as the phone shows them</div>
+        </div>
+        <span class="scanner-live-badge">● ONLINE</span>
+      </div>
+      <!-- Realistic Handheld Scanner Emulator Chassis -->
+      <div class="phone-frame">
+        <!-- Top Device Sensor Island (Barcode Scanner Bar & Camera) -->
+        <div class="device-notch-island" title="Zebra / Honeywell Barcode Scanner Bar">
+          <div class="speaker-slit"></div>
+          <div class="camera-lens"></div>
+          <div class="laser-status-dot" title="Laser Scanner Active"></div>
+        </div>
+
+        <!-- Phone Top Status Bar -->
+        <div class="phone-top-bar">
+          <span class="phone-time">09:41</span>
+          <span class="phone-scanner-pill"><span class="pulse-dot"></span> SCANNER READY</span>
+          <span class="phone-battery">5G 100%</span>
+        </div>
+
+        <div class="phone-content">
+
+        </div>
+
+        <!-- Phone Bottom Modern Home Bar Indicator -->
+        <div class="phone-home-indicator"></div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         CARD 2: VISUAL PLANOGRAM MAP (CLEAN SHELF RACK VIEW)
+         ======================================================================= -->
+    <section class="panel-card col-planogram" aria-label="Visual Planogram Map">
+      <div class="panel-card-header">
+        <div>
+          <div class="panel-title">
+            <span>🗺️</span> Realogram
+          </div>
+          <div class="panel-subtitle">The shelf after each step you play in the simulator</div>
+        </div>
+        <span id="planogram-stats-pill" style="font-size:11px; font-family:'JetBrains Mono',monospace; color:var(--accent-blue);">
+          200 Slots
+        </span>
+      </div>
+
+      <!-- Clean Status Legend -->
+      <div class="clean-legend">
+        <span><strong class="leg-dot in-place"></strong> In-Place (Green)</span>
+        <span><strong class="leg-dot displaced"></strong> Displaced (Yellow)</span>
+        <span><strong class="leg-dot empty"></strong> Vacant</span>
+        <span><strong class="leg-dot active-source"></strong> Pick From (Blue)</span>
+        <span><strong class="leg-dot active-target"></strong> Place To (Purple)</span>
+        <span><strong class="leg-dot blocked"></strong> Blocked</span>
+        <span><strong class="leg-dot held"></strong> Held product goes back here</span>
+      </div>
+
+      <!-- Scrollable Shelf Rack Layers (Shelf 7 down to Shelf 1) -->
+      <div id="shelf-rack-container" class="shelf-rack-scroll">
+        <!-- Rendered dynamically -->
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         CARD 2b: PLANOGRAM (the planned product at each place, for the bay on screen).
+         The FROM and TO places of the current step blink here and on the realogram.
+         ======================================================================= -->
+    <section class="panel-card col-plan" aria-label="Planogram">
+      <div class="panel-card-header">
+        <div>
+          <div class="panel-title" id="plan-title-from"><span>📐</span> Planogram</div>
+          <div class="panel-subtitle">Where each product belongs. The current step's places blink.</div>
+        </div>
+        <span id="plan-stats-pill" style="font-size:11px; font-family:'JetBrains Mono',monospace; color:var(--accent-blue);"></span>
+      </div>
+      <div id="plan-rack-container" class="shelf-rack-scroll">
+        <!-- Rendered dynamically by renderPlanPanel() -->
+      </div>
+    </section>
+
+    <!-- The bay the step moves the product to (or, for a cart step, the bay it belongs in) -->
+    <section class="panel-card col-plan-to" aria-label="Planogram, bay of the TO place">
+      <div class="panel-card-header">
+        <div>
+          <div class="panel-title" id="plan-title-to"><span>📐</span> Planogram</div>
+          <div class="panel-subtitle">The TO place of the current step blinks here.</div>
+        </div>
+        <span id="plan-stats-pill-to" style="font-size:11px; font-family:'JetBrains Mono',monospace; color:var(--accent-blue);"></span>
+      </div>
+      <div id="plan-rack-container-to" class="shelf-rack-scroll"></div>
+    </section>
+
+    <!-- =======================================================================
+         ACTION LIST: the current step (the UPC entry, set aside and done actions), Previous and Next action,
+         then the whole list. One column beside the three views.
+         ======================================================================= -->
+    <section id="action-column" class="panel-card col-actions" aria-label="Action list">
+      <div class="panel-card-header">
+        <div>
+          <div class="panel-title"><span>📋</span> Action list</div>
+          <div class="panel-subtitle">Every step in order. Switch between the backend order and the AI suggested order.</div>
+        </div>
+      </div>
+          <!-- Persistent In-Hands Banner -->
+          <div id="holding-banner" class="holding-banner">
+            <div style="font-size:18px;">📦</div>
+            <div style="flex:1; min-width:0;">
+              <div id="holding-badge" class="holding-badge">Item In Hands</div>
+              <div id="holding-item-name" class="holding-item-name">Tomato Soup</div>
+            </div>
+            <div id="holding-when" style="font-size:9.5px; color:#fde68a;">Keep ready</div>
+          </div>
           <!-- Active Step Card -->
           <div id="action-card" class="step-main-card">
             <!-- Step Counter & Action Pill -->
@@ -2552,60 +2679,11 @@
               <span>Steps done: <strong id="mobile-touch-text" style="color:#ffffff;">0</strong></span>
             </div>
           </div>
-    </div>
-  </section>
-
-  <!-- One screen: phone | current action + action list | shelf map + where blocked -->
-  <div class="workspace">
-  <main id="main-dashboard-grid" class="dashboard-grid">
-
-    <!-- =======================================================================
-         CARD 1: MOBILE ASSOCIATE VIEW (SMARTPHONE SIMULATOR)
-         ======================================================================= -->
-    <section class="panel-card col-mobile" aria-label="Mobile Associate Experience">
-      <div class="panel-card-header">
-        <div>
-          <div class="panel-title">
-            <span>📱</span> Mobile Simulator
-          </div>
-          <div id="sim-order-caption" class="panel-subtitle">Actions as the phone shows them</div>
-        </div>
-        <span class="scanner-live-badge">● ONLINE</span>
+      <div class="now-nav">
+        <button type="button" id="walk-back" onclick="backStep()" title="Go back one action">◀ Previous action</button>
+        <button type="button" id="walk-next" onclick="nextStep()" title="Play this action and go to the next">Next action ▶</button>
       </div>
-      <!-- Realistic Handheld Scanner Emulator Chassis -->
-      <div class="phone-frame">
-        <!-- Top Device Sensor Island (Barcode Scanner Bar & Camera) -->
-        <div class="device-notch-island" title="Zebra / Honeywell Barcode Scanner Bar">
-          <div class="speaker-slit"></div>
-          <div class="camera-lens"></div>
-          <div class="laser-status-dot" title="Laser Scanner Active"></div>
-        </div>
-
-        <!-- Phone Top Status Bar -->
-        <div class="phone-top-bar">
-          <span class="phone-time">09:41</span>
-          <span class="phone-scanner-pill"><span class="pulse-dot"></span> SCANNER READY</span>
-          <span class="phone-battery">5G 100%</span>
-        </div>
-
-        <div class="phone-content">
-
-          <!-- Persistent In-Hands Banner -->
-          <div id="holding-banner" class="holding-banner">
-            <div style="font-size:18px;">📦</div>
-            <div style="flex:1; min-width:0;">
-              <div id="holding-badge" class="holding-badge">Item In Hands</div>
-              <div id="holding-item-name" class="holding-item-name">Tomato Soup</div>
-            </div>
-            <div id="holding-when" style="font-size:9.5px; color:#fde68a;">Keep ready</div>
-          </div>
-
-          <!-- Action list inside the phone screen: scrolls inside the phone -->
-          <section id="action-column" class="panel-card col-actions phone-actions" aria-label="Action lists">
-            <div class="phone-actions-title">Action list <span>every step in order</span></div>
-            <div id="action-list" class="act-list" aria-label="Action list"></div>
-          </section>
-
+      <div class="completed-slot">
           <!-- Completed State Screen -->
           <div id="completed-card" class="completed-state-view">
             <div style="font-size:38px;">🏆</div>
@@ -2617,74 +2695,8 @@
               <span>🔄</span> Run Again
             </button>
           </div>
-
-        </div>
-
-        <!-- Phone Bottom Modern Home Bar Indicator -->
-        <div class="phone-home-indicator"></div>
       </div>
-    </section>
-
-    <!-- =======================================================================
-         CARD 2: VISUAL PLANOGRAM MAP (CLEAN SHELF RACK VIEW)
-         ======================================================================= -->
-    <section class="panel-card col-planogram" aria-label="Visual Planogram Map">
-      <div class="panel-card-header">
-        <div>
-          <div class="panel-title">
-            <span>🗺️</span> Realogram
-          </div>
-          <div class="panel-subtitle">The shelf after each step you play in the simulator</div>
-        </div>
-        <span id="planogram-stats-pill" style="font-size:11px; font-family:'JetBrains Mono',monospace; color:var(--accent-blue);">
-          200 Slots
-        </span>
-      </div>
-
-      <!-- Clean Status Legend -->
-      <div class="clean-legend">
-        <span><strong class="leg-dot in-place"></strong> In-Place (Green)</span>
-        <span><strong class="leg-dot displaced"></strong> Displaced (Yellow)</span>
-        <span><strong class="leg-dot empty"></strong> Vacant</span>
-        <span><strong class="leg-dot active-source"></strong> Pick From (Blue)</span>
-        <span><strong class="leg-dot active-target"></strong> Place To (Purple)</span>
-        <span><strong class="leg-dot blocked"></strong> Blocked</span>
-        <span><strong class="leg-dot held"></strong> Held product goes back here</span>
-      </div>
-
-      <!-- Scrollable Shelf Rack Layers (Shelf 7 down to Shelf 1) -->
-      <div id="shelf-rack-container" class="shelf-rack-scroll">
-        <!-- Rendered dynamically -->
-      </div>
-    </section>
-
-    <!-- =======================================================================
-         CARD 2b: PLANOGRAM (the planned product at each place, for the bay on screen).
-         The FROM and TO places of the current step blink here and on the realogram.
-         ======================================================================= -->
-    <section class="panel-card col-plan" aria-label="Planogram">
-      <div class="panel-card-header">
-        <div>
-          <div class="panel-title" id="plan-title-from"><span>📐</span> Planogram</div>
-          <div class="panel-subtitle">Where each product belongs. The current step's places blink.</div>
-        </div>
-        <span id="plan-stats-pill" style="font-size:11px; font-family:'JetBrains Mono',monospace; color:var(--accent-blue);"></span>
-      </div>
-      <div id="plan-rack-container" class="shelf-rack-scroll">
-        <!-- Rendered dynamically by renderPlanPanel() -->
-      </div>
-    </section>
-
-    <!-- The bay the step moves the product to (or, for a cart step, the bay it belongs in) -->
-    <section class="panel-card col-plan-to" aria-label="Planogram, bay of the TO place">
-      <div class="panel-card-header">
-        <div>
-          <div class="panel-title" id="plan-title-to"><span>📐</span> Planogram</div>
-          <div class="panel-subtitle">The TO place of the current step blinks here.</div>
-        </div>
-        <span id="plan-stats-pill-to" style="font-size:11px; font-family:'JetBrains Mono',monospace; color:var(--accent-blue);"></span>
-      </div>
-      <div id="plan-rack-container-to" class="shelf-rack-scroll"></div>
+      <div id="action-list" class="act-list" aria-label="Action list"></div>
     </section>
 
     <!-- =======================================================================
