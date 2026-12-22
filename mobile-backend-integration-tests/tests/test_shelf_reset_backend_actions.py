@@ -1618,7 +1618,7 @@ class ShelfResetMobileContractTests(unittest.TestCase):
 
     def test_synthetic_realogram_builds_the_shelf_from_product_images_and_moves_them(self):
         page = (ROOT / "shelf_reset_mobile.html").read_text(encoding="utf-8")
-        self.assertIn('state.realogramView = Object.keys(state.bayPhotos).length ? "photo" : "grid";', page)
+        self.assertIn('state.realogramView = Object.keys(state.bayPhotos).length ? "synth" : "grid";', page)
         self.assertIn("setRealogramView('synth')", page)
         # Each place gets the product image cut from its bay photo, and the images follow the steps.
         self.assertIn("function attachProductImages()", page)
