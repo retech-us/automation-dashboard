@@ -5,17 +5,17 @@
   "repository": "retech-us/retech-web-automation",
   "status": "active",
   "suite": "regression",
-  "finishedAt": "2026-12-21T07:20:40Z",
-  "durationMs": 14154984,
+  "finishedAt": "2026-12-22T07:11:58Z",
+  "durationMs": 13749457,
   "summary": {
     "total": 112,
     "passed": 62,
-    "failed": 3,
+    "failed": 2,
     "broken": 37,
-    "skipped": 9
+    "skipped": 10
   },
   "reportUrl": "https://retech-us.github.io/retech-web-automation/",
-  "ciRunUrl": "https://github.com/retech-us/retech-web-automation/actions/runs/50720723074",
+  "ciRunUrl": "https://github.com/retech-us/retech-web-automation/actions/runs/50962169826",
   "topFailures": [
     {
       "name": "Input UPC action by subuser, submit train transaction approved by superuser and verify history tab",
@@ -37,16 +37,16 @@
       "name": "Submit PLUNF action by subuser, approved by superuser and verify history tab",
       "fullName": "src/test/resources/features/ApprovalAi.feature:59",
       "status": "broken",
-      "category": "timeout",
-      "reason": "Operation timed out in 'src/test/resources/features/ApprovalAi.feature:59'",
+      "category": "locator",
+      "reason": "UI element not found or not interactable in 'src/test/resources/features/ApprovalAi.feature:59': Element could not be found or healed after attempts. Screen=ApprovalAiPageObject Purpose=AI PLUNF Tab",
       "feature": "Verify Approval AI tab Products approvals"
     },
     {
       "name": "Submit PLUNF action by subuser, rejected by superuser and verify history tab",
       "fullName": "src/test/resources/features/ApprovalAi.feature:73",
       "status": "broken",
-      "category": "locator",
-      "reason": "UI element not found or not interactable in 'src/test/resources/features/ApprovalAi.feature:73': Element could not be found or healed after attempts. Screen=ApprovalAiPageObject Purpose=AI PLUNF Tab",
+      "category": "timeout",
+      "reason": "Operation timed out in 'src/test/resources/features/ApprovalAi.feature:73'",
       "feature": "Verify Approval AI tab Products approvals"
     },
     {
@@ -58,27 +58,11 @@
       "feature": "Verify Approval AI tab Products approvals"
     },
     {
-      "name": "Submit correction action by subuser, rejected by superuser and verify history tab",
-      "fullName": "src/test/resources/features/ApprovalAi.feature:157",
-      "status": "broken",
-      "category": "timeout",
-      "reason": "Operation timed out in 'src/test/resources/features/ApprovalAi.feature:157'",
-      "feature": "Verify Approval AI tab Products approvals"
-    },
-    {
       "name": "Submit correction action by subuser, train by superuser and verify history tab",
       "fullName": "src/test/resources/features/ApprovalAi.feature:143",
-      "status": "failed",
-      "category": "assertion",
-      "reason": "Assertion failed in 'src/test/resources/features/ApprovalAi.feature:143': After correction, product UPC should match candidate UPC expected [011111638525",
-      "feature": "Verify Approval AI tab Products approvals"
-    },
-    {
-      "name": "Submit exception action by subuser, approved by superuser and verify history tab",
-      "fullName": "src/test/resources/features/ApprovalAi.feature:31",
       "status": "broken",
       "category": "timeout",
-      "reason": "Operation timed out in 'src/test/resources/features/ApprovalAi.feature:31'",
+      "reason": "Operation timed out in 'src/test/resources/features/ApprovalAi.feature:143'",
       "feature": "Verify Approval AI tab Products approvals"
     },
     {
@@ -93,32 +77,48 @@
       "name": "Submit exception action by subuser, rejected by superuser and verify history tab",
       "fullName": "src/test/resources/features/ApprovalAi.feature:45",
       "status": "broken",
+      "category": "timeout",
+      "reason": "Operation timed out in 'src/test/resources/features/ApprovalAi.feature:45'",
+      "feature": "Verify Approval AI tab Products approvals"
+    },
+    {
+      "name": "Submit exception action by subuser, rejected by superuser and verify price tag history tab",
+      "fullName": "src/test/resources/features/PriceTags.feature:47",
+      "status": "broken",
+      "category": "data",
+      "reason": "Test data validation failed in 'src/test/resources/features/PriceTags.feature:47': Price Tags approval tab not found after Approval AI navigation",
+      "feature": "Verify price tag corrections and approvals"
+    },
+    {
+      "name": "Submit train transaction by subuser, approved by superuser and verify history tab",
+      "fullName": "src/test/resources/features/ApprovalAi.feature:87",
+      "status": "broken",
       "category": "locator",
-      "reason": "UI element not found or not interactable in 'src/test/resources/features/ApprovalAi.feature:45': Element could not be found or healed after attempts. Screen=ApprovalAiPageObject Purpose=AI Exception Tab",
+      "reason": "UI element not found or not interactable in 'src/test/resources/features/ApprovalAi.feature:87': Element could not be found or healed after attempts. Screen=ScanDetailsPageObject Purpose=Counter Train",
       "feature": "Verify Approval AI tab Products approvals"
     }
   ],
   "failureCategories": {
-    "login": 2,
-    "locator": 8,
-    "timeout": 8,
+    "login": 5,
+    "locator": 7,
+    "timeout": 5,
     "data": 6,
-    "assertion": 3,
-    "unknown": 13
+    "assertion": 2,
+    "unknown": 14
   },
   "dataSource": "allure-report",
   "reportName": "Allure Report - parallel-tests",
   "counts": {
     "total": 112,
     "passed": 62,
-    "review": 40,
-    "skipped": 9
+    "review": 39,
+    "skipped": 10
   },
   "historyTrend": [
     {
       "passPct": 55.4,
       "total": 112,
-      "failed": 40
+      "failed": 39
     },
     {
       "passPct": 35.1,
@@ -151,6 +151,6 @@
       "status": "failure"
     }
   ],
-  "runId": "50720723074",
-  "runNumber": 1116
+  "runId": "50962169826",
+  "runNumber": 1117
 }
