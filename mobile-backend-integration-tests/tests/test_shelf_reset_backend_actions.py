@@ -535,13 +535,12 @@ class BackendActionPresentationTests(unittest.TestCase):
         self.assertEqual(validate_backend_shelf_actions(raw)["rule_check"]["same_bay_hold_for_room"], 1)
         self.assertEqual(plan_flags(raw)["same_bay_set_aside"], [])
 
-    def test_page_lets_the_user_choose_the_latest_app_order_or_the_action_plan_order(self):
+    def test_page_has_no_order_or_planner_choice_the_phone_plays_the_latest_app_order(self):
         page = (Path(__file__).resolve().parents[2] / "shelf_reset_mobile.html").read_text(encoding="utf-8")
-        self.assertIn('<select id="phone-order-select"', page)
-        self.assertIn('<option value="latest">Phone order: latest app</option>', page)
-        self.assertIn('<option value="plan" selected>Phone order: action plan on</option>', page)
-        self.assertIn('<select id="planner-select"', page)
-        self.assertIn('phone_order: phoneOrder()', page)
+        # The AI planner and its order choices are removed; the backend list is played in the latest app order.
+        self.assertNotIn('id="phone-order-select"', page)
+        self.assertNotIn('id="planner-select"', page)
+        self.assertNotIn("phone_order: ", page)
         self.assertNotIn("The phone lists Move to bay before Fix in bay", page)
 
     def test_a_repeated_row_with_another_upc_is_another_facing_the_card_moves_too(self):

@@ -1965,6 +1965,7 @@
     .step-panel { display: block; margin: 0 0 8px; padding: 8px 10px; }
     .step-panel-main { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 0.9fr); gap: 8px; align-items: start; min-width: 0; }
     .step-panel-main .planogram-top-controls, .step-panel-main .compliance-card { min-width: 0; }
+    .step-panel-main .compliance-card { max-height: 120px; overflow-y: auto; }
     .step-panel .walk-bar { margin-bottom: 0; }
     .step-panel .planogram-top-controls { margin-bottom: 0; }
     #action-column { min-height: 0; overflow: hidden; }
@@ -2077,18 +2078,6 @@
     .act-list .act-body { flex: 1 1 auto; min-height: 0; max-height: none; }
     .col-actions { display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow: hidden; grid-area: actions; }
     .col-actions[hidden] { display: none; }
-    .act-tabs { display: flex; gap: 6px; padding: 8px 10px 0; }
-    .act-tab { flex: 1; padding: 5px 8px; font-size: 11px; font-weight: 700; border-radius: 8px; }
-    .act-note { padding: 6px 10px 2px; font-size: 10px; line-height: 1.35; color: #94a3b8; }
-    .act-row.preview .ic { color: #94a3b8; }
-    .act-tags { color: #6ee7b7 !important; }
-    .act-tags.diff { color: #fbbf24 !important; font-weight: 700; }
-    .act-row.differs { border-left-color: #f59e0b; background: rgba(245, 158, 11, 0.07); }
-    .act-row.differs.now { border-left-color: #0ea5e9; background: rgba(14, 165, 233, 0.18); }
-    .act-why { margin-top: 3px; padding: 3px 6px; border-radius: 6px; background: rgba(148, 163, 184, 0.1); color: #cbd5e1 !important; font-size: 10px !important; line-height: 1.35; }
-    .act-why i { color: #94a3b8; font-style: normal; }
-    .act-diff-summary { padding: 2px 10px 4px; font-size: 10.5px; color: #fbbf24; }
-    .act-diff-tools { border-bottom: 0; padding-top: 2px; padding-bottom: 2px; }
     .act-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 10px; border-bottom: 1px solid rgba(148, 163, 184, 0.2); font-size: 11px; color: #e2e8f0; }
     .act-head b { font-size: 12px; }
     .act-count { color: #34d399; } .act-count.left { color: #fbbf24; }
@@ -2118,7 +2107,6 @@
     .act-row.now .ic { color: #38bdf8; }
     @keyframes now-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
     @media (prefers-reduced-motion: reduce) { .act-row.now { animation: none; } }
-    .act-tabs, .act-note, .act-diff-tools, .act-diff-summary { display: none; }
     [data-theme="light"] .act-row { color: #475569; }
     [data-theme="light"] .act-row .route { color: #0f172a; }
     [data-theme="light"] .act-row.done { color: #94a3b8; }
@@ -2425,15 +2413,6 @@
         <button type="button" id="btn-load-custom-task" class="btn btn-secondary" style="padding:4px 8px; font-size:11px; font-weight:700;" title="Load this task's backend actions">
           Load
         </button>
-        <select id="phone-order-select" class="task-select" style="max-width:190px; font-size:11px; font-weight:700;" title="How the associate app orders the cards. Latest app: the app sorts them by its own rules. Action plan on: the app keeps the planner's order (remote config irActionPlanEnabled). Both planners are scored in this order.">
-          <option value="latest">Phone order: latest app</option>
-          <option value="plan" selected>Phone order: action plan on</option>
-        </select>
-        <select id="planner-select" class="task-select" style="max-width:190px; font-size:11px; font-weight:700;" title="Which planner the phone plays, in the phone order chosen on the left.">
-          <option value="backend" selected>Planner: server (v2, planned)</option>
-          <option value="ai">Planner: AI (rule, from v1)</option>
-        </select>
-        <span id="combo-label" style="font-size:11px; font-weight:700; color:var(--text-muted); white-space:nowrap;"></span>
       </div>
       <button id="btn-top-reset" class="btn btn-secondary" style="padding:5px 10px; font-size:11.5px;">
         <span>🔄</span> Reset
@@ -2600,7 +2579,7 @@
       <div class="panel-card-header">
         <div>
           <div class="panel-title"><span>📋</span> Action list</div>
-          <div class="panel-subtitle">Every step in order. Switch between the backend order and the AI suggested order.</div>
+          <div class="panel-subtitle">Every step in order, as the phone plays them.</div>
         </div>
       </div>
           <!-- Persistent In-Hands Banner -->
@@ -2734,11 +2713,6 @@
 
   </main>
 
-  <!-- AI minimum-effort order compared with the backend (latest phone) order. Filled by the AI compare script at the end of the page. -->
-  <details id="ai-compare-panel" class="advanced-panel">
-    <summary id="ai-compare-summary">🤖 Compare: AI vs Backend · load a task to compare the two step orders</summary>
-    <div id="ai-compare-body" class="ai-cmp-body"></div>
-  </details>
 
   <!-- Everything else lives here, closed by default. -->
   <details id="advanced-panel" class="advanced-panel">
@@ -3393,7 +3367,6 @@
             instance: state.instance,
             username: creds.username.trim(),
             password: creds.password,
-            phone_order: (document.getElementById("phone-order-select") || {}).value || "latest",
           }),
         });
         const data = await res.json();
@@ -3403,7 +3376,6 @@
           return;
         }
         applyLoadedData(data, taskId);
-        if (window.afterShelfLoad) window.afterShelfLoad(data, taskId);
         setShelfStatus(data.message || "");
       } catch (err) {
         showBackendLoadError("The backend action list could not be loaded.");
@@ -4279,45 +4251,12 @@
       renderActionList(true);
     }
 
-    function toggleActionListOption(key) {
-      if (key === "why") state.actionListWhy = !state.actionListWhy;
-      if (key === "changed") state.actionListChanged = !state.actionListChanged;
-      renderActionList(true);
-    }
-
-    function setActionListTab(tab) {
-      state.actionListTab = tab;
-      renderActionList(true);
-    }
-
-    // The phone plays one order at a time. Clicking a step of the other order switches the phone to it.
-    function actionListSwitch(order) {
-      const select = document.getElementById("planner-select");
-      if (!select) return;
-      select.value = order === "ai" ? "ai" : "backend";
-      select.dispatchEvent(new Event("change"));
-    }
-
+    // Clicking a row plays the phone to that step.
     function actionListJump(index) {
       stopPlay();
       jumpToStep(index);
     }
 
-    // The action list beside the realogram. One tab for the backend order, one for the order the AI suggests.
-    // The order the phone is playing shows done, now and left. The other order is a preview.
-    function actionListSource(tab) {
-      const steps = state.steps || [];
-      const ai = window.shelfAi || {};
-      const lists = ai.lists || null;
-      const phonePlan = ai.phonePlan || null;
-      const onPhone = phonePlan ? tab === phonePlan : (tab === "backend" && !lists);
-      if (onPhone) return { rows: steps, playing: true, ready: true };
-      const rows = lists ? (tab === "ai" ? lists.ai : lists.backend) : null;
-      return { rows: rows || [], playing: false, ready: Boolean(rows) };
-    }
-
-    // The action list: one clean line per action, "Bay · Shelf · Pos" (and "→" where the product goes). The current
-    // action is bold and blinks; the others are grey. The AI planner is not shown in this list.
     function clearSpot(spot) {
       return spot ? `Bay ${spot.bay} · Shelf ${spot.shelf} · Pos ${spot.position}` : "";
     }
@@ -4329,35 +4268,26 @@
       return from && to ? `${from} → ${to}` : (from || to);
     }
 
+    // The action list under the phone: one clean line per step, in the order the phone plays them.
+    // The current step is bold and blinks; the steps still to do are grey.
     function renderActionList(forceScroll) {
       const box = document.getElementById("action-list");
       const column = document.getElementById("action-column");
       if (!box || !column) return;
       const steps = state.steps || [];
-      const have = state.backendMode && steps.length > 0;
       column.hidden = false;
-      if (!have) {
+      if (!(state.backendMode && steps.length > 0)) {
         box.innerHTML = "";
         return;
       }
-      const tab = "backend";
-      const source = actionListSource(tab);
-      const list = source.rows;
-      const playing = source.playing;
-      const cur = playing ? Math.min(state.stepIndex, steps.length) : -1;
+      const cur = Math.min(state.stepIndex, steps.length);
       const filter = state.actionListFilter || "all";
       const chip = (key, label) => `<button type="button" class="act-chip${filter === key ? " on" : ""}" onclick="setActionListFilter('${key}')">${label}</button>`;
-      const head = `<div class="act-head">${playing
-        ? `<span class="act-count">${cur} done</span> · <span class="act-count left">${list.length - cur} left</span>${chip("all", "All")}${chip("done", "Done")}${chip("left", "Left")}`
-        : `<span class="act-count left">${list.length} steps</span>`}</div>`;
-      if (!source.ready) {
-        box.innerHTML = `${head}<div class="act-body"><div class="act-row left"><span class="tx">The action list is not ready yet.</span></div></div>`;
-        return;
-      }
+      const head = `<div class="act-head"><span class="act-count">${cur} done</span> · <span class="act-count left">${steps.length - cur} left</span>${chip("all", "All")}${chip("done", "Done")}${chip("left", "Left")}</div>`;
       const prev = box.querySelector(".act-body");
       const prevScroll = prev ? prev.scrollTop : 0;
-      const rows = list.map((s, i) => {
-        const status = !playing ? "preview" : (i < cur ? "done" : (i === cur ? "now" : "left"));
+      const rows = steps.map((s, i) => {
+        const status = i < cur ? "done" : (i === cur ? "now" : "left");
         if (filter === "done" && status !== "done") return "";
         if (filter === "left" && status === "done") return "";
         const stepNo = s.index || i + 1;
@@ -4369,18 +4299,16 @@
         const name = String(s.item || s.productTitle || "Unidentified product").replace(/\s*\(Action #[^)]*\)\s*$/, "");
         const facings = Number(s.facings) > 1 ? ` ×${s.facings}` : "";
         const icon = status === "done" ? "✓" : (status === "now" ? "▶" : "○");
-        const click = playing ? `actionListJump(${i})` : `actionListSwitch('plan')`;
-        return `<div class="act-row ${status}" onclick="${click}" title="Go to step ${stepNo}">
+        return `<div class="act-row ${status}" onclick="actionListJump(${i})" title="Go to step ${stepNo}">
           <span class="n">${stepNo}</span><span class="ic">${icon}</span>
           <span class="tx"><span class="route">${escapeText(route || "No place")}</span><small>${escapeText(role)} · ${escapeText(name)}${facings}</small></span></div>`;
       }).join("");
       box.innerHTML = `${head}<div class="act-body">${rows || `<div class="act-row left"><span class="tx">Nothing here.</span></div>`}</div>`;
       const body = box.querySelector(".act-body");
       const nowRow = body.querySelector(".act-row.now");
-      const key = `${tab}:${cur}`;
+      const key = String(cur);
       if (nowRow && (forceScroll || state.actionListAt !== key)) body.scrollTop = Math.max(0, nowRow.offsetTop - body.clientHeight / 3);
-      else if (playing && !nowRow && state.actionListAt !== key) body.scrollTop = body.scrollHeight;
-      else if (forceScroll && !playing) body.scrollTop = 0;
+      else if (!nowRow && state.actionListAt !== key) body.scrollTop = body.scrollHeight;
       else body.scrollTop = prevScroll;
       state.actionListAt = key;
     }
@@ -7360,14 +7288,6 @@
       });
     }
 
-    const phoneOrderSelect = document.getElementById("phone-order-select");
-    if (phoneOrderSelect) {
-      // The order is worked out on the server, so a new choice reloads the task that is on screen.
-      phoneOrderSelect.addEventListener("change", () => {
-        if (state.backendMode && state.dataset) loadDataset(state.dataset, state.instance);
-      });
-    }
-
     const customTaskInput = document.getElementById("custom-task-input");
     if (customTaskInput) {
       customTaskInput.addEventListener("keydown", (e) => {
@@ -7494,416 +7414,6 @@
     const bootInstance = document.getElementById("instance-selector");
     if (bootInstance) bootInstance.value = state.instance;
     loadTasksForInstance(state.instance, syncedTask);
-  </script>
-  <style>
-    .ai-cmp-body { display: flex; flex-direction: column; gap: 12px; padding: 8px 0 18px; font-size: 11.5px; color: var(--text-muted); line-height: 1.45; }
-    .ai-cmp-verdict { padding: 10px 12px; border-radius: 8px; font-size: 13px; font-weight: 800; color: #e2e8f0; background: rgba(30, 41, 59, 0.7); border: 1px solid var(--border-subtle); }
-    .ai-cmp-verdict.ai { border-color: rgba(52, 211, 153, 0.5); background: rgba(16, 185, 129, 0.12); }
-    .ai-cmp-verdict.backend { border-color: rgba(251, 146, 60, 0.5); background: rgba(251, 146, 60, 0.12); }
-    .ai-cmp-verdict.fallback { border-color: rgba(239, 68, 68, 0.5); background: rgba(239, 68, 68, 0.12); }
-    .ai-cmp-verdict small { display: block; margin-top: 4px; font-size: 11px; font-weight: 600; color: var(--text-muted); }
-    .ai-rec { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 10px; border: 2px solid var(--border-subtle); background: rgba(30, 41, 59, 0.7); color: #e2e8f0; }
-    .ai-rec.ai { border-color: rgba(52, 211, 153, 0.7); background: rgba(16, 185, 129, 0.14); }
-    .ai-rec.backend { border-color: rgba(251, 146, 60, 0.7); background: rgba(251, 146, 60, 0.14); }
-    .ai-rec .icon { font-size: 22px; line-height: 1; }
-    .ai-rec .title { font-size: 15px; font-weight: 900; }
-    .ai-rec .reason { margin-top: 3px; font-size: 12px; font-weight: 600; }
-    .ai-rec .sure { margin-top: 3px; font-size: 10.5px; color: var(--text-muted); }
-    [data-theme="light"] .ai-rec { background: #f1f5f9; color: #0f172a; }
-    .ai-cmp-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
-    .ai-cmp-card { padding: 8px 10px; border-radius: 8px; background: rgba(30, 41, 59, 0.6); border: 1px solid var(--border-subtle); }
-    .ai-cmp-card .lbl { font-size: 10px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: #94a3b8; }
-    .ai-cmp-card .vals { display: flex; justify-content: space-between; gap: 6px; margin-top: 4px; font-family: 'JetBrains Mono', monospace; color: #e2e8f0; }
-    .ai-cmp-card .vals span b { display: block; font-size: 9.5px; font-family: inherit; color: #94a3b8; font-weight: 700; }
-    .ai-cmp-card .delta { margin-top: 4px; font-size: 11px; font-weight: 800; }
-    .ai-badge { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 800; white-space: nowrap; }
-    .ai-badge.ai { background: rgba(52, 211, 153, 0.18); color: #6ee7b7; }
-    .ai-badge.backend { background: rgba(251, 146, 60, 0.2); color: #fdba74; }
-    .ai-badge.tie { background: rgba(148, 163, 184, 0.18); color: #cbd5e1; }
-    .ai-cmp-section-title { margin-top: 4px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: #94a3b8; }
-    .ai-cmp-table { width: 100%; border-collapse: collapse; }
-    .ai-cmp-table th { text-align: left; font-size: 10px; color: #94a3b8; font-weight: 700; padding: 3px 6px; border-bottom: 1px solid var(--border-subtle); }
-    .ai-cmp-table td { padding: 4px 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.04); font-family: 'JetBrains Mono', monospace; color: #cbd5e1; }
-    .ai-cmp-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-    .ai-cmp-change { display: grid; grid-template-columns: 124px minmax(0, 1fr) auto; gap: 8px; align-items: start; padding: 6px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.04); }
-    .ai-cmp-change.same { opacity: 0.55; }
-    .ai-cmp-change .rule { color: #94a3b8; font-size: 10.5px; }
-    .ai-cmp-change .saved { font-weight: 800; white-space: nowrap; }
-    .ai-cmp-change .saved.good { color: #6ee7b7; } .ai-cmp-change .saved.bad { color: #fca5a5; }
-    .ai-cmp-note { font-size: 10.5px; color: #94a3b8; }
-    .ai-pair { display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; }
-    .ai-pair .who { font-size: 9.5px; color: #94a3b8; font-weight: 700; text-transform: uppercase; }
-    .ai-pair b.better { color: #6ee7b7; }
-    .ai-bay-table td { vertical-align: top; }
-    .ai-why-row td { font-family: inherit; font-size: 11px; color: #cbd5e1; padding-bottom: 8px; }
-    .ai-total-row td { border-top: 2px solid var(--border-subtle); }
-    .ai-how { padding: 8px 10px; border: 1px solid var(--border-subtle); border-radius: 8px; }
-    .ai-how ol, .ai-how ul { margin: 4px 0 8px; padding-left: 18px; }
-    .ai-how li { margin-bottom: 4px; }
-    [data-theme="light"] .ai-why-row td { color: #334155; }
-    [data-theme="light"] .ai-cmp-verdict, [data-theme="light"] .ai-cmp-card { background: #f1f5f9; color: #0f172a; }
-    [data-theme="light"] .ai-cmp-card .vals, [data-theme="light"] .ai-cmp-table td { color: #0f172a; }
-  </style>
-  <script>
-    // Server planner (plain list) vs AI planner: after every backend_actions load the server builds the AI plan from the
-    // raw action list and compares it with the v2 plan; the phone plays whichever plan "Phone order" names.
-    (function () {
-      const ai = { taskId: null, compare: null, optimized: null, backendPlan: null, phonePlan: null, active: false, changedOnly: true, reason: "", baseToAi: {}, aiToBase: {} };
-      window.shelfAi = ai;
-      const $ = (id) => document.getElementById(id);
-      const esc = (v) => (typeof escapeText === "function" ? escapeText(v) : String(v == null ? "" : v));
-      const planner = () => ($("planner-select") || {}).value || "backend";
-      const phoneOrder = () => ($("phone-order-select") || {}).value || "plan";
-
-      // Which planner plays, and in which phone order, as text next to the selectors.
-      function updateComboLabel() {
-        const el = $("combo-label"); if (!el) return;
-        const order = phoneOrder() === "latest" ? "Latest app order" : "Action plan on";
-        const failed = Array.isArray(ai.fallbackReasons) && ai.fallbackReasons.length > 0;
-        let text;
-        if (ai.phonePlan === "ai") text = `Playing: AI planner · ${order}`;
-        else if (ai.phonePlan === "backend") text = `Playing: Server planner (v2) · ${order}`
-          + (planner() === "ai" && failed ? " (AI failed the rule check, so the backend plan plays)" : "");
-        else if (ai.status === "failed") text = `${order} · comparison failed, the phone plays its own order`;
-        else text = `${order} · comparing…`;
-        el.textContent = text;
-      }
-      const fmtSec = (s) => (Math.abs(s) >= 90 ? `${(s / 60).toFixed(1)} min` : `${Math.round(s)} s`);
-      const fmt = (metric, v) => (metric === "est_seconds" ? fmtSec(v) : (Math.round(v * 10) / 10).toLocaleString());
-      const WIN = { ai: "AI better", backend: "Backend better", tie: "Same" };
-
-      function setSummary(text) { const el = $("ai-compare-summary"); if (el) el.textContent = `🤖 Compare: AI planner vs server planner (v2) · ${text}`; }
-      function setBody(html) { const el = $("ai-compare-body"); if (el) el.innerHTML = html; }
-
-      function buildMaps(perStep) {
-        ai.baseToAi = {}; ai.aiToBase = {};
-        if (!perStep) return;
-        const aiByKey = {};
-        (perStep.ai || []).forEach((row) => row.keys.forEach((k) => { aiByKey[k] = row.index; }));
-        (perStep.backend || []).forEach((row) => {
-          const to = aiByKey[row.key];
-          if (to != null) { ai.baseToAi[row.index] = to; (ai.aiToBase[to] = ai.aiToBase[to] || []).push(row.index); }
-        });
-      }
-
-      function showPlanOnPhone(which) {
-        const opt = which === "ai" ? ai.optimized : ai.backendPlan;
-        if (!opt) return;
-        const norm = (st) => {
-          if (st.fromLocation) st.fromLocation.bay = normalizeBay(st.fromLocation.bay);
-          if (st.toLocation) st.toLocation.bay = normalizeBay(st.toLocation.bay);
-          if (st.bay) st.bay = normalizeBay(st.bay);
-          return st;
-        };
-        stopPlay();
-        state.steps = (opt.steps || []).map(norm);
-        state.mobileHidden = (opt.hidden || []).map(norm);
-        state.mobileSummary = opt.summary || "";
-        state.blockedSummary = ((opt.validation || {}).checks || {}).blocked ? opt.validation.checks.blocked.ai : state.blockedSummary;
-        state.planFlags = null;
-        state.stepIndex = 0; state.history = []; state.lastMove = null;
-        state.heldItem = null; state.heldFacings = {};
-        if (state.initialSlots) state.slots = JSON.parse(JSON.stringify(state.initialSlots));
-        attachProductImages();
-        countStepsLeftHere(state.steps);
-        ai.phonePlan = which;
-        ai.active = which === "ai";
-        render();
-      }
-
-      function jump(row) {
-        if (!ai.phonePlan) { actionListSwitch("plan"); return; }
-        const target = ai.active ? row.ai_index : (row.baseline_indexes || [])[0];
-        if (target) jumpToStep(Number(target) - 1);
-      }
-      window.shelfAiJump = (i) => { const row = ai.rows && ai.rows[i]; if (row) jump(row); };
-
-      function plannerFacts(c) {
-        const p = c.planner;
-        if (!p) return [];
-        const acts = p.actions || {};
-        return [
-          `Backend plan: ${p.backend.label}.`,
-          `AI plan: built from the raw list (v1) by the rule (${acts.raw_rows} rows, ${acts.planned} actions planned): ${p.ai.changes} card(s) moved ahead of blocked places, ${p.ai.trips} fetch trip(s).`,
-          c.judge ? `Judge (back and forth, up and down, shortest path, fastest, reset accuracy, work): AI wins ${c.judge.ai_wins}, server planner wins ${c.judge.backend_wins}, ${c.judge.ties} tie(s).` : "",
-          acts.skipped_note || "",
-        ].filter(Boolean);
-      }
-
-      // A report to share: the result, how the AI plans, bay by bay with the reason, and where the backend is better.
-      function reportHtml() {
-        const c = ai.compare;
-        const o = c.overall;
-        const parity = c.parity || {};
-        const why = c.why || {};
-        const sign = (v) => (v.delta === 0 ? "No change" : `${v.delta > 0 ? "+" : "−"}${fmt(v.metric, Math.abs(v.delta))}${v.pct == null ? "" : ` (${v.pct > 0 ? "+" : ""}${v.pct}%)`}`);
-        const headline = c.headline.map((v) => `<tr><td>${esc(v.label)}</td><td>${fmt(v.metric, v.backend)}</td><td>${fmt(v.metric, v.ai)}</td><td>${esc(sign(v))}</td><td>${WIN[v.winner]}</td></tr>`).join("");
-        const METRICS = [["cards", "Steps"], ["touches", "Touches"], ["taps", "Taps"], ["est_seconds", "Est. time"], ["blocked_steps", "Blocked"], ["cart_trips", "Cart trips"], ["shelf_changes", "Bends"], ["lateral", "Walk"]];
-        const bayRows = c.bays.map((b) => `<tr><td>${esc(b.label)}</td>${METRICS.map(([m]) => `<td>${fmt(m, b.backend[m])} → ${fmt(m, b.ai[m])}</td>`).join("")}<td>${WIN[b.winner]}</td><td>${esc(b.why || "")}</td></tr>`).join("");
-        const worse = c.bays.filter((b) => b.winner === "backend");
-        const worseHtml = worse.length
-          ? `<ul>${worse.map((b) => `<li><b>${esc(b.label)}:</b> ${esc(b.why || "")}</li>`).join("")}</ul>`
-          : "<p>The AI plan is not worse in any bay.</p>";
-        const byReason = {};
-        c.changes.forEach((ch) => {
-          const row = byReason[ch.reason_code] || (byReason[ch.reason_code] = { title: ch.reason_title, count: 0, touches: 0, seconds: 0 });
-          row.count += 1; row.touches += ch.touches_saved || 0; row.seconds += ch.seconds_saved || 0;
-        });
-        const reasonRows = Object.keys(byReason).map((k) => `<tr><td>${esc(byReason[k].title)}</td><td>${byReason[k].count}</td><td>${byReason[k].touches}</td><td>${fmtSec(byReason[k].seconds)}</td></tr>`).join("");
-        const biggest = [...c.changes].sort((x, y) => Math.abs(y.seconds_saved || 0) - Math.abs(x.seconds_saved || 0)).slice(0, 15)
-          .map((ch) => `<tr><td>${ch.baseline_indexes.join(" + ")}</td><td>${ch.ai_index ?? "—"}</td><td>${esc(ch.reason_title)}</td><td>${esc(ch.text)}</td><td>${ch.seconds_saved > 0 ? "saves" : "costs"} ${fmtSec(Math.abs(ch.seconds_saved || 0))}</td></tr>`).join("");
-        const methodHtml = (c.method || []).map((m) => `<li><b>${esc(m.title)}</b> ${esc(m.text)}</li>`).join("");
-        const rulesHtml = Object.keys(c.rules || {}).map((k) => `<li><b>${esc(k)}</b> ${esc(c.rules[k])}</li>`).join("");
-        const limitsHtml = (c.limits || []).map((t) => `<li>${esc(t)}</li>`).join("");
-        const notes = c.step_notes || { ai: [], counts: {}, summary: "" };
-        const stepRows = (ai.lists && ai.lists.ai ? ai.lists.ai : []).map((s, i) => {
-          const n = notes.ai[i] || {};
-          const route = s.move && Object.keys(s.move).length && typeof routeText === "function" ? routeText(s.move) : "";
-          const label = { merged: "Merged", held: "Held in hand", moved: "Moved", method: "Done another way", same: "Same position" }[n.change] || "";
-          return `<tr${n.differs ? ' style="background:#fff7e6"' : ""}><td>${s.index}</td><td>${(n.was || []).join(" + ")}</td><td><b>${esc(s.step_role || s.type || "")}</b> ${esc(s.item || s.productTitle || "")}${Number(s.facings) > 1 ? ` ×${s.facings}` : ""}<br>${esc(route)}</td><td>${esc(label)}</td><td>${esc(n.why || "")}<br><i>${esc(n.walk || "")}</i></td></tr>`;
-        }).join("");
-        const accuracyHtml = esc((c.accuracy || {}).text || "");
-        const verdict = parity.fallback_triggered
-          ? `The AI plan failed a rule check, so the backend plan is used. ${(parity.fallback_reasons || []).join("; ")}`
-          : (c.basis && c.basis.verdict ? c.basis.verdict
-            : c.winner === "tie" ? "Both plans take the same work."
-            : `The ${c.winner === "ai" ? "AI" : "backend"} plan is less work: touches ${o.touches.backend} → ${o.touches.ai}, steps ${o.cards.backend} → ${o.cards.ai}, estimated time ${fmtSec(o.est_seconds.backend)} → ${fmtSec(o.est_seconds.ai)}.`);
-        const planogram = state.planogramInfo && state.planogramInfo.name ? ` · Planogram ${esc(state.planogramInfo.name)}` : "";
-        return `<!doctype html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>AI planner vs server planner (v2) · Task ${esc(ai.taskId)}</title>
-          <style>
-            body { font: 11px/1.45 -apple-system, "Segoe UI", Arial, sans-serif; color: #111; margin: 24px; }
-            h1 { font-size: 19px; margin: 0 0 4px; } h2 { font-size: 14px; margin: 18px 0 6px; border-bottom: 1px solid #999; padding-bottom: 2px; }
-            .meta { color: #555; margin-bottom: 10px; } .box { border: 1px solid #999; background: #f4f6f8; padding: 8px 10px; font-size: 12px; font-weight: 600; }
-            table { width: 100%; border-collapse: collapse; margin-top: 4px; } th, td { border: 1px solid #bbb; padding: 3px 5px; text-align: left; vertical-align: top; }
-            th { background: #eee; } tr { page-break-inside: avoid; } ul, ol { margin: 4px 0; padding-left: 18px; } li { margin-bottom: 3px; } .note { color: #555; }
-          </style></head><body>
-          <h1>Shelf reset: AI planner (from v1, by the rule) compared with the server planner (v2)</h1>
-          <div class="meta">Task #${esc(ai.taskId)} · ${esc((state.instance || "").toUpperCase())}${planogram} · ${esc(new Date().toLocaleString())}</div>
-          ${c.recommendation ? `<div class="box" style="font-size:14px">${esc(c.recommendation.title)}: ${esc(c.recommendation.reason)}</div>` : ""}
-          <div class="box">${esc(verdict)}</div>
-          <p>${esc(why.overall || c.explanation)}</p>
-          <ul>${plannerFacts(c).map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
-          <p class="note">Server is the planner v2, already planned by the backend. AI is built from the raw list (v1) by the rule. Both are scored the same way. Lower is better in every number. Times are estimates from fixed constants, not measurements.</p>
-          <h2>Result for the whole task</h2>
-          <table><thead><tr><th>Measure</th><th>Backend</th><th>AI</th><th>Change</th><th>Better</th></tr></thead><tbody>${headline}</tbody></table>
-          <h2>How the AI built the plan for this task</h2><ol>${((c.how || {}).built || []).map((t) => `<li>${esc(t)}</li>`).join("")}</ol>
-          <h2>Where the AI planner is not better on this task</h2><ul>${((c.how || {}).not_better || []).map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
-          <h2>The general method</h2><ol>${methodHtml}</ol>
-          <h2>Rules both planners keep</h2><p class="note">Checked on both plans. If the AI plan fails a rule, the backend plan is used instead.</p><ul>${rulesHtml}</ul>
-          <h2>Bay by bay: backend → AI</h2>
-          <table><thead><tr><th>Bay</th>${METRICS.map(([, label]) => `<th>${label}</th>`).join("")}<th>Better</th><th>Why</th></tr></thead><tbody>${bayRows}</tbody></table>
-          <h2>Accuracy: does the shelf end up the same?</h2><p>${accuracyHtml}</p>
-          <h2>Where the backend plan is better, and why</h2>${worseHtml}
-          <h2>Why the AI is not always better</h2><ul>${limitsHtml}</ul>
-          <h2>What the AI changed (${c.changes.length} steps)</h2>
-          <table><thead><tr><th>Change</th><th>Steps</th><th>Touches saved</th><th>Time (estimate)</th></tr></thead><tbody>${reasonRows || '<tr><td colspan="4">No step changed.</td></tr>'}</tbody></table>
-          ${stepRows ? `<h2>The AI action list, step by step</h2><p class="note">${esc(notes.summary || "")} Shaded rows differ from the backend plan. “Bends” count each change of shelf (bending or reaching).</p><table><thead><tr><th>AI step</th><th>Backend step</th><th>Action</th><th>Compared with backend</th><th>Why it is here</th></tr></thead><tbody>${stepRows}</tbody></table>` : ""}
-          ${biggest ? `<h2>The 15 biggest changes</h2><table><thead><tr><th>Backend step</th><th>AI step</th><th>Change</th><th>What happened</th><th>Effect</th></tr></thead><tbody>${biggest}</tbody></table>` : ""}
-          </body></html>`;
-      }
-
-      window.shelfAiExport = (kind) => {
-        if (!ai.compare) return;
-        const html = reportHtml();
-        if (kind === "word") {
-          const blob = new Blob(["\ufeff", html], { type: "application/msword" });
-          const link = document.createElement("a");
-          link.href = URL.createObjectURL(blob);
-          link.download = `ai-vs-backend-planner-task-${ai.taskId}.doc`;
-          document.body.appendChild(link);
-          link.click();
-          link.remove();
-          setTimeout(() => URL.revokeObjectURL(link.href), 4000);
-          return;
-        }
-        document.getElementById("ai-print-frame")?.remove();
-        const frame = document.createElement("iframe");
-        frame.id = "ai-print-frame";
-        frame.title = "AI vs backend report";
-        frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
-        document.body.appendChild(frame);
-        const doc = frame.contentWindow.document;
-        doc.open();
-        doc.write(html);
-        doc.close();
-        setTimeout(() => { frame.contentWindow.focus(); frame.contentWindow.print(); }, 300);
-      };
-
-      function render_() {
-        const c = ai.compare;
-        if (!c) return;
-        const parity = c.parity || {};
-        const o = c.overall;
-        const pct = (m) => (o[m].pct == null ? "" : ` (${o[m].pct > 0 ? "+" : ""}${o[m].pct}%)`);
-        let verdictClass = c.winner, verdictText;
-        if (parity.fallback_triggered) {
-          verdictClass = "fallback";
-          verdictText = `The AI plan failed a rule check, so the phone keeps the backend plan. ${(parity.fallback_reasons || []).join("; ")}`;
-        } else if (c.basis && c.basis.verdict) {
-          verdictText = c.basis.verdict;
-        } else if (c.winner !== "tie") {
-          verdictText = `${c.winner === "ai" ? "AI" : "Backend"} plan is less work. Touches ${o.touches.backend} → ${o.touches.ai}${pct("touches")}, steps ${o.cards.backend} → ${o.cards.ai}, est. time ${fmtSec(o.est_seconds.backend)} → ${fmtSec(o.est_seconds.ai)}${pct("est_seconds")} (estimate).`;
-        } else {
-          verdictText = "Both plans take the same work.";
-        }
-        const rec = c.recommendation || null;
-        const SURE = { high: "Sure: the difference is counted from the actions.", medium: "Fairly sure: part of the difference comes from the time estimate.", low: "Not very sure: the difference is walking only, which is an estimate." };
-        const ICON = { ai: "🤖", backend: "🏢", same: "🤝" };
-        const recHtml = rec ? `<div class="ai-rec ${rec.pick}"><div class="icon">${ICON[rec.pick] || ""}</div><div>
-            <div class="title">Task #${esc(ai.taskId)}: ${esc(rec.title)}</div><div class="reason">${esc(rec.reason)}</div>
-            <div class="sure">${esc(SURE[rec.confidence] || "")}</div></div></div>` : "";
-        if (rec) { setSummary(rec.title.replace(" for this task", "")); } else setSummary(parity.fallback_triggered ? "AI plan not used (rule check failed)" : `${WIN[c.winner]}: steps ${o.cards.backend} → ${o.cards.ai}, touches ${o.touches.backend} → ${o.touches.ai}, est. time ${fmtSec(o.est_seconds.backend)} → ${fmtSec(o.est_seconds.ai)}`);
-        const onPhone = ai.phonePlan === "ai" ? "The phone is playing the AI plan."
-          : ai.phonePlan === "backend" ? "The phone is playing the server planner (v2). Choose “Planner: AI” to play the AI plan."
-          : "The phone is playing its own order. Choose a planner to play its plan.";
-        const checks = parity.checks || {};
-        const blocked = checks.blocked || {};
-        const parityLine = parity.fallback_triggered
-          ? `<span class="ai-badge backend">Rule check failed</span> ${esc((parity.fallback_reasons || []).join("; "))}`
-          : `<span class="ai-badge ai">Rule check passed</span> Same actions and ids in both plans, phases in order, same final shelf, nothing left in the cart, blocked steps ${((blocked.latest || {}).steps) ?? "?"} → ${((blocked.ai || {}).steps) ?? "?"}, at most one product held in the hand.`;
-        const cards = c.headline.map((v) => `
-          <div class="ai-cmp-card">
-            <div class="lbl">${esc(v.label)}</div>
-            <div class="vals"><span><b>Backend</b>${fmt(v.metric, v.backend)}</span><span><b>AI</b>${fmt(v.metric, v.ai)}</span></div>
-            <div class="delta">${v.delta === 0 ? "No change" : `${v.delta > 0 ? "+" : "−"}${fmt(v.metric, Math.abs(v.delta))}${v.pct == null ? "" : ` (${v.pct > 0 ? "+" : ""}${v.pct}%)`}`} <span class="ai-badge ${v.winner}">${WIN[v.winner]}</span></div>
-          </div>`).join("");
-        const METRICS = ["cards", "touches", "taps", "est_seconds", "blocked_steps", "cart_trips", "shelf_changes", "lateral"];
-        const pair = (b, m) => {
-          const x = b.backend[m], y = b.ai[m];
-          const mark = (mine, other) => (mine < other ? " better" : "");
-          return `<div class="ai-pair"><span class="who">Backend</span> <b class="${mark(x, y).trim()}">${fmt(m, x)}</b></div><div class="ai-pair"><span class="who">AI</span> <b class="${mark(y, x).trim()}">${fmt(m, y)}</b></div>`;
-        };
-        const bays = c.bays.map((b) => `<tr><td rowspan="2"><b>${esc(b.label)}</b></td>${METRICS.map((m) => `<td>${pair(b, m)}</td>`).join("")}<td><span class="ai-badge ${b.winner}">${WIN[b.winner]}</span></td></tr>
-          <tr class="ai-why-row"><td colspan="10"><b>Why:</b> ${esc(b.why || "")}</td></tr>`).join("");
-        const totals = { backend: c.totals.backend, ai: c.totals.ai };
-        const totalRow = `<tr class="ai-total-row"><td><b>Whole task</b></td>${METRICS.map((m) => `<td>${pair(totals, m)}</td>`).join("")}<td><span class="ai-badge ${c.winner}">${WIN[c.winner]}</span></td></tr>`;
-        const rulesHtml = Object.keys(c.rules || {}).map((k) => `<li><b>${esc(k)}</b> ${esc(c.rules[k])}</li>`).join("");
-        const methodHtml = (c.method || []).map((m) => `<li><b>${esc(m.title)}</b> ${esc(m.text)}</li>`).join("");
-        const limitsHtml = (c.limits || []).map((t) => `<li>${esc(t)}</li>`).join("");
-        const effortHtml = (() => {
-          const e = c.effort_model || {};
-          const sec = e.seconds || {};
-          return `One card ${sec.card} s, one touch ${sec.touch} s, find a product in the cart ${sec.cart_search} s, scan ${sec.scan} s, change shelf ${sec.shelf_change} s, one position along a shelf ${sec.lateral_position} s, walk to another bay ${sec.bay_switch} s, a blocked step ${sec.blocked_step} s.`;
-        })();
-        const story = c.how || { built: [], not_better: [] };
-        const how = `<details class="ai-how" open><summary><b>How the AI built the plan for Task #${esc(ai.taskId)}, and where it is not better</b></summary>
-            <div class="ai-cmp-section-title">How the AI built this plan</div><ol>${story.built.map((t) => `<li>${esc(t)}</li>`).join("")}</ol>
-            <div class="ai-cmp-section-title">Where the AI planner is not better on this task</div><ul>${story.not_better.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
-            <details><summary>Rules both planners keep, the general method and the time estimate</summary>
-            <div class="ai-cmp-section-title">Rules both planners keep (checked on both plans; if the AI plan fails one, the backend plan is used)</div><ul>${rulesHtml}</ul>
-            <div class="ai-cmp-section-title">The general method</div><ol>${methodHtml}</ol>
-            <div class="ai-cmp-section-title">What the time estimate counts</div><div>${esc(effortHtml)}</div>
-            <div class="ai-cmp-section-title">Why the AI planner is not always better, in general</div><ul>${limitsHtml}</ul>
-            </details>
-          </details>`;
-        ai.rows = buildRows(c);
-        const list = ai.rows.map((row, i) => {
-          if (!row.reason_code) {
-            return `<div class="ai-cmp-change same"><div><button class="step-link" onclick="shelfAiJump(${i})">AI ${row.ai_index}</button> <span class="ai-cmp-note">was ${row.baseline_indexes.join(" + ")}</span></div><div>${esc(row.product)}: same work in both plans.</div><div></div></div>`;
-          }
-          const saved = [row.touches_saved ? `${row.touches_saved > 0 ? "saved" : "costs"} ${Math.abs(row.touches_saved)} touches` : "", row.seconds_saved ? `${row.seconds_saved > 0 ? "saved" : "costs"} ${fmtSec(Math.abs(row.seconds_saved))}` : ""].filter(Boolean).join(" / ");
-          return `<div class="ai-cmp-change"><div><div class="ai-cmp-note">Backend: step ${row.baseline_indexes.join(" + ")}</div><button class="step-link" onclick="shelfAiJump(${i})" title="Show this step on the phone">AI: step ${row.ai_index ?? "—"}</button></div>
-            <div><span class="ai-badge ${{ better: "ai", worse: "backend" }[row.effect] || "tie"}">${esc(row.reason_title)}</span> ${esc(row.text)}<div class="rule">Still legal because: ${esc(row.rule_text)}</div></div>
-            <div class="saved ${{ better: "good", worse: "bad" }[row.effect] || ""}">${esc(saved || "—")}</div></div>`;
-        }).join("");
-        const why = c.why || {};
-        setBody(`
-          ${recHtml}
-          ${how}
-          <div class="ai-cmp-verdict ${verdictClass}">${esc(verdictText)}<small>${esc(onPhone)}</small></div>
-          <div class="ai-cmp-tools"><button type="button" class="cc-chip" onclick="shelfAiExport('pdf')" title="Opens the print dialog. Choose Save as PDF.">⬇ Export report (PDF)</button>
-            <button type="button" class="cc-chip" onclick="shelfAiExport('word')" title="Downloads a Word document">⬇ Download Word document</button>
-            <span class="ai-cmp-note">A short report for sharing: result, how the AI plans, bay by bay, and where the backend is better.</span></div>
-          <div class="ai-cmp-note">${plannerFacts(c).map(esc).join("<br>")}</div>
-          <div>${parityLine}</div>
-          <div class="ai-cmp-note"><b>Accuracy:</b> ${esc((c.accuracy || {}).text || "")}</div>
-          <div class="ai-cmp-cards">${cards}</div>
-          <div><b>Why this plan:</b> ${esc(why.overall || c.explanation)} <span class="ai-cmp-note">(${why.source === "model" ? "worded by the AI model from the numbers above" : "computed text"})</span></div>
-          <div class="ai-cmp-section-title">Bay by bay: who suggests what</div>
-          <div class="ai-cmp-note"><b>Server</b> is the planner v2, already planned by the backend. <b>AI</b> is built from the raw list (v1) by the rule. Lower is better in every column; the green number is the better one. “Why” says what made the AI better or worse in that bay.</div>
-          <table class="ai-cmp-table ai-bay-table"><thead><tr><th>Bay</th><th>Steps</th><th>Touches</th><th>Taps</th><th>Est. time</th><th>Blocked</th><th>Cart trips</th><th title="Changing shelf: bending down or reaching up">Bends</th><th title="Bays and shelf positions walked">Walk</th><th>Better</th></tr></thead><tbody>${bays}${totalRow}</tbody></table>
-          <div class="ai-cmp-tools"><div class="ai-cmp-section-title">Steps that changed (${c.changes.length})</div>
-            <label><input type="checkbox" id="ai-cmp-changed-only" ${ai.changedOnly ? "checked" : ""}> Show changed steps only</label>
-            <span class="ai-cmp-note">Click a step number to see it on the phone.</span></div>
-          <div>${list || '<div class="ai-cmp-note">No step changed.</div>'}</div>
-          <div class="ai-cmp-note">Touch = one pick up or put down. Times are estimates from per-action constants (${esc(c.effort_model.source)}), not measured. ${esc(c.effort_model.time_note)}</div>`);
-        const box = $("ai-cmp-changed-only");
-        if (box) box.addEventListener("change", () => { ai.changedOnly = box.checked; render_(); });
-      }
-
-      function buildRows(c) {
-        if (ai.changedOnly || !c.per_step) return c.changes;
-        const byAi = {};
-        c.changes.forEach((ch) => { if (ch.ai_index != null) (byAi[ch.ai_index] = byAi[ch.ai_index] || []).push(ch); });
-        const rows = [];
-        (c.per_step.ai || []).forEach((r) => {
-          (byAi[r.index] || [{ ai_index: r.index, baseline_indexes: ai.aiToBase[r.index] || [], product: r.product }]).forEach((x) => rows.push(x));
-        });
-        return rows;
-      }
-
-      window.afterShelfLoad = async function (data, taskId) {
-        ai.taskId = String(taskId); ai.compare = null; ai.optimized = null; ai.backendPlan = null; ai.phonePlan = null; ai.active = false;
-        ai.lists = null; ai.engine = null; ai.status = "loading"; ai.fallbackReasons = [];
-        ai.notes = null; ai.noteByAi = {}; ai.markByBase = {};
-        state.actionListTab = null;
-        const refreshLists = () => { if (typeof renderActionList === "function") renderActionList(true); };
-        setSummary(`building the AI plan for Task #${taskId}…`);
-        setBody('<div class="ai-cmp-note">Comparing…</div>');
-        updateComboLabel();
-        try {
-          const res = await fetch(`${getApiBase()}/api/runner/shelf_reset/planner_compare`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ task_id: taskId, instance: state.instance, include_per_step: true, phone_order: phoneOrder() }),
-          });
-          const out = await res.json();
-          if (String(state.dataset) !== ai.taskId) return;
-          if (!res.ok || !out || out.status !== "success") {
-            ai.status = "failed";
-            refreshLists();
-            setSummary(out && out.status === "disabled" ? "turned off on the server" : "could not compare");
-            setBody(`<div class="ai-cmp-note">${esc((out && out.message) || "The comparison could not be loaded.")}</div>`);
-            return;
-          }
-          ai.compare = out.comparison;
-          ai.optimized = out.optimized;
-          ai.backendPlan = out.backend_plan || null;
-          ai.lists = out.order_lists || null;
-          ai.engine = out.comparison.engine || null;
-          ai.notes = out.comparison.step_notes || null;
-          ai.noteByAi = {}; ai.markByBase = {};
-          if (ai.notes) {
-            ai.notes.ai.forEach((n) => { ai.noteByAi[n.ai_index] = n; });
-            ai.notes.backend.forEach((n) => { ai.markByBase[n.index] = n; });
-          }
-          ai.fallbackReasons = (out.parity && out.parity.fallback_triggered) ? (out.parity.fallback_reasons || []) : [];
-          ai.status = "ready";
-          buildMaps(out.comparison.per_step);
-          const failed = Boolean(out.parity && out.parity.fallback_triggered);
-          if (planner() === "ai" && !failed) showPlanOnPhone("ai");
-          else showPlanOnPhone("backend");
-          updateComboLabel();
-          render_();
-          refreshLists();
-        } catch (err) {
-          ai.status = "failed";
-          updateComboLabel();
-          refreshLists();
-          setSummary("could not compare");
-          setBody('<div class="ai-cmp-note">The comparison could not be loaded.</div>');
-        }
-      };
-
-      // Changing the planner plays that planner's list at once, in the phone order already compared.
-      const plannerSelect = $("planner-select");
-      if (plannerSelect) {
-        plannerSelect.addEventListener("change", () => {
-          if (ai.status === "ready") showPlanOnPhone(planner() === "ai" && !(ai.fallbackReasons || []).length ? "ai" : "backend");
-          updateComboLabel();
-        });
-      }
-    })();
   </script>
   <!-- Every action in the order the phone lists them: done, on screen now, still to do. A drawer on the right edge, so it is one click away at any moment, also mid-reset. -->
 </body>
