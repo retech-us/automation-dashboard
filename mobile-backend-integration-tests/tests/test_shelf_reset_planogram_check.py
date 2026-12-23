@@ -265,12 +265,29 @@ class PlanogramCheckPageTests(unittest.TestCase):
         self.assertIn("renderActionList();", PAGE)
         for word in (
             '"done" : (i === cur ? "now" : "left")', "actionListJump(${i})", "setActionListFilter('${key}')",
-            "actionListSwitch(",
         ):
             self.assertIn(word, PAGE)
         # The AI planner is not shown in the action list any more.
         self.assertNotIn("setActionListTab('${key}')", PAGE)
         self.assertNotIn('"AI planner"', PAGE)
+
+    def test_the_ai_planner_is_removed_from_the_page(self):
+        for word in ("shelfAi", "planner-select", "phone-order-select", "ai-compare-panel", "combo-label",
+                     "afterShelfLoad", "planner_compare", "actionListSource", "actionListSwitch", "ai-cmp-"):
+            self.assertNotIn(word, PAGE, word)
+
+    def test_every_inline_handler_calls_a_function_the_page_defines(self):
+        # A click on a row or button that names a missing function fails silently for the user.
+        import re
+        handlers = set(re.findall(r'on(?:click|change|keydown|input)="(?:[^"]*?[^\w$.])?([A-Za-z_$][\w$]*)\(', PAGE))
+        defined = set(re.findall(r"function\s+([A-Za-z_$][\w$]*)\s*\(", PAGE)) | set(re.findall(r"window\.([A-Za-z_$][\w$]*)\s*=", PAGE))
+        self.assertIn("actionListJump", handlers)
+        builtins = {"Number", "String", "Boolean", "alert", "confirm", "setTimeout", "open", "print"}
+        self.assertEqual(sorted(handlers - defined - builtins), [])
+
+    def test_the_planogram_check_card_is_capped_so_the_views_stay_on_screen(self):
+        # A finished bay's comparison (realogram and planogram tiles) scrolls inside the card instead of pushing the views down.
+        self.assertIn(".step-panel-main .compliance-card { max-height: 120px; overflow-y: auto; }", PAGE)
 
     def test_each_action_is_one_clean_line_and_the_current_one_blinks(self):
         # One line per action: "Bay · Shelf · Pos → Bay · Shelf · Pos", built by clearRoute from the same move data as routeText.

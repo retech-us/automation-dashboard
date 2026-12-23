@@ -60,8 +60,6 @@ from core.backend_shelf_actions import (
     validate_backend_shelf_actions,
 )
 from core import scan_issue_investigator as _scan_investigator
-from core import reset_sequence_api as _reset_sequence_api
-from core import planner_compare_api as _planner_compare_api
 from core.xlsx_export import XLSX_MIME, build_xlsx, safe_filename
 from core.constance_live import ReadError, forget_session, read_cached_values, read_constance_values
 from core.scan_issue_investigator import fetch_scan_payloads, fetch_shelf_counts, investigate_scan_problem, parse_scan_url, placement_for_task_scans, planogram_slots
@@ -1688,7 +1686,6 @@ def _backend_actions_payload(
     plan_order: bool = False,
 ) -> Dict[str, Any]:
     """The steps in the one order the associate works them, the phone's, plus a read-only report."""
-    _reset_sequence_api.remember_load(task_id, raw_items, shelf_products)
     # Finished actions stay in the phone-order replay, so a completed task can still be checked.
     mobile = mobile_display_actions(raw_items, shelf_products=shelf_products, include_handled=True, plan_order=plan_order)
     validation = validate_backend_shelf_actions(raw_items, shelf_products=shelf_products, plan_order=plan_order)
@@ -1974,31 +1971,6 @@ def _merge_action_rows(base_rows: List[Dict[str, Any]], updates: List[Dict[str, 
             seen.add(key)
         merged.append(row)
     return merged
-
-
-def planner_compare_shelf(payload: Dict[str, Any]):
-    """Reads the shelf occupancy the page uses for one task's rows (the before photo), or None without a sign-in."""
-    instance = str(payload.get("instance") or "").strip()
-    if not instance:
-        return None
-    base_url = normalize_backend_url(instance)
-    token = INSTANCE_TOKENS.get(base_url) or (TOKEN if BASE_URL and normalize_backend_url(BASE_URL) == base_url else None)
-    if not token:
-        return None
-    return lambda raw_rows: _shelf_scan_products(base_url, token, raw_rows)[0]
-
-
-def planner_compare_fetcher(payload: Dict[str, Any]):
-    """Reads one action-list request for the planner comparison, or None when there is no sign-in for the instance."""
-    instance = str(payload.get("instance") or "").strip()
-    task_id = str(payload.get("task_id") or "").strip()
-    if not instance or not task_id.isdigit():
-        return None
-    base_url = normalize_backend_url(instance)
-    token = INSTANCE_TOKENS.get(base_url) or (TOKEN if BASE_URL and normalize_backend_url(BASE_URL) == base_url else None)
-    if not token:
-        return None
-    return lambda query: _planner_compare_api.fetch_pages(base_url, token, task_id, query, ssl_ctx)
 
 
 def fetch_live_task_actions(
@@ -6776,18 +6748,6 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
         elif self.path.startswith("/api/runner/shelf_reset/sequence"):
             resp_data = self._handle_shelf_reset_sequence(payload)
             self._send_json(resp_data)
-            return
-
-        elif self.path.startswith("/api/runner/shelf_reset/optimize_sequence"):
-            self._send_json(_reset_sequence_api.handle(payload, compare=False), compact=True)
-            return
-
-        elif self.path.startswith("/api/runner/shelf_reset/compare_sequences"):
-            self._send_json(_reset_sequence_api.handle(payload, compare=True), compact=True)
-            return
-
-        elif self.path.startswith("/api/runner/shelf_reset/planner_compare"):
-            self._send_json(_planner_compare_api.handle(payload, planner_compare_fetcher(payload), planner_compare_shelf(payload)), compact=True)
             return
 
         self._send_json({"error": "Endpoint not found"}, status=404)
