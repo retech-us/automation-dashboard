@@ -208,6 +208,34 @@ def facing_check(
         for group, sources in surplus.items() for source in sources if source[1] > 0
     ]
 
+    # Slot rule: increase and decrease are only for a product found in its planned slot (planned and found
+    # on the same shelf). Everything else is listed in not_in_slot with what was expected and what was found.
+    planned_where: Dict[Tuple[str, str], List[str]] = defaultdict(list)
+    for l in lines:
+        if l["planned_facings"]:
+            planned_where[(l["section"], l["upc"])].append(
+                f"{_label(l['section'], l['shelf'])} ({l['planned_facings']} planned)")
+    increase: List[Dict[str, Any]] = []
+    decrease: List[Dict[str, Any]] = []
+    not_in_slot: List[Dict[str, Any]] = []
+    for l in lines:
+        place = _label(l["section"], l["shelf"])
+        base = {"place": place, "upc": l["upc"], "name": l["name"]}
+        if l["status"] == "short_facing":
+            increase.append({**base, "expected": l["planned_facings"], "found": l["detected_facings"],
+                             "to_add": -l["delta"], "in_slot": True})
+        elif l["status"] == "extra_facing":
+            decrease.append({**base, "expected": l["planned_facings"], "found": l["detected_facings"],
+                             "to_remove": l["delta"], "in_slot": True})
+        elif l["status"] == "missing":
+            not_in_slot.append({**base, "kind": "planned_not_found", "expected": l["planned_facings"],
+                                "found": 0, "has_action": l["upc"] in has_action})
+        elif l["status"] == "unplanned":
+            not_in_slot.append({**base, "kind": "found_off_plan", "expected": 0,
+                                "found": l["detected_facings"],
+                                "planned_on": planned_where.get((l["section"], l["upc"]), []),
+                                "has_action": l["upc"] in has_action})
+
     summary: Dict[str, int] = defaultdict(int)
     for l in lines:
         summary[l["status"]] += 1
@@ -218,4 +246,7 @@ def facing_check(
         "moves": moves,
         "not_generated": not_generated,
         "unplaced": unplaced,
+        "increase": increase,
+        "decrease": decrease,
+        "not_in_slot": not_in_slot,
     }
