@@ -1228,6 +1228,8 @@
     .compliance-card .cc-bay-detail, .compliance-card .cc-time, .compliance-card .cc-note { color: var(--text-muted); font-size: 10.5px; margin-left: 6px; }
     .compliance-card .cc-note { margin-left: 0; }
     .compliance-card .cc-time { margin: 6px 0 0; }
+    .finish-check { margin: 0 0 10px; padding: 12px 14px; font-size: 12px; }
+    .finish-check .cc-chip { font-size: 11.5px; padding: 4px 10px; }
     .cmp-head { margin-bottom: 4px; }
     .cmp-scroll { overflow-x: auto; padding-bottom: 4px; }
     .cmp-body { display: grid; grid-template-columns: minmax(min-content, 1fr) 38px minmax(min-content, 1fr); min-width: 100%; }
@@ -2526,6 +2528,8 @@
 
   <!-- One screen: phone | current action + action list | shelf map + where blocked -->
   <div class="workspace">
+  <!-- Shown once every step is played: the Planogram check widget, in the place of the side-by-side planogram and realogram. -->
+  <section id="finish-check" class="compliance-card finish-check" aria-label="Planogram check after the reset" hidden></section>
   <main id="main-dashboard-grid" class="dashboard-grid">
 
     <!-- =======================================================================
@@ -4693,18 +4697,21 @@
 
     function renderComplianceCard() {
       const card = document.getElementById("compliance-card");
-      if (!card) return;
+      const finishBox = document.getElementById("finish-check");
+      if (!card || !finishBox) return;
       const bays = resetBays();
-      if (!state.backendMode || !bays.length) {
-        card.hidden = true;
-        return;
-      }
-      card.hidden = false;
+      const finished = state.steps.length > 0 && state.stepIndex >= state.steps.length;
+      // Before the last step the widget sits in the header; once every step is played it moves to the large panel below the shelf.
+      const host = finished ? finishBox : card;
+      card.hidden = true;
+      finishBox.hidden = true;
+      if (!state.backendMode || !bays.length) return;
+      host.hidden = false;
       if (state.planogramStatus !== "ready") {
         const note = state.planogramStatus === "loading"
           ? "Loading the planogram to compare against…"
           : (state.planogramMessage || "Planogram comparison is not available for this task.");
-        card.innerHTML = `<div class="cc-head"><strong>Planogram check</strong></div><div class="cc-note">${escapeText(note)}</div>${complianceTimingLine()}`;
+        host.innerHTML = `<div class="cc-head"><strong>Planogram check</strong></div><div class="cc-note">${escapeText(note)}</div>${complianceTimingLine()}`;
         renderPlanogramExplain();
         return;
       }
@@ -4718,12 +4725,12 @@
       });
       state.bayDoneReady = true;
       if (state.compareBay && !(progress.get(state.compareBay) || {}).done) state.compareBay = null;
-      const finished = state.steps.length > 0 && state.stepIndex >= state.steps.length;
-      if (finished && !state.compareBay && bays.length) state.compareBay = bays[0];
       const chips = bays.map((bay) => {
         const p = progress.get(bay);
         if (!p.done) return `<span class="cc-chip waiting" title="Compared with the planogram after this bay's last action">Bay ${escapeText(bay)} · ${p.left} left</span>`;
         const c = planogramCheck(bay);
+        // After the reset the chips open the place-by-place list; during the reset they open the bay's comparison.
+        if (finished) return `<button type="button" class="cc-chip done" onclick="openPlanogramExplain('${escapeText(bay)}')" title="Every place of this bay, in More details">Bay ${escapeText(bay)} · ${c.right} of ${c.places} right</button>`;
         return `<button type="button" class="cc-chip done${state.compareBay === bay ? " on" : ""}" onclick="setCompareBay('${escapeText(bay)}')">Bay ${escapeText(bay)} · ${c.right} of ${c.places} right</button>`;
       }).join("");
       let final = "";
@@ -4735,10 +4742,12 @@
           <button type="button" class="cc-chip" onclick="openResetCheck()">Reset complete check</button></div>`;
       }
       const anyDone = bays.some((bay) => progress.get(bay).done);
-      const panel = state.compareBay
-        ? comparePanelHtml(state.compareBay)
-        : `<div class="cc-note">${anyDone ? "Pick a finished bay to compare it with the planogram." : "A bay is compared with the planogram once its last action is played."}</div>`;
-      card.innerHTML = `
+      // After the reset the side-by-side comparison is replaced by this widget: the summary and the bay chips only.
+      const panel = finished ? ""
+        : state.compareBay
+          ? comparePanelHtml(state.compareBay)
+          : `<div class="cc-note">${anyDone ? "Pick a finished bay to compare it with the planogram." : "A bay is compared with the planogram once its last action is played."}</div>`;
+      host.innerHTML = `
         <div class="cc-head"><strong>Planogram check</strong></div>
         ${final}
         <div class="cc-chips">${chips}</div>
