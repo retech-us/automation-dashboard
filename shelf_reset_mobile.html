@@ -1230,6 +1230,22 @@
     .compliance-card .cc-time { margin: 6px 0 0; }
     .finish-check { margin: 0 0 10px; padding: 12px 14px; font-size: 12px; }
     .finish-check .cc-chip { font-size: 11.5px; padding: 4px 10px; }
+    .finish-compare { margin: 0 0 10px; padding: 10px 12px; border-radius: 10px; background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(148, 163, 184, 0.25); }
+    .finish-compare[hidden] { display: none; }
+    .finish-compare-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+    .finish-bay-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .finish-bay-tabs button { font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 6px; border: 1px solid rgba(148, 163, 184, 0.4); background: transparent; color: #e2e8f0; cursor: pointer; }
+    .finish-bay-tabs button.active { background: #2563eb; border-color: #2563eb; color: #fff; }
+    .finish-compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 900px) { .finish-compare-grid { grid-template-columns: 1fr; } }
+    .finish-col-title { font-size: 11px; font-weight: 800; color: #e2e8f0; margin-bottom: 6px; }
+    .finish-legend { margin-top: 6px; font-size: 10.5px; color: #94a3b8; display: flex; gap: 10px; flex-wrap: wrap; }
+    .finish-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: middle; border: 2px solid; }
+    [data-theme="light"] .finish-compare { background: #ffffff; border-color: #cbd5e1; }
+    [data-theme="light"] .finish-bay-tabs button { color: #0f172a; border-color: #94a3b8; }
+    [data-theme="light"] .finish-bay-tabs button.active { color: #ffffff; }
+    [data-theme="light"] .finish-col-title { color: #0f172a; }
+    [data-theme="light"] .finish-legend { color: #475569; }
     .cmp-head { margin-bottom: 4px; }
     .cmp-scroll { overflow-x: auto; padding-bottom: 4px; }
     .cmp-body { display: grid; grid-template-columns: minmax(min-content, 1fr) 38px minmax(min-content, 1fr); min-width: 100%; }
@@ -2530,6 +2546,32 @@
   <div class="workspace">
   <!-- Shown once every step is played: the Planogram check widget, in the place of the side-by-side planogram and realogram. -->
   <section id="finish-check" class="compliance-card finish-check" aria-label="Planogram check after the reset" hidden></section>
+  <!-- Shown once every step is played: the planogram and the realogram of one bay, side by side. -->
+  <section id="finish-compare" class="finish-compare" hidden aria-label="Planogram and realogram after the reset">
+    <div class="finish-compare-head">
+      <div>
+        <div class="panel-title"><span>🏁</span> Reset finished · planogram vs realogram</div>
+        <div id="finish-compare-summary" class="panel-subtitle"></div>
+      </div>
+      <div id="finish-compare-bays" class="finish-bay-tabs"></div>
+    </div>
+    <div class="finish-compare-grid">
+      <div>
+        <div class="finish-col-title">📐 Planogram · what it should be</div>
+        <div id="finish-plan"></div>
+      </div>
+      <div>
+        <div class="finish-col-title">🛒 Realogram · what is on the shelf now</div>
+        <div id="finish-real"></div>
+        <div class="finish-legend">
+          <span><i style="border-color:#10b981; background:rgba(16,185,129,0.16);"></i>right product</span>
+          <span><i style="border-color:#ef4444; background:rgba(239,68,68,0.18);"></i>wrong product</span>
+          <span><i style="border-color:#f59e0b; background:rgba(245,158,11,0.18);"></i>unidentified</span>
+          <span><i style="border-color:#ef4444; border-style:dashed;"></i>empty or not planned</span>
+        </div>
+      </div>
+    </div>
+  </section>
   <main id="main-dashboard-grid" class="dashboard-grid">
 
     <!-- =======================================================================
@@ -4756,6 +4798,109 @@
       renderPlanogramExplain();
     }
 
+    // The realogram of one bay as it is on the shelf now: each place marked against the planogram.
+    function realogramBayHtml(bay) {
+      const plan = state.planogram || {};
+      const slots = (state.slots || []).filter((s) => normalizeBay(s.bay || "1") === bay);
+      const slotByKey = new Map(slots.map((s) => [placeKeyOf(s), s]));
+      const places = new Map();
+      const addPlace = (shelf, pos) => {
+        const k = Number(shelf);
+        if (!places.has(k)) places.set(k, new Set());
+        places.get(k).add(Number(pos));
+      };
+      slots.forEach((s) => addPlace(s.shelf, s.position));
+      Object.keys(plan).forEach((key) => {
+        const [b, shelf, pos] = key.split("|");
+        if (normalizeBay(b) === bay) addPlace(shelf, pos);
+      });
+      const rows = [...places.keys()].sort((a, b) => b - a).map((shelf) => {
+        const cells = [...places.get(shelf)].sort((a, b) => a - b).map((pos) => {
+          const key = `${bay}|${shelf}|${pos}`;
+          const want = plan[key];
+          const wantUpc = want ? normUpc(want.upc) : "";
+          const planned = Boolean(want && (wantUpc || want.name));
+          const slot = slotByKey.get(key);
+          const here = slot ? presentFacings(slot) : [];
+          let status;
+          if (!here.length) status = planned ? "empty" : "none";
+          else status = wantUpc ? placeCheck(slot, wantUpc) : "wrong";
+          const names = [...new Set(here.map((f) => productWords(f.label, f.identifiedUpc || f.upc)))].join(", ");
+          const inner = !here.length ? ""
+            : `<span class="plan-name">${escapeText(status === "unidentified" ? "Unidentified" : names)}</span>`;
+          const count = here.length > 1 ? `<i class="cmp-count">×${here.length}</i>` : "";
+          const cls = ["plan-tile", status === "none" ? "empty-place" : (status === "empty" ? "cmp-empty" : `cmp-${status}`)].join(" ");
+          const tip = `Bay ${bay} · Shelf ${shelf} · Position ${pos}\nPlanned: ${planned ? (want.name || wantUpc) : "nothing"}\nOn the shelf: ${here.length ? names : "nothing"}`;
+          return `<div class="${cls}" title="${escapeText(tip)}">${inner}${count}<i class="plan-pos">${pos}</i></div>`;
+        }).join("");
+        return `<div class="plan-shelf"><span class="plan-shelf-label">S${shelf}</span>${cells}</div>`;
+      }).join("");
+      return `<div class="plan-bay">${rows || '<div class="bay-photo-missing">No realogram for this bay.</div>'}</div>`;
+    }
+
+    // The planogram of one bay for the finished view: every planned place with its product name, so the
+    // names read even where the product photo is not available.
+    function planogramCompareBayHtml(bay) {
+      const plan = state.planogram || {};
+      const places = new Map();
+      (state.slots || []).filter((s) => normalizeBay(s.bay || "1") === bay).forEach((s) => {
+        const k = Number(s.shelf);
+        if (!places.has(k)) places.set(k, new Set());
+        places.get(k).add(Number(s.position));
+      });
+      Object.keys(plan).forEach((key) => {
+        const [b, shelf, pos] = key.split("|");
+        if (normalizeBay(b) !== bay) return;
+        const k = Number(shelf);
+        if (!places.has(k)) places.set(k, new Set());
+        places.get(k).add(Number(pos));
+      });
+      const rows = [...places.keys()].sort((a, b) => b - a).map((shelf) => {
+        const cells = [...places.get(shelf)].sort((a, b) => a - b).map((pos) => {
+          const key = `${bay}|${shelf}|${pos}`;
+          const want = plan[key];
+          const wantUpc = want ? normUpc(want.upc) : "";
+          const planned = Boolean(want && (wantUpc || want.name));
+          const label = planned ? (want.name || wantUpc) : "";
+          const tip = `Bay ${bay} · Shelf ${shelf} · Position ${pos}\n${planned ? `${label}${wantUpc ? ` · UPC ${wantUpc}` : ""}` : "Nothing is planned here"}`;
+          return `<div class="plan-tile${planned ? "" : " empty-place"}" title="${escapeText(tip)}">${planned ? `<span class="plan-name">${escapeText(label)}</span>` : ""}<i class="plan-pos">${pos}</i></div>`;
+        }).join("");
+        return `<div class="plan-shelf"><span class="plan-shelf-label">S${shelf}</span>${cells}</div>`;
+      }).join("");
+      return `<div class="plan-bay">${rows || '<div class="bay-photo-missing">No planogram for this bay.</div>'}</div>`;
+    }
+
+    function setFinishBay(bay) {
+      state.finishBay = String(bay);
+      renderFinishCompare();
+    }
+
+    // Shown only once every step is played: planogram and realogram of the same bay, side by side.
+    function renderFinishCompare() {
+      const box = document.getElementById("finish-compare");
+      if (!box) return;
+      const done = Boolean(state.backendMode && state.steps.length && state.stepIndex >= state.steps.length && (state.slots || []).length);
+      box.hidden = !done;
+      if (!done) return;
+      const bays = resetBays();
+      if (!bays.includes(state.finishBay)) state.finishBay = bays[0] || "";
+      const bay = state.finishBay;
+      document.getElementById("finish-compare-bays").innerHTML = bays.map((b) =>
+        `<button type="button" class="${b === bay ? "active" : ""}" onclick="setFinishBay('${escapeText(b)}')">Bay ${escapeText(b)}</button>`).join("");
+      const ready = state.planogramStatus === "ready";
+      const summary = document.getElementById("finish-compare-summary");
+      if (ready) {
+        const one = planogramCheck(bay);
+        const all = planogramCheck(null);
+        summary.textContent = `Bay ${bay}: ${one.right} of ${one.places} places as the planogram wants. All bays: ${all.right} of ${all.places}.`;
+        document.getElementById("finish-plan").innerHTML = planogramCompareBayHtml(bay);
+      } else {
+        summary.textContent = state.planogramMessage || (state.planogramStatus === "loading" ? "Loading the planogram…" : "No planogram to compare against.");
+        document.getElementById("finish-plan").innerHTML = '<div class="bay-photo-missing">No planogram loaded.</div>';
+      }
+      document.getElementById("finish-real").innerHTML = realogramBayHtml(bay);
+    }
+
     // Master Render Method
     function render() {
       const isCompleted = state.stepIndex >= state.steps.length;
@@ -4765,6 +4910,7 @@
 
       // 2. Render Card 2 (Planogram Rack Map)
       renderShelfRack();
+      renderFinishCompare();
 
       // 3. Render Card 3 (Action Details & Explainer)
       renderActionDetails(isCompleted);
