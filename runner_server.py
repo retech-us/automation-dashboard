@@ -59,6 +59,8 @@ from core.backend_shelf_actions import (
     shelf_slots_from_backend_actions,
     validate_backend_shelf_actions,
 )
+from core.corrected_order import corrected_order
+from core.facing_check import facing_check, planogram_facing_rows, scan_detections
 from core import scan_issue_investigator as _scan_investigator
 from core.xlsx_export import XLSX_MIME, build_xlsx, safe_filename
 from core.constance_live import ReadError, forget_session, read_cached_values, read_constance_values
@@ -1661,7 +1663,11 @@ def _shelf_scan_products(
             "status": "not_used", "scans": len(payloads), "positions": 0, "bay_photos": photos,
             "message": "The before photo lists no products, so occupancy comes from the action rows only.",
         }
-    return products, {"status": "used", "scans": len(payloads), "positions": len(products), "bay_photos": photos}
+    return products, {
+        "status": "used", "scans": len(payloads), "positions": len(products), "bay_photos": photos,
+        # Every detected facing, for the facing check. The load takes it out before the payload is built.
+        "detections": scan_detections(payloads),
+    }
 
 
 def _planogram_info(raw_items: List[Dict[str, Any]]) -> Dict[str, Any]:
@@ -1689,6 +1695,8 @@ def _backend_actions_payload(
     # Finished actions stay in the phone-order replay, so a completed task can still be checked.
     mobile = mobile_display_actions(raw_items, shelf_products=shelf_products, include_handled=True, plan_order=plan_order)
     validation = validate_backend_shelf_actions(raw_items, shelf_products=shelf_products, plan_order=plan_order)
+    # Emulator phase 1: the corrected run order and what each blocked step waits for. Read-only; the phone keeps its order.
+    validation["sequence_plan"] = corrected_order(raw_items, shelf_products=shelf_products, plan_order=plan_order)
     instance = base_url.replace("https://", "").replace("http://", "").split(".")[0]
     scan_info = dict(shelf_scan or {"status": "not_used", "scans": 0, "positions": 0})
     bay_photos = scan_info.pop("bay_photos", None) or {}
@@ -1806,6 +1814,7 @@ def run_shelf_reset_backend_actions(payload: Dict[str, Any]) -> Dict[str, Any]:
     else:
         shelf_products, shelf_scan = _shelf_scan_products(base_url, token, raw_items)
     scan_pool.shutdown(wait=False)
+    detections = (shelf_scan or {}).pop("detections", None) or []
     timings["loaded_s"] = round(time.time() - started, 1)
     result = _backend_actions_payload(
         base_url,
@@ -1817,8 +1826,50 @@ def run_shelf_reset_backend_actions(payload: Dict[str, Any]) -> Dict[str, Any]:
         shelf_scan=shelf_scan,
         plan_order=str(payload.get("phone_order") or "").lower() == "plan",
     )
+    if isinstance(result.get("validation"), dict):
+        result["validation"]["facing_check"] = _facing_check_result(base_url, token, raw_items, detections)
     timings["total_s"] = round(time.time() - started, 1)
     result["timings"] = timings
+    return result
+
+
+def _planogram_rows_and_upcs(base_url: str, token: str, planogram_id: int) -> Tuple[List[Dict[str, Any]], Dict[str, Dict[str, str]]]:
+    """The planogram's item rows, and each product's UPC. Each product is looked up once and kept in memory."""
+    opener = _scan_investigator._default_opener
+    rows = _scan_investigator._planogram_rows(opener, base_url, token, str(planogram_id))
+    product_ids = sorted({
+        str((row.get("product") or {}).get("id"))
+        for row in rows if (row.get("product") or {}).get("id") is not None
+    })
+    missing = [pid for pid in product_ids if (base_url, pid) not in _PRODUCT_UPC_CACHE]
+
+    def lookup(product_id: str) -> None:
+        found = _scan_investigator._product_upcs(opener, base_url, token, [product_id])
+        _PRODUCT_UPC_CACHE[(base_url, product_id)] = found.get(product_id, {"upc": "", "title": ""})
+
+    with ThreadPoolExecutor(max_workers=PLANOGRAM_PRODUCT_WORKERS) as pool:
+        for future in [pool.submit(lookup, pid) for pid in missing]:
+            future.result()
+    return rows, {pid: _PRODUCT_UPC_CACHE[(base_url, pid)] for pid in product_ids}
+
+
+def _facing_check_result(base_url: str, token: str, raw_items: List[Dict[str, Any]], detections: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Planogram facings against the before photo, for the page's facing card. Read-only: it never changes a step."""
+    if not detections:
+        return {"status": "not_used", "message": "The before photo lists no facings, so there is nothing to compare."}
+    planogram_id = _planogram_info(raw_items).get("id")
+    if not planogram_id:
+        return {"status": "unavailable", "message": "The action rows name no planogram."}
+    try:
+        rows, upcs = _planogram_rows_and_upcs(base_url, token, planogram_id)
+    except Exception as exc:
+        return {"status": "unavailable", "message": f"The planogram could not be read ({exc})."}
+    backend_upcs = {str(row.get("upc") or "") for row in raw_items if row.get("upc")}
+    try:
+        result = facing_check(planogram_facing_rows(rows, upcs), detections, backend_upcs)
+    except Exception as exc:
+        return {"status": "unavailable", "message": f"The facing check could not run ({exc})."}
+    result.update({"status": "ready", "planogram_id": int(planogram_id)})
     return result
 
 
@@ -1873,22 +1924,7 @@ def run_shelf_planogram(payload: Dict[str, Any]) -> Dict[str, Any]:
         return {"status": "error", "error_code": "AUTH_REQUIRED", "base_url": base_url, "message": str(exc)}
     started = time.time()
     try:
-        opener = _scan_investigator._default_opener
-        rows = _scan_investigator._planogram_rows(opener, base_url, token, str(planogram_id))
-        product_ids = sorted({
-            str((row.get("product") or {}).get("id"))
-            for row in rows if (row.get("product") or {}).get("id") is not None
-        })
-        missing = [pid for pid in product_ids if (base_url, pid) not in _PRODUCT_UPC_CACHE]
-
-        def lookup(product_id: str) -> None:
-            found = _scan_investigator._product_upcs(opener, base_url, token, [product_id])
-            _PRODUCT_UPC_CACHE[(base_url, product_id)] = found.get(product_id, {"upc": "", "title": ""})
-
-        with ThreadPoolExecutor(max_workers=PLANOGRAM_PRODUCT_WORKERS) as pool:
-            for future in [pool.submit(lookup, pid) for pid in missing]:
-                future.result()
-        upcs = {pid: _PRODUCT_UPC_CACHE[(base_url, pid)] for pid in product_ids}
+        rows, upcs = _planogram_rows_and_upcs(base_url, token, planogram_id)
     except Exception as exc:
         return {"status": "unavailable", "base_url": base_url, "message": f"The planogram could not be read ({exc})."}
     places = planogram_places(rows, upcs)
@@ -1896,7 +1932,7 @@ def run_shelf_planogram(payload: Dict[str, Any]) -> Dict[str, Any]:
         "status": "ready",
         "planogram_id": planogram_id,
         "places": places,
-        "products": len(product_ids),
+        "products": len(upcs),
         "without_upc": sum(1 for place in places.values() if not place["upc"]),
         "took_s": round(time.time() - started, 1),
     }

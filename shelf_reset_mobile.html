@@ -425,7 +425,7 @@
       --border-strong: #cbd5e1;
       --text-main: #0f172a;
       --text-muted: #475569;
-      --text-dim: #64748b;
+      --text-dim: #4b5b70;
     }
 
     [data-theme="light"] body {
@@ -1784,6 +1784,12 @@
       white-space: nowrap;
     }
 
+    .trace-from { color: #e2e8f0; }
+    .trace-to { color: #cbd5e1; }
+    .trace-loc.is-current { color: var(--accent-blue); }
+    .trace-to.is-current { color: #c084fc; }
+    .trace-name { color: #ffffff; }
+    .trace-name.is-done { color: var(--text-muted); }
     .trace-loc {
       font-family: 'JetBrains Mono', monospace;
       font-size: 12px;
@@ -2348,6 +2354,43 @@
     [data-theme="light"] summary { color: #64748b; }
     [data-theme="light"] .clearance-qa-val { color: #0f172a; }
     [data-theme="light"] .trace-loc { color: #0f172a; }
+    [data-theme="light"] .trace-to { color: #334155; }
+    [data-theme="light"] .trace-loc.is-current { color: #1d4ed8; }
+    [data-theme="light"] .trace-to.is-current { color: #7e22ce; }
+    [data-theme="light"] .trace-name { color: #0f172a; }
+    [data-theme="light"] .trace-name.is-done { color: #64748b; }
+    [data-theme="light"] .act-row .n { color: #475569; }
+    [data-theme="light"] .act-row small { color: #475569; }
+    [data-theme="light"] .act-group { background: #e2e8f0; color: #334155; }
+    [data-theme="light"] .act-row.left .route { color: #475569; }
+    /* Bright accent text written inline for the dark theme: darken it on the light background. */
+    [data-theme="light"] [style*="color:#fbbf24"] { color: #b45309 !important; }
+    [data-theme="light"] [style*="color:#34d399"] { color: #047857 !important; }
+    [data-theme="light"] [style*="color:#6ee7b7"] { color: #047857 !important; }
+    [data-theme="light"] [style*="color:#22d3ee"] { color: #0e7490 !important; }
+    [data-theme="light"] .act-row.left { opacity: 1; }
+    [data-theme="light"] .act-row.done { opacity: 1; color: #64748b; }
+    [data-theme="light"] summary { color: #334155; }
+    [data-theme="light"] .act-count { color: #047857; }
+    [data-theme="light"] .act-count.left { color: #b45309; }
+    [data-theme="light"] .walk-route { color: #1d4ed8; }
+    [data-theme="light"] .upc-chip:not(.none) { color: #1e3a8a; }
+    [data-theme="light"] .plan-bay-title { color: #475569; }
+    [data-theme="light"] .realogram-view-toggle button.active { color: #ffffff; }
+    [data-theme="light"] .product-name-txt { color: #0f172a; }
+    [data-theme="light"] .t-filter-chip { color: #c2410c !important; }
+    [data-theme="light"] [style*="color:#fb923c"] { color: #c2410c !important; }
+    [data-theme="light"] [style*="color:#ffffff"]:not(.col-mobile *) { color: #0f172a !important; }
+    [data-theme="light"] [style*="color:#fff;"]:not(.col-mobile *) { color: #0f172a !important; }
+    [data-theme="light"] :not(.col-mobile *)[style*="color:#e2e8f0"] { color: #0f172a !important; }
+    [data-theme="light"] :not(.col-mobile *)[style*="color:#cbd5e1"] { color: #334155 !important; }
+    [data-theme="light"] :not(.col-mobile *)[style*="color:#94a3b8"] { color: #475569 !important; }
+    [data-theme="light"] [style*="color:#38bdf8"] { color: #0369a1 !important; }
+    [data-theme="light"] [style*="color:#60a5fa"] { color: #1d4ed8 !important; }
+    [data-theme="light"] [style*="color:#93c5fd"] { color: #1d4ed8 !important; }
+    [data-theme="light"] [style*="color:#f472b6"] { color: #be185d !important; }
+    [data-theme="light"] [style*="color:#f87171"] { color: #b91c1c !important; }
+    [data-theme="light"] [style*="color:#fca5a5"] { color: #b91c1c !important; }
     [data-theme="light"] td { color: #334155; }
   </style>
 </head>
@@ -2422,9 +2465,9 @@
         <button type="button" id="btn-undo" class="btn btn-secondary" disabled title="Undo previous step">↩ Undo</button>
         <button type="button" id="walk-play" onclick="togglePlay()" title="Play the steps one after another; stops before a product goes to a place that is still taken">▶ Play</button>
         <select id="walk-speed" onchange="setPlaySpeed(this.value)" title="Play speed">
-          <option value="1500">Slow</option>
-          <option value="800" selected>Normal</option>
-          <option value="300">Fast</option>
+          <option value="2500">Slow</option>
+          <option value="1500" selected>Normal</option>
+          <option value="800">Fast</option>
         </select>
         <button type="button" id="walk-next-problem" onclick="nextProblem()" title="Jump to the next step with a problem">Next problem ⚠</button>
       </div>
@@ -2946,7 +2989,7 @@
       backendMode: true,
       validation: null,
       playTimer: null,
-      playSpeed: 800,
+      playSpeed: 1500,
       lastMove: null,
     };
 
@@ -6739,6 +6782,87 @@
           + `</div>`;
       }).join("");
 
+      // The corrected order from the backend (read-only). Its step numbers are the phone's; a blocker's step is matched to the page by action id.
+      const plan = validation.sequence_plan || null;
+      const planStepNumber = (ref) => {
+        if (ref.action_id != null) {
+          const at = state.steps.findIndex((s) => String(s.id) === String(ref.action_id));
+          return at >= 0 ? at + 1 : null;
+        }
+        return stepOnScreen(ref.step);
+      };
+      const planStepList = (nums) => `${nums.length === 1 ? "step" : "steps"} ${nums.join(", ")}`;
+      const planHtml = (() => {
+        if (!plan || !(plan.order || []).length) return "";
+        const blockers = plan.blockers || [];
+        const runnable = plan.order.length;
+        const rows = blockers.map((b) => {
+          const at = planStepNumber(b);
+          const waits = (b.waits_on || []).map((n) => planStepNumber({ step: n }) || n);
+          const doFirst = ((plan.do_first || {})[String(b.step)] || []).map((ref) => planStepNumber(ref) || ref.step);
+          const holder = b.holder_product || "the product there";
+          const reason = b.reason === "never_cleared"
+            ? `Nothing in this task takes ${holder} off that place, so no order can run this step.`
+            : b.reason === "cycle"
+              ? `It waits in a loop with ${planStepList(waits)}: each needs the other, so no order runs them all.`
+              : `It waits on ${planStepList(waits)}, which must run first to take ${holder} off that place. Until then the place is still taken.`;
+          return `<div class="seq-row"><div>`
+            + `<div style="color:#e2e8f0; font-weight:700;">${at ? `Step ${at}` : `Phone step ${b.step}`} · ${escapeText(b.product || "Product")}</div>`
+            + `<div><b>Goes to:</b> ${escapeText(b.target)}${b.holder_product ? `, where ${escapeText(b.holder_product)} is` : ""}.</div>`
+            + `<div>${escapeText(reason)}</div>`
+            + (doFirst.length ? `<div><b>Do first:</b> ${planStepList(doFirst)}.</div>` : "")
+            + `</div>${at ? `<button onclick="jumpToStep(${at - 1})">Step ${at}</button>` : ""}</div>`;
+        }).join("");
+        const summary = `<div style="color:#94a3b8; margin:2px 0 4px;">The phone keeps its own order. In the corrected order, ${runnable} step${runnable === 1 ? " runs" : "s run"} `
+          + `and ${plan.out_of_place} ${plan.out_of_place === 1 ? "is" : "are"} at a different point from the phone's order. `
+          + (blockers.length
+            ? `${blockers.length} step${blockers.length === 1 ? "" : "s"} never run${blockers.length === 1 ? "s" : ""} in this model, because the place ${blockers.length === 1 ? "it needs stays" : "each one needs stays"} taken. Each one says what it waits for.`
+            : "Every step runs in this corrected order.")
+          + `</div>`;
+        const orderList = `<details style="margin-top:4px;"><summary style="cursor:pointer; font-weight:700; color:#cbd5e1;">Corrected run order (${runnable} steps, by the phone's step numbers)</summary>`
+          + `<div style="padding:4px 0; color:#cbd5e1; line-height:1.5;">${plan.order.join(", ")}</div></details>`;
+        return `<div style="margin-top:8px;">`
+          + `<div style="font-size:10px; font-weight:800; letter-spacing:0.04em; text-transform:uppercase; color:#94a3b8;">Corrected order · read-only plan</div>`
+          + summary + rows + orderList
+          + `</div>`;
+      })();
+
+      // Facing check: the planogram's horizontal facings per shelf and product against the before photo. Read-only.
+      const facing = validation.facing_check || null;
+      const facingHtml = (() => {
+        if (!facing) return "";
+        if (facing.status !== "ready") {
+          return `<div style="margin-top:8px; color:#94a3b8;">Facing check: ${escapeText(facing.message || facing.status)}</div>`;
+        }
+        const s = facing.summary || {};
+        const list = (title, items, render) => items.length
+          ? `<details style="margin-top:4px;"><summary style="cursor:pointer; font-weight:700; color:#cbd5e1;">${title} (${items.length})</summary>`
+            + `${items.slice(0, 40).map((item) => `<div class="seq-row"><div>${render(item)}</div></div>`).join("")}`
+            + `${items.length > 40 ? `<div style="color:#94a3b8;">Showing 40 of ${items.length}.</div>` : ""}</details>`
+          : "";
+        const counts = [
+          `<span style="color:#f87171;">${s.extra_facing || 0} extra facing line${(s.extra_facing || 0) === 1 ? "" : "s"}</span>`,
+          `<span style="color:#fb923c;">${s.short_facing || 0} short</span>`,
+          `<span style="color:#f87171;">${s.missing || 0} planned but not on the photo</span>`,
+          `<span style="color:#fbbf24;">${s.unplanned || 0} on a shelf the planogram does not plan</span>`,
+          `<span style="color:#6ee7b7;">${s.ok || 0} ok</span>`,
+        ].join(" · ");
+        return `<div style="margin-top:8px;">`
+          + `<div style="font-size:10px; font-weight:800; letter-spacing:0.04em; text-transform:uppercase; color:#94a3b8;">Facing check · planogram vs before photo · read-only</div>`
+          + `<div style="color:#94a3b8; margin:2px 0 4px;">Counts horizontal facings: boxes stacked in one column are one facing. Vertical facings are not compared yet, so treat this as a draft.</div>`
+          + `<div>${counts}</div>`
+          + list("Extra facings to remove", facing.extra_facings || [],
+              (e) => `<b>${escapeText(e.place)}</b> · ${escapeText(e.name)}: ${e.extra} extra facing${e.extra === 1 ? "" : "s"}`)
+          + list("Moves: product on the wrong shelf", facing.moves || [],
+              (m) => `${escapeText(m.name)}: ${escapeText(m.from)} → ${escapeText(m.to)}, ${m.facings} facing${m.facings === 1 ? "" : "s"}`)
+          + list("Planned but not generated (no action row exists)", facing.not_generated || [],
+              (n) => `<b>${escapeText(n.place)}</b> · ${escapeText(n.name)}: ${n.missing_facings} missing. ${escapeText(n.reason)}`)
+          + ((facing.unplaced || []).length
+            ? `<div style="color:#94a3b8; margin-top:4px;">${facing.unplaced.length} detected facing${facing.unplaced.length === 1 ? "" : "s"} with no planned place to go to.</div>`
+            : "")
+          + `</div>`;
+      })();
+
       const scan = state.shelfScan || {};
       const source = scan.status === "used"
         ? `Positions are checked against the action rows and the before photo (${scan.positions} positions seen).`
@@ -6756,6 +6880,8 @@
         + verdictHtml
         + phaseHtml
         + groupHtml
+        + planHtml
+        + facingHtml
         + flagHtml
         + (others.length ? `<details style="margin-top:8px;"><summary style="cursor:pointer; font-weight:700; color:#cbd5e1;">Other findings (${others.length})</summary>${otherRows}</details>` : "")
         + `<div style="padding-top:8px; color:var(--text-dim);">Read-only: nothing is sorted or changed. ${source}</div>`;
@@ -6905,14 +7031,14 @@
               ${s.hold ? `<div style="font-size:9.5px; color:#fbbf24; font-weight:800;" title="Same-bay set aside that makes room for another product">✋ ${s.hold.role === "pick" ? `Hold to make room · back at step ${s.hold.place_step || "?"}` : `Put back · held since step ${s.hold.pick_step || "?"}`}</div>` : ''}
               ${s.backend_action ? ruleFlagsHtml(s, true) : ''}
             </td>
-            <td class="trace-loc" title="${fromTitle}" style="color:${isCurrent ? 'var(--accent-blue)' : '#e2e8f0'};">
+            <td class="trace-loc trace-from${isCurrent ? ' is-current' : ''}" title="${fromTitle}">
               ${fromStr}
             </td>
-            <td class="trace-loc" title="${toTitle}" style="color:${isCurrent ? '#c084fc' : '#cbd5e1'};">
+            <td class="trace-loc trace-to${isCurrent ? ' is-current' : ''}" title="${toTitle}">
               ${toStr}
             </td>
             <td>
-              <div style="font-weight:700; color:${isDone ? 'var(--text-muted)' : '#ffffff'}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:180px;">
+              <div class="trace-name${isDone ? ' is-done' : ''}" style="font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:180px;">
                 ${s.productTitle || s.item || ''}
               </div>
               ${s.upc ? `<div style="font-size:9.5px; color:var(--text-dim); font-family:'JetBrains Mono',monospace;">UPC ${s.upc}</div>` : ''}
