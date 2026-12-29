@@ -2180,7 +2180,23 @@
       const statusCell = document.createElement('td');
       statusCell.textContent = formatActionStatus(item);
 
-      row.append(productCell, scanCell, actionCell, fromCell, toCell, statusCell);
+      // Expected (planogram) and found (before photo) facings, for increase and decrease facing actions.
+      const facingCell = document.createElement('td');
+      facingCell.className = 'ir-col-facings';
+      if (item.expected_facings !== undefined || item.found_facings !== undefined) {
+        const expected = Number(item.expected_facings || 0);
+        const found = Number(item.found_facings || 0);
+        const inSlot = Boolean(item.in_planned_slot);
+        const note = item.slot_note || '';
+        facingCell.innerHTML = `
+          <div style="font-family:monospace; font-size:11.5px; font-weight:800;">Expected ${expected} · Found ${found}</div>
+          <div style="font-size:10.5px; font-weight:700; margin-top:3px; color:${inSlot ? '#047857' : '#B91C1C'};">${inSlot ? '✓' : '⚠'} ${escapeHtml(note)}</div>
+        `;
+      } else {
+        facingCell.innerHTML = '<span style="color:var(--text-muted);">—</span>';
+      }
+
+      row.append(productCell, scanCell, actionCell, fromCell, toCell, facingCell, statusCell);
       body.appendChild(row);
     });
 
@@ -2874,7 +2890,12 @@
       title.textContent = 'Repeated rows';
       const detail = document.createElement('span');
       const facingCounts = (group) => {
-        const expected = group[0].planogram_facings;
+        const first = group[0];
+        // The photo's facings when the flow has them; otherwise the number of repeated rows, which is not a facing count.
+        if (first.found_facings !== undefined) {
+          return `Expected ${first.expected_facings ?? 0} · Found ${first.found_facings}`;
+        }
+        const expected = first.planogram_facings;
         const planogram = expected == null ? 'not on planogram' : `planogram ${expected}`;
         return `${planogram} · found ${group.length}`;
       };

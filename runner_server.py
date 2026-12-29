@@ -60,7 +60,7 @@ from core.backend_shelf_actions import (
     validate_backend_shelf_actions,
 )
 from core.corrected_order import corrected_order
-from core.facing_check import facing_check, planogram_facing_rows, scan_detections
+from core.facing_check import annotate_facing_items, facing_check, planogram_facing_rows, scan_detections
 from core import scan_issue_investigator as _scan_investigator
 from core.xlsx_export import XLSX_MIME, build_xlsx, safe_filename
 from core.constance_live import ReadError, forget_session, read_cached_values, read_constance_values
@@ -1871,6 +1871,24 @@ def _facing_check_result(base_url: str, token: str, raw_items: List[Dict[str, An
         return {"status": "unavailable", "message": f"The facing check could not run ({exc})."}
     result.update({"status": "ready", "planogram_id": int(planogram_id)})
     return result
+
+
+def _annotate_facing_flow(flow: Dict[str, Any], base_url: str, token: str, raw_actions: List[Dict[str, Any]]) -> int:
+    """Expected (planogram) and found (before photo) facings on the increase and decrease facing items of a flow.
+
+    Read-only: it only adds fields to the items. Returns how many items were annotated, or 0 when a photo or
+    planogram is not available.
+    """
+    _products, info = _shelf_scan_products(base_url, token, raw_actions)
+    detections = (info or {}).get("detections") or []
+    if not detections:
+        return 0
+    planogram_id = _planogram_info(raw_actions).get("id")
+    if not planogram_id:
+        return 0
+    rows, upcs = _planogram_rows_and_upcs(base_url, token, planogram_id)
+    result = facing_check(planogram_facing_rows(rows, upcs), detections, [])
+    return annotate_facing_items(flow, result["lines"])
 
 
 _PLANOGRAM_CACHE: Dict[Tuple[str, int], Dict[str, Any]] = {}
@@ -4332,6 +4350,12 @@ class ReboticsRunnerHandler(SimpleHTTPRequestHandler):
                 metadata_override=meta_override,
             ))
             flow = enrich_flow_with_digital_shelf_evidence(flow, digital_items)
+            # Expected and found facings on the increase and decrease facing items. If the photo or planogram
+            # cannot be read, the items keep their action data and the flow still loads.
+            try:
+                _annotate_facing_flow(flow, base_url, token, raw_actions)
+            except Exception as facing_err:
+                print(f"[live_task_flow] Facing annotation notice for Task #{task_id}: {facing_err}")
 
             # Enrich bay_summaries with section-level live compliance data
             if "bay_summaries" in flow and isinstance(flow["bay_summaries"], dict):
