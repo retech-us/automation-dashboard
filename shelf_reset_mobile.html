@@ -1239,6 +1239,7 @@
     .finish-compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     @media (max-width: 900px) { .finish-compare-grid { grid-template-columns: 1fr; } }
     .finish-col-title { font-size: 11px; font-weight: 800; color: #e2e8f0; margin-bottom: 6px; }
+    .fin-in { position: absolute; inset: 2px; width: auto; height: auto; }
     .finish-legend { margin-top: 6px; font-size: 10.5px; color: #94a3b8; display: flex; gap: 10px; flex-wrap: wrap; }
     .finish-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: middle; border: 2px solid; }
     [data-theme="light"] .finish-compare { background: #ffffff; border-color: #cbd5e1; }
@@ -4826,8 +4827,10 @@
           if (!here.length) status = planned ? "empty" : "none";
           else status = wantUpc ? placeCheck(slot, wantUpc) : "wrong";
           const names = [...new Set(here.map((f) => productWords(f.label, f.identifiedUpc || f.upc)))].join(", ");
+          const shownCrop = (here.find((f) => f.crop) || {}).crop || null;
+          const picture = shownCrop ? cropImageHtml(shownCrop, 0.9, false) : "";
           const inner = !here.length ? ""
-            : `<span class="plan-name">${escapeText(status === "unidentified" ? "Unidentified" : names)}</span>`;
+            : `<div class="synth-in fin-in">${picture || `<span class="plan-name">${escapeText(status === "unidentified" ? "Unidentified" : names)}</span>`}</div>`;
           const count = here.length > 1 ? `<i class="cmp-count">×${here.length}</i>` : "";
           const cls = ["plan-tile", status === "none" ? "empty-place" : (status === "empty" ? "cmp-empty" : `cmp-${status}`)].join(" ");
           const tip = `Bay ${bay} · Shelf ${shelf} · Position ${pos}\nPlanned: ${planned ? (want.name || wantUpc) : "nothing"}\nOn the shelf: ${here.length ? names : "nothing"}`;
@@ -4863,7 +4866,12 @@
           const planned = Boolean(want && (wantUpc || want.name));
           const label = planned ? (want.name || wantUpc) : "";
           const tip = `Bay ${bay} · Shelf ${shelf} · Position ${pos}\n${planned ? `${label}${wantUpc ? ` · UPC ${wantUpc}` : ""}` : "Nothing is planned here"}`;
-          return `<div class="plan-tile${planned ? "" : " empty-place"}" title="${escapeText(tip)}">${planned ? `<span class="plan-name">${escapeText(label)}</span>` : ""}<i class="plan-pos">${pos}</i></div>`;
+          const crop = wantUpc ? cropForUpc(wantUpc) : null;
+          const photoPart = crop ? cropImageHtml(crop, 0.9, false)
+            : (planned && want.image ? `<img class="plan-img" loading="lazy" alt="" src="${escapeText(want.image)}" onerror="this.remove()">` : "");
+          const body = photoPart ? `<div class="synth-in fin-in">${photoPart}</div>`
+            : (planned ? `<span class="plan-name">${escapeText(label)}</span>` : "");
+          return `<div class="plan-tile${planned ? "" : " empty-place"}" title="${escapeText(tip)}">${body}<i class="plan-pos">${pos}</i></div>`;
         }).join("");
         return `<div class="plan-shelf"><span class="plan-shelf-label">S${shelf}</span>${cells}</div>`;
       }).join("");
@@ -4882,6 +4890,9 @@
       const done = Boolean(state.backendMode && state.steps.length && state.stepIndex >= state.steps.length && (state.slots || []).length);
       box.hidden = !done;
       if (!done) return;
+      Object.entries(state.bayPhotos || {}).forEach(([b, photo]) => {
+        if (photo && photo.image) box.style.setProperty(`--bay-img-${b}`, `url('${String(photo.image).replace(/'/g, "%27")}')`);
+      });
       const bays = resetBays();
       if (!bays.includes(state.finishBay)) state.finishBay = bays[0] || "";
       const bay = state.finishBay;
