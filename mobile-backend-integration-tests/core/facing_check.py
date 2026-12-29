@@ -250,3 +250,47 @@ def facing_check(
         "decrease": decrease,
         "not_in_slot": not_in_slot,
     }
+
+
+def _number(value: Any) -> str:
+    digits = "".join(ch for ch in str(value or "") if ch.isdigit())
+    return str(int(digits)) if digits else ""
+
+
+def annotate_facing_items(flow: Dict[str, Any], lines: Iterable[Dict[str, Any]]) -> int:
+    """Put the expected and found facings on each increase or decrease facing action item of a flow.
+
+    The expected count is the planogram's facings for the product on that shelf, and the found count is the
+    before photo's. Each item says whether it is in its planned slot, with a note. Returns how many items changed.
+    """
+    index: Dict[Tuple[str, int, str], Dict[str, Any]] = {}
+    for line in lines:
+        index[(_number(line.get("section")), int(line["shelf"]), str(line.get("upc") or ""))] = line
+    changed = 0
+    for batch in (flow.get("action_batches") or {}).values():
+        for item in batch.get("items") or []:
+            if "FACING" not in str(item.get("action_type") or "").upper():
+                continue
+            bay = _number(item.get("to_bay") or item.get("from_bay"))
+            shelf = item.get("to_shelf") if item.get("to_shelf") is not None else item.get("from_shelf")
+            try:
+                shelf_no = int(shelf)
+            except (TypeError, ValueError):
+                shelf_no = None
+            line = index.get((bay, shelf_no, str(item.get("upc") or ""))) if bay and shelf_no is not None else None
+            planned = int(line["planned_facings"]) if line else 0
+            found = int(line["detected_facings"]) if line else 0
+            if planned and found:
+                note = "In its planned slot"
+            elif planned:
+                note = "Planned on this shelf, not found on the photo"
+            elif found:
+                note = "Found here, but the planogram does not plan it on this shelf"
+            else:
+                note = "Not planned here and not on the photo"
+            item["expected_facings"] = planned
+            item["found_facings"] = found
+            item["in_planned_slot"] = bool(planned and found)
+            item["slot_note"] = note
+            changed += 1
+    return changed
